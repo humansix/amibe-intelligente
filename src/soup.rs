@@ -44,6 +44,18 @@ struct Member {
 impl Colony {
     /// The lives of the colony's amibes. Territories depend only on `seed` and `same_meanings`.
     pub fn live(&self, seed: u64) -> Vec<Life> {
+        self.run(seed)
+            .into_iter()
+            .map(|m| Life {
+                age: m.age,
+                died: m.died,
+                eaten: m.world.eaten,
+                eaten_at: m.world.eaten_at,
+            })
+            .collect()
+    }
+
+    fn run(&self, seed: u64) -> Vec<Member> {
         let mut members: Vec<Member> = (0..self.size as u64)
             .map(|i| Member {
                 engine: Engine::new(self.physiology),
@@ -95,14 +107,6 @@ impl Colony {
             }
         }
         members
-            .into_iter()
-            .map(|m| Life {
-                age: m.age,
-                died: m.died,
-                eaten: m.world.eaten,
-                eaten_at: m.world.eaten_at,
-            })
-            .collect()
     }
 }
 
@@ -141,6 +145,64 @@ mod tests {
         let silent = colony(Soup::Silent, 1).live(3);
         assert_eq!(colony(Soup::WithScents, 10_000).live(3), silent);
         assert_ne!(colony(Soup::WithScents, 50).live(3), silent);
+    }
+
+    /// Runs two amibes up to `limit` and returns them.
+    fn pair(soup: Soup, limit: u64) -> Vec<Member> {
+        let colony = Colony {
+            size: 2,
+            limit,
+            ..colony(soup, 40)
+        };
+        colony.run(3)
+    }
+
+    #[test]
+    fn a_lesson_arrives_on_time_and_only_to_the_others() {
+        let first = |member: &Member| member.world.eaten_at[0];
+        let alone = pair(Soup::Silent, 1_500);
+        let (sender, listener) = if first(&alone[0]) < first(&alone[1]) {
+            (0, 1)
+        } else {
+            (1, 0)
+        };
+        let arrival = first(&alone[sender]) + 40;
+
+        let (told, silent) = (
+            pair(Soup::WithScents, arrival - 1),
+            pair(Soup::Silent, arrival - 1),
+        );
+        assert!(
+            told[listener].engine == silent[listener].engine,
+            "too early"
+        );
+        let (told, silent) = (pair(Soup::WithScents, arrival), pair(Soup::Silent, arrival));
+        assert!(told[listener].engine != silent[listener].engine, "too late");
+        assert!(
+            told[sender].engine == silent[sender].engine,
+            "it heard itself"
+        );
+        let vague = pair(Soup::WithoutScents, arrival);
+        assert!(
+            vague[listener].engine != told[listener].engine,
+            "scents leaked"
+        );
+    }
+
+    #[test]
+    fn meanings_are_shared_only_when_asked() {
+        let answers = |same_meanings, seed| {
+            let colony = Colony {
+                same_meanings,
+                limit: 1,
+                ..colony(Soup::Silent, 1)
+            };
+            let members = colony.run(seed);
+            let first = members[0].world.answer_index();
+            members.iter().all(|m| m.world.answer_index() == first)
+        };
+        assert!((0..20).all(|seed| answers(true, seed)));
+        assert!(!(0..20).all(|seed| answers(false, seed)));
     }
 
     #[test]

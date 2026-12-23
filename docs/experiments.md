@@ -258,7 +258,7 @@ new worlds each (seeds 20000 to 20199, cap of 5,000 steps). **Prediction: each g
 
 - The stable result rests on the food balance, which was part of the selection. On survival alone, there is no
   home advantage in the stable world.
-- No lineage beats its ancestor's survival in the stable world (184 / 200).
+- No selected lineage beats its ancestor's survival in the stable world (184 / 200).
 - Evolution tunes a rule that was written by hand. It does not invent one.
 
 ### Run it again
@@ -273,7 +273,8 @@ cargo run --release --example exchange -- stable 4 1      # then reversing, then
 everywhere. All use surprise at 1.
 
 **Soup.** When an amibe touches food or poison, it releases what happened to it and the scents it smelled then.
-The others receive this 50 steps later and learn from it at half strength, without having lived it.
+The others receive this 50 steps later and learn from it at half strength, without having lived it. A compound
+that the poison exhausts tells nothing: about 2% of the poison touches are never told, 6% in early life.
 
 **Protocol, set in advance.** No tuning, three series of 100 new colonies (seeds 30000, 31000, 32000), so 800
 amibes per series, lives capped at 5,000 steps. Controls: a silent colony on the same territories; a soup without
@@ -303,8 +304,8 @@ Duels on the same territory, over all 2,400 amibes (the others tie):
 
 - Listening to others removes the deaths of early life: about 8% of the amibes die in the first 1,000 steps
   alone, none with the soup at a delay of 50. This was the weak point left by experiment 3.
-- **The delay matters little up to 500 steps**, which take about 2 ms of computation. At 2,000 steps the lessons
-  arrive too late.
+- **For survival, the delay matters little up to 500 steps**, which take about 2 ms of computation. The choices
+  do suffer: 80% food on items 6-30, against 90% with a delay of 50. At 2,000 steps the lessons arrive too late.
 - Listening is only good among amibes that live by the same rules. In the trap, it kills more than a third of
   them: they learn what is true elsewhere.
 - Saying what happened without the scents gives worse choices (79% food against 90% for a silent colony).

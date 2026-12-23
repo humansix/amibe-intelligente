@@ -106,7 +106,8 @@ impl Living {
 }
 
 pub enum OrganismMsg {
-    /// Lives `steps` more steps, then replies with the state reached.
+    /// Lives `steps` more steps, then replies with the state reached. Refused, without a reply, while
+    /// a previous request is running.
     Live {
         steps: u64,
         done: RpcReplyPort<Life>,
@@ -163,7 +164,7 @@ pub async fn live(organism: &ActorRef<OrganismMsg>, steps: u64) -> Result<Life, 
     let answer = organism
         .call(|done| OrganismMsg::Live { steps, done }, None)
         .await?;
-    answer.success_or("the organism stopped before the end".into())
+    answer.success_or("the organism stopped before the end, or was already living".into())
 }
 
 impl Actor for Organism {
@@ -194,7 +195,9 @@ impl Actor for Organism {
         match message {
             OrganismMsg::Live { steps, done } => {
                 if state.run.is_some() {
-                    return Err("this organism is already living".into());
+                    // An error here would stop the actor and lose its life since the last save.
+                    // Dropping `done` tells the caller.
+                    return Ok(());
                 }
                 state.run = Some((steps, done));
                 myself.send_message(OrganismMsg::Burst)?;

@@ -2,7 +2,8 @@
 //!
 //! Every rule stays local, as in `Body`; only the representation changes. Kinds are small integers,
 //! memory and links are arrays of `f32`, and a signal its receiver would refuse as a duplicate is not
-//! sent at all. Lives are identical to those of `Body` bit for bit: see the tests.
+//! sent at all. Lives are identical to those of `Body` bit for bit: see the tests. One exception: with
+//! `food_gain` or `danger_loss` at 0, `Body` takes food or danger for a scent, and the engine does not.
 
 use serde::{Deserialize, Serialize};
 
@@ -220,6 +221,7 @@ impl Engine {
             return;
         }
         self.associate(i, valence, 1.0);
+        // A compound that the touch exhausts returned above: it learns nothing and tells nothing.
         if valence != 0.0 {
             self.lessons.push(Lesson {
                 outcome: valence,

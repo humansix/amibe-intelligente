@@ -44,7 +44,7 @@ async fn an_organism_lives_exactly_like_in_the_lab() {
     assert!(deaths > 0, "no death was compared");
 }
 
-/// Sleeping, being written to disk and waking up must change nothing at all.
+/// Being killed after a periodic save and waking up from it must change nothing at all.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_life_interrupted_goes_on_as_if_it_never_stopped() {
     let path = std::env::temp_dir().join(format!("amibe-organism-{}.db", std::process::id()));
@@ -74,6 +74,45 @@ async fn a_life_interrupted_goes_on_as_if_it_never_stopped() {
     let rest = live(&actor, SAVE_EVERY + 500).await.unwrap();
     assert_eq!(rest, whole);
 
+    for suffix in ["", "-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_second_request_is_refused_without_harm() {
+    let birth = Birth {
+        seed: 7,
+        scents: Scents::Informative,
+        physiology: physiology(),
+    };
+    let store = Store::open(":memory:").unwrap();
+    let (actor, _) = Organism::awaken("a", store, birth).await.unwrap();
+    // Polled in order: the long life is asked first.
+    let (long, second) = tokio::join!(biased; live(&actor, 20_000), live(&actor, 10));
+    assert!(second.is_err());
+    assert_eq!(long.unwrap().age, 20_000);
+    assert_eq!(live(&actor, 10).await.unwrap().age, 20_010);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_organism_does_not_wake_up_from_a_failed_save() {
+    let path = std::env::temp_dir().join(format!("amibe-failed-{}.db", std::process::id()));
+    let birth = Birth {
+        seed: 7,
+        scents: Scents::Informative,
+        physiology: physiology(),
+    };
+    let store = Store::open(&path).unwrap();
+    let (actor, _) = Organism::awaken("a", store.clone(), birth).await.unwrap();
+    live(&actor, 100).await.unwrap();
+    // Someone else breaks the table: the save on stop fails.
+    let other = rusqlite::Connection::open(&path).unwrap();
+    other
+        .execute_batch("ALTER TABLE organisms RENAME TO away")
+        .unwrap();
+    actor.stop_and_wait(None, None).await.unwrap();
+    assert!(Organism::awaken("a", store.clone(), birth).await.is_err());
     for suffix in ["", "-wal", "-shm"] {
         let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
     }

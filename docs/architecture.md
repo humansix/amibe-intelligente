@@ -93,7 +93,11 @@ an actor: the compounds keep their own memory and rules, but they no longer pay 
 
 A life is saved every 10,000 steps and on stop. The state of the random generator cannot be saved, so it
 restarts at each save from a seed it draws itself, and that seed is saved. A life resumed after a kill is thus
-exactly the one that would have gone on, and a test checks it. At most 10,000 steps are played again.
+exactly the one that would have gone on, and a test checks it. If its last save was written, at most 10,000 steps
+are played again; if a save failed, waking up returns the error.
+
+A normal stop saves at an unplanned step, so it restarts the generator there. Nothing is lost, but the amibe
+then meets other chances than if it had not stopped: 300 steps then 300 more is not the same life as 600.
 
 Databases from version 1 still open: the `organisms` table is added to them. Compounds saved there are kept but
 `cargo run` no longer reads them.
