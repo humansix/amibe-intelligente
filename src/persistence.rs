@@ -9,12 +9,13 @@ use rusqlite::{Connection, params};
 use tokio::sync::oneshot;
 
 use crate::body::Body;
+use crate::organism::Life;
 use crate::signals::CompoundId;
 
 pub type Error = Box<dyn std::error::Error + Send + Sync>;
 type Reply<T> = oneshot::Sender<Result<T, Error>>;
 
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
 const MAX_BATCH: usize = 10_000;
 
 enum Command {
@@ -25,6 +26,14 @@ enum Command {
     Load {
         amibe: String,
         reply: Reply<Vec<Body>>,
+    },
+    SaveLife {
+        name: String,
+        life: Box<Life>,
+    },
+    LoadLife {
+        name: String,
+        reply: Reply<Option<Life>>,
     },
     ReserveIds {
         count: u64,
@@ -45,7 +54,8 @@ impl Store {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, Error> {
         let conn = Connection::open(path)?;
         let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        if version != 0 && version != SCHEMA_VERSION {
+        // Version 1 only lacks the `organisms` table, created below.
+        if !(0..=SCHEMA_VERSION).contains(&version) {
             return Err(
                 format!("database is at version {version}, expected {SCHEMA_VERSION}").into(),
             );
@@ -63,6 +73,13 @@ impl Store {
                  saved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
              );
              CREATE INDEX IF NOT EXISTS compounds_amibe ON compounds (amibe);
+             CREATE TABLE IF NOT EXISTS organisms (
+                 name     TEXT PRIMARY KEY,
+                 age      INTEGER NOT NULL,
+                 died     INTEGER NOT NULL,
+                 state    TEXT NOT NULL,
+                 saved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+             );
              CREATE TABLE IF NOT EXISTS id_counter (
                  only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
                  next     INTEGER NOT NULL
@@ -94,6 +111,22 @@ impl Store {
         .await
     }
 
+    /// Requests a save without waiting, like [`Store::save`].
+    pub fn save_life(&self, name: &str, life: Life) -> Result<(), Error> {
+        self.send(Command::SaveLife {
+            name: name.into(),
+            life: Box::new(life),
+        })
+    }
+
+    pub async fn load_life(&self, name: &str) -> Result<Option<Life>, Error> {
+        self.ask(|reply| Command::LoadLife {
+            name: name.into(),
+            reply,
+        })
+        .await
+    }
+
     /// Reserves `count` consecutive ids and returns the first one.
     pub async fn reserve_ids(&self, count: u64) -> Result<u64, Error> {
         self.ask(|reply| Command::ReserveIds { count, reply }).await
@@ -117,26 +150,35 @@ impl Store {
     }
 }
 
-type Pending = HashMap<CompoundId, (String, Box<Body>)>;
+#[derive(Default)]
+struct Pending {
+    bodies: HashMap<CompoundId, (String, Box<Body>)>,
+    lives: HashMap<String, Box<Life>>,
+}
 
 fn run(mut conn: Connection, rx: mpsc::Receiver<Command>) {
     let mut failure: Option<Error> = None;
     while let Ok(first) = rx.recv() {
         // Takes everything already waiting; only the latest state of each compound matters.
-        let mut pending = Pending::new();
+        let mut pending = Pending::default();
         let batch = std::iter::once(first).chain(std::iter::from_fn(|| rx.try_recv().ok()));
         for command in batch.take(MAX_BATCH) {
             match command {
                 Command::Save { amibe, body } => {
-                    pending.insert(body.id, (amibe, body));
+                    pending.bodies.insert(body.id, (amibe, body));
+                    continue;
+                }
+                Command::SaveLife { name, life } => {
+                    pending.lives.insert(name, life);
                     continue;
                 }
                 // Any other command must see the saves requested before it.
                 _ => write(&mut conn, &mut pending, &mut failure),
             }
             match command {
-                Command::Save { .. } => unreachable!(),
+                Command::Save { .. } | Command::SaveLife { .. } => unreachable!(),
                 Command::Load { amibe, reply } => drop(reply.send(load(&conn, &amibe))),
+                Command::LoadLife { name, reply } => drop(reply.send(load_life(&conn, &name))),
                 Command::ReserveIds { count, reply } => drop(reply.send(reserve(&conn, count))),
                 Command::Flush { reply } => drop(reply.send(failure.take().map_or(Ok(()), Err))),
             }
@@ -146,14 +188,14 @@ fn run(mut conn: Connection, rx: mpsc::Receiver<Command>) {
 }
 
 fn write(conn: &mut Connection, pending: &mut Pending, failure: &mut Option<Error>) {
-    if pending.is_empty() {
+    if pending.bodies.is_empty() && pending.lives.is_empty() {
         return;
     }
     if let Err(error) = try_write(conn, pending) {
         eprintln!("save failed: {error}");
         *failure = Some(error);
     }
-    pending.clear();
+    *pending = Pending::default();
 }
 
 fn try_write(conn: &mut Connection, pending: &Pending) -> Result<(), Error> {
@@ -164,7 +206,7 @@ fn try_write(conn: &mut Connection, pending: &Pending) -> Result<(), Error> {
              ON CONFLICT (id) DO UPDATE SET amibe = excluded.amibe, energy = excluded.energy,
                  clock = excluded.clock, state = excluded.state, saved_at = CURRENT_TIMESTAMP",
         )?;
-        for (amibe, body) in pending.values() {
+        for (amibe, body) in pending.bodies.values() {
             statement.execute(params![
                 body.id.0 as i64,
                 amibe,
@@ -172,6 +214,17 @@ fn try_write(conn: &mut Connection, pending: &Pending) -> Result<(), Error> {
                 body.clock as i64,
                 serde_json::to_string(body)?
             ])?;
+        }
+    }
+    {
+        let mut statement = tx.prepare_cached(
+            "INSERT INTO organisms (name, age, died, state) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (name) DO UPDATE SET age = excluded.age, died = excluded.died,
+                 state = excluded.state, saved_at = CURRENT_TIMESTAMP",
+        )?;
+        for (name, life) in &pending.lives {
+            let state = serde_json::to_string(life)?;
+            statement.execute(params![name, life.age as i64, life.died, state])?;
         }
     }
     Ok(tx.commit()?)
@@ -183,6 +236,15 @@ fn load(conn: &Connection, amibe: &str) -> Result<Vec<Body>, Error> {
     states
         .map(|state| Ok(serde_json::from_str(&state?)?))
         .collect()
+}
+
+fn load_life(conn: &Connection, name: &str) -> Result<Option<Life>, Error> {
+    let mut statement = conn.prepare("SELECT state FROM organisms WHERE name = ?1")?;
+    let mut states = statement.query_map([name], |row| row.get::<_, String>(0))?;
+    let Some(state) = states.next() else {
+        return Ok(None);
+    };
+    Ok(Some(serde_json::from_str(&state?)?))
 }
 
 fn reserve(conn: &Connection, count: u64) -> Result<u64, Error> {

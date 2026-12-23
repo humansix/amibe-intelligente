@@ -4,6 +4,8 @@
 //! memory and links are arrays of `f32`, and a signal its receiver would refuse as a duplicate is not
 //! sent at all. Lives are identical to those of `Body` bit for bit: see the tests.
 
+use serde::{Deserialize, Serialize};
+
 use crate::body::Physiology;
 
 /// Compounds per amibe.
@@ -39,6 +41,7 @@ pub struct Sense {
 }
 
 /// A wave started by one compound. It reaches each compound once.
+#[derive(Debug, Clone, PartialEq)]
 struct Cascade {
     origin: usize,
     what: What,
@@ -46,7 +49,7 @@ struct Cascade {
     reached: u16,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 struct Message {
     to: u8,
     ttl: u8,
@@ -54,6 +57,7 @@ struct Message {
     strength: f32,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Engine {
     p: Physiology,
     step: u64,
@@ -70,7 +74,9 @@ pub struct Engine {
     active: u16,
     pub pushes: [f32; SIZE],
     // Reused from one step to the next, so that a step allocates nothing.
+    #[serde(skip)]
     cascades: Vec<Cascade>,
+    #[serde(skip)]
     queue: Vec<Message>,
 }
 
@@ -102,6 +108,11 @@ impl Engine {
     /// Gives every compound the same innate expectation of a scent.
     pub fn teach(&mut self, scent: usize, meaning: f32) {
         self.meaning[scent] = [meaning; SIZE];
+    }
+
+    /// What each compound expects from a scent.
+    pub fn meaning(&self, scent: usize) -> &[f32; SIZE] {
+        &self.meaning[scent]
     }
 
     /// Lives as long as its total energy is positive.
@@ -295,6 +306,20 @@ impl Engine {
                 });
             }
         }
+    }
+}
+
+/// Compares what lasts, not the work buffers of the last step.
+impl PartialEq for Engine {
+    fn eq(&self, other: &Self) -> bool {
+        let lasting = |e: &Self| {
+            (
+                (e.p, e.step, e.energy, e.active, e.pushes),
+                (e.meaning, e.habituation, e.intensity),
+                (e.sensed_at, e.last_seen, e.weight),
+            )
+        };
+        lasting(self) == lasting(other)
     }
 }
 
