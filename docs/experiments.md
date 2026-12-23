@@ -266,3 +266,59 @@ new worlds each (seeds 20000 to 20199, cap of 5,000 steps). **Prediction: each g
 ```sh
 cargo run --release --example exchange -- stable 4 1      # then reversing, then random; about 25 s each
 ```
+
+## 6. Does an amibe learn faster from what happens to others? (23 December 2026)
+
+**Colony.** 8 amibes, each on its own territory: they share lessons, never food. The scents mean the same thing
+everywhere. All use surprise at 1.
+
+**Soup.** When an amibe touches food or poison, it releases what happened to it and the scents it smelled then.
+The others receive this 50 steps later and learn from it at half strength, without having lived it.
+
+**Protocol, set in advance.** No tuning, three series of 100 new colonies (seeds 30000, 31000, 32000), so 800
+amibes per series, lives capped at 5,000 steps. Controls: a silent colony on the same territories; a soup without
+the scents, which only says what happened; and a trap, where the meaning of the scents is drawn separately for
+each territory, so that listening should harm.
+
+| Colony | Alive at 5,000 steps | Dead by step 1,000 | Food, items 1-5 | Items 6-30 | Item 31 on |
+|---|---|---|---|---|---|
+| Silent | 90.5 / 90.8 / 90.2% | 8.6 / 7.6 / 8.6% | 57 / 57 / 57% | 76 / 76 / 76% | 90 / 90 / 90% |
+| **Soup, delay 50** | **99.4 / 98.9 / 98.8%** | **0 / 0 / 0%** | 72 / 71 / 72% | 90 / 90 / 89% | 94 / 94 / 94% |
+| Soup, delay 1 | 99.0 / 98.6 / 97.5% | 0 / 0 / 0% | 81 / 81 / 80% | 90 / 90 / 90% | 94 / 94 / 94% |
+| Soup, delay 500 | 98.4 / 98.2 / 98.6% | 0.1 / 0 / 0.1% | 58 / 58 / 57% | 79 / 80 / 80% | 94 / 94 / 94% |
+| Soup, delay 2,000 | 90.1 / 88.8 / 88.6% | 8.6 / 7.6 / 8.6% | 57 / 57 / 57% | 76 / 76 / 76% | 92 / 92 / 92% |
+| Soup without scents | 97.8 / 97.9 / 96.1% | 1.9 / 1.8 / 3.4% | 58 / 58 / 57% | 71 / 71 / 71% | 79 / 79 / 79% |
+| Trap, silent | 90.5 / 90.8 / 90.2% | 8.6 / 7.6 / 8.6% | 57 / 57 / 57% | 76 / 76 / 76% | 90 / 90 / 90% |
+| Trap, soup, delay 50 | 61.8 / 61.6 / 61.2% | 37.4 / 37.6 / 37.5% | 55 / 54 / 54% | 66 / 65 / 66% | 94 / 94 / 94% |
+
+Duels on the same territory, over all 2,400 amibes (the others tie):
+
+| Duel | Lives longer | Shorter |
+|---|---|---|
+| Soup / silent | 228 | 22 |
+| Soup without scents / silent | 216 | 65 |
+| Trap: soup / silent | 145 | 917 |
+
+### What this shows
+
+- Listening to others removes the deaths of early life: about 8% of the amibes die in the first 1,000 steps
+  alone, none with the soup at a delay of 50. This was the weak point left by experiment 3.
+- **The delay matters little up to 500 steps**, which take about 2 ms of computation. At 2,000 steps the lessons
+  arrive too late.
+- Listening is only good among amibes that live by the same rules. In the trap, it kills more than a third of
+  them: they learn what is true elsewhere.
+- Saying what happened without the scents gives worse choices (79% food against 90% for a silent colony).
+
+### What this does not show
+
+- Why the soup without scents still helps survival. One possible reason, not tested: most lessons are about food,
+  so receivers are drawn to every scent and eat more of everything.
+- Lessons cost no energy to send, and no amibe cheats. Territories are separate, so sharing never costs food.
+- The format of a lesson was written by hand. The amibes did not invent this language.
+- Tested in the lab only: no real actor or network yet.
+
+### Run it again
+
+```sh
+cargo run --release --example soup   # about 10 s; first seed as an argument
+```

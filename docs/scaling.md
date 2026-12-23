@@ -62,6 +62,8 @@ The network part is not built yet. The numbers above set the design:
 - One actor per amibe (done). Inside, the numeric engine; between actors, messages. The network then carries only what amibes tell each other.
 - Signals already carry their step. A signal from another machine can arrive a few steps late and be taken as a
   slow signal, as hormones are next to nerves, instead of blocking everyone.
+- Measured in the lab: lessons shared between amibes keep their value up to 500 steps late, about 2 ms of
+  computation at full speed, and are useless at 2,000 ([experiment 6](experiments.md)).
 - Messages between machines are grouped by step, not sent one by one.
 - Evolution is the easy case: lives are independent, so each machine plays its own and only genomes travel
   (7 numbers each).
@@ -76,7 +78,7 @@ short list of numbers, and scoring it is a separate function.
 
 ## Next steps
 
-- Let organisms talk to each other through late signals, first on one machine, then between machines.
+- Bring the soup to the organisms, first on one machine, then between machines.
 - Play several amibes at once in the same instructions (SIMD), then measure whether a GPU is worth it.
 
 - Profile the 10,000-compound case before optimising anything.

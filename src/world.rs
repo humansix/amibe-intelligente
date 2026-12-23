@@ -162,6 +162,14 @@ impl World {
         self.rng = StdRng::seed_from_u64(self.seed);
     }
 
+    /// Exchanges the meanings of the two scents.
+    pub fn swap_scents(&mut self) {
+        self.food_scent = 1 - self.food_scent;
+        for item in &mut self.items {
+            item.scent = 1 - item.scent;
+        }
+    }
+
     /// Hands over what was absorbed since the last call, and forgets it.
     pub fn digest(&mut self) -> Vec<bool> {
         self.eaten_at.clear();
@@ -214,10 +222,7 @@ impl World {
         if let Scents::Reversing { every } = self.scents
             && self.clock.is_multiple_of(every)
         {
-            self.food_scent = 1 - self.food_scent;
-            for item in &mut self.items {
-                item.scent = 1 - item.scent;
-            }
+            self.swap_scents();
         }
 
         let places = pushes.len();

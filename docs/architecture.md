@@ -10,6 +10,7 @@
 | `world.rs` | 2D world: scents, food, poison, movement |
 | `engine.rs` | The same biology for a whole amibe, on flat arrays of numbers |
 | `organism.rs` | Ractor actor holding a whole amibe and its world, on the numeric engine |
+| `soup.rs` | Colony of amibes that share lessons, with a delay (lab only for now) |
 | `lab.rs` | Reproducible simulator without actors, for experiments |
 | `evolution.rs` | Genome, mutation and selection |
 | `persistence.rs` | SQLite thread |

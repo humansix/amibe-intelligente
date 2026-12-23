@@ -40,6 +40,14 @@ pub struct Sense {
     pub intensity: f32,
 }
 
+/// What an amibe releases when it touches something: what happened, and the scents present then.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Lesson {
+    pub outcome: f32,
+    /// Without it, a receiver ties the outcome to whatever it smells itself.
+    pub scents: Option<[f32; SCENTS]>,
+}
+
 /// A wave started by one compound. It reaches each compound once.
 #[derive(Debug, Clone, PartialEq)]
 struct Cascade {
@@ -74,6 +82,9 @@ pub struct Engine {
     active: u16,
     pub pushes: [f32; SIZE],
     // Reused from one step to the next, so that a step allocates nothing.
+    /// Lessons released during the last step.
+    #[serde(skip)]
+    pub lessons: Vec<Lesson>,
     #[serde(skip)]
     cascades: Vec<Cascade>,
     #[serde(skip)]
@@ -100,6 +111,7 @@ impl Engine {
             weight,
             active: 0,
             pushes: [0.0; SIZE],
+            lessons: Vec::new(),
             cascades: Vec::new(),
             queue: Vec::new(),
         }
@@ -125,6 +137,7 @@ impl Engine {
         self.step += 1;
         self.active = 0;
         self.pushes = [0.0; SIZE];
+        self.lessons.clear();
         self.cascades.clear();
         self.queue.clear();
         self.metabolism();
@@ -135,6 +148,16 @@ impl Engine {
         while let Some(&message) = self.queue.get(next) {
             next += 1;
             self.hear(message);
+        }
+    }
+
+    /// Learns from another amibe's lesson. Every compound that is not exhausted receives it.
+    pub fn listen(&mut self, lesson: Lesson, strength: f32) {
+        for i in 0..SIZE {
+            if self.energy[i] > 0.0 {
+                let presence = lesson.scents.unwrap_or_else(|| self.presence(i));
+                self.learn(i, lesson.outcome, strength, presence);
+            }
         }
     }
 
@@ -197,6 +220,12 @@ impl Engine {
             return;
         }
         self.associate(i, valence, 1.0);
+        if valence != 0.0 {
+            self.lessons.push(Lesson {
+                outcome: valence,
+                scents: Some(self.presence(i)),
+            });
+        }
         if let What::Scent(scent) = what {
             self.pushes[i] += self.p.drive * self.meaning[scent][i] * intensity;
         }
@@ -248,17 +277,28 @@ impl Engine {
         ignored
     }
 
+    /// How present each scent still is to a compound.
+    fn presence(&self, i: usize) -> [f32; SCENTS] {
+        std::array::from_fn(|scent| {
+            let elapsed = self.step - self.sensed_at[scent][i];
+            self.intensity[scent][i] * power(self.p.scent_retention, elapsed)
+        })
+    }
+
     fn associate(&mut self, i: usize, outcome: f32, strength: f32) {
+        if outcome != 0.0 {
+            self.learn(i, outcome, strength, self.presence(i));
+        }
+    }
+
+    fn learn(&mut self, i: usize, outcome: f32, strength: f32, presence: [f32; SCENTS]) {
         let p = &self.p;
-        if outcome == 0.0 || p.association_rate == 0.0 {
+        if p.association_rate == 0.0 {
             return;
         }
-        let mut presence = [0.0; SCENTS];
         let mut announced = 0.0;
-        for (scent, presence) in presence.iter_mut().enumerate() {
-            let elapsed = self.step - self.sensed_at[scent][i];
-            *presence = self.intensity[scent][i] * power(p.scent_retention, elapsed);
-            announced += *presence * self.meaning[scent][i];
+        for (scent, presence) in presence.iter().enumerate() {
+            announced += presence * self.meaning[scent][i];
         }
         for (scent, presence) in presence.into_iter().enumerate() {
             let meaning = &mut self.meaning[scent][i];
