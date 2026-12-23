@@ -1,5 +1,5 @@
-//! Sauvegarde SQLite. Un seul thread possède la connexion : rusqlite est bloquant,
-//! et regrouper les écritures dans une transaction évite un accès disque par composé.
+//! SQLite storage. A single thread owns the connection: rusqlite is blocking,
+//! and grouping writes in one transaction avoids one disk access per compound.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -35,7 +35,7 @@ enum Command {
     },
 }
 
-/// Accès à la base. Se clone librement ; le thread s'arrête avec le dernier clone.
+/// Database handle. Clone it freely; the thread stops with the last clone.
 #[derive(Clone)]
 pub struct Store {
     tx: mpsc::Sender<Command>,
@@ -46,7 +46,9 @@ impl Store {
         let conn = Connection::open(path)?;
         let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         if version != 0 && version != SCHEMA_VERSION {
-            return Err(format!("base en version {version}, attendue : {SCHEMA_VERSION}").into());
+            return Err(
+                format!("database is at version {version}, expected {SCHEMA_VERSION}").into(),
+            );
         }
         conn.execute_batch(&format!(
             "PRAGMA journal_mode = WAL;
@@ -76,7 +78,7 @@ impl Store {
         Ok(Self { tx })
     }
 
-    /// Demande une sauvegarde, sans attendre. Une erreur éventuelle ressort au prochain `flush`.
+    /// Requests a save without waiting. Any error is returned by the next `flush`.
     pub fn save(&self, amibe: &str, body: Body) -> Result<(), Error> {
         self.send(Command::Save {
             amibe: amibe.into(),
@@ -92,12 +94,12 @@ impl Store {
         .await
     }
 
-    /// Réserve `count` identifiants consécutifs et renvoie le premier.
+    /// Reserves `count` consecutive ids and returns the first one.
     pub async fn reserve_ids(&self, count: u64) -> Result<u64, Error> {
         self.ask(|reply| Command::ReserveIds { count, reply }).await
     }
 
-    /// Attend que tout ce qui a été demandé soit écrit.
+    /// Waits until everything requested so far is written.
     pub async fn flush(&self) -> Result<(), Error> {
         self.ask(|reply| Command::Flush { reply }).await
     }
@@ -105,7 +107,7 @@ impl Store {
     fn send(&self, command: Command) -> Result<(), Error> {
         self.tx
             .send(command)
-            .map_err(|_| "le thread SQLite est arrêté".into())
+            .map_err(|_| "the SQLite thread has stopped".into())
     }
 
     async fn ask<T>(&self, command: impl FnOnce(Reply<T>) -> Command) -> Result<T, Error> {
@@ -120,7 +122,7 @@ type Pending = HashMap<CompoundId, (String, Box<Body>)>;
 fn run(mut conn: Connection, rx: mpsc::Receiver<Command>) {
     let mut failure: Option<Error> = None;
     while let Ok(first) = rx.recv() {
-        // Prend tout ce qui attend déjà ; seul le dernier état de chaque composé compte.
+        // Takes everything already waiting; only the latest state of each compound matters.
         let mut pending = Pending::new();
         let batch = std::iter::once(first).chain(std::iter::from_fn(|| rx.try_recv().ok()));
         for command in batch.take(MAX_BATCH) {
@@ -129,7 +131,7 @@ fn run(mut conn: Connection, rx: mpsc::Receiver<Command>) {
                     pending.insert(body.id, (amibe, body));
                     continue;
                 }
-                // Toute autre commande doit voir les sauvegardes demandées avant elle.
+                // Any other command must see the saves requested before it.
                 _ => write(&mut conn, &mut pending, &mut failure),
             }
             match command {
@@ -148,7 +150,7 @@ fn write(conn: &mut Connection, pending: &mut Pending, failure: &mut Option<Erro
         return;
     }
     if let Err(error) = try_write(conn, pending) {
-        eprintln!("sauvegarde impossible : {error}");
+        eprintln!("save failed: {error}");
         *failure = Some(error);
     }
     pending.clear();

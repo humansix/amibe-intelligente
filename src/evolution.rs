@@ -1,7 +1,7 @@
-//! L'évolution : des amibes naissent, vivent, et celles qui vivent longtemps se reproduisent.
+//! Evolution: amibes are born, live, and those that live long reproduce.
 //!
-//! Les gènes règlent la façon d'apprendre et de réagir, jamais les règles d'énergie : sinon
-//! l'évolution se contenterait de rendre la vie gratuite.
+//! Genes set how an amibe learns and reacts, never the energy rules: otherwise
+//! evolution would simply make life free.
 
 use rand::prelude::*;
 
@@ -11,17 +11,17 @@ use crate::world::Scents;
 
 pub const GENES: usize = 6;
 
-/// Nom, minimum et maximum de chaque gène.
+/// Name, minimum and maximum of each gene.
 pub const RANGES: [(&str, f32, f32); GENES] = [
-    ("apprentissage", 0.0, 1.0),
-    ("élan", -3.0, 3.0),
-    ("mémoire odeur", 0.0, 0.95),
+    ("learning", 0.0, 1.0),
+    ("drive", -3.0, 3.0),
+    ("scent memory", 0.0, 0.95),
     ("habituation", 0.0, 1.0),
-    ("portée messages", 0.3, 1.0),
-    ("liens", 0.0, 10.0),
+    ("message reach", 0.3, 1.0),
+    ("links", 0.0, 10.0),
 ];
 
-/// Écart-type d'une mutation, en part de l'étendue du gène.
+/// Standard deviation of a mutation, as a share of the gene's range.
 const MUTATION: f32 = 0.08;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -39,7 +39,7 @@ impl Genome {
         ])
     }
 
-    /// L'ancêtre : il n'apprend pas, et ce qu'il attend d'une odeur ne le fait pas bouger.
+    /// The ancestor: it does not learn, and what it expects from a scent does not move it.
     pub fn ancestor() -> Self {
         Self::from_physiology(&Physiology {
             association_rate: 0.0,
@@ -64,7 +64,7 @@ impl Genome {
     pub fn mutated(&self, rng: &mut StdRng) -> Self {
         let mut child = *self;
         for (gene, (_, min, max)) in child.0.iter_mut().zip(RANGES) {
-            // Somme de 12 tirages uniformes : une loi normale centrée, d'écart-type 1.
+            // Sum of 12 uniform draws: approximately normal, mean 0, standard deviation 1.
             let normal: f32 = (0..12).map(|_| rng.random_range(-0.5..0.5f32)).sum();
             *gene = (*gene + normal * MUTATION * (max - min)).clamp(min, max);
         }
@@ -79,12 +79,12 @@ impl Genome {
     }
 }
 
-/// Qui se reproduit ?
+/// Who reproduces?
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Selection {
-    /// Le quart qui vit le plus longtemps.
+    /// The quarter that lives longest.
     Survival,
-    /// Un quart au hasard : mesure la simple dérive.
+    /// A random quarter: measures plain drift.
     Random,
 }
 
@@ -92,7 +92,7 @@ pub enum Selection {
 pub struct Evolution {
     pub population: usize,
     pub generations: usize,
-    /// Mondes traversés par chaque amibe ; les mêmes pour toute une génération, neufs à la suivante.
+    /// Worlds each amibe lives in; the same for a whole generation, new for the next one.
     pub worlds: u64,
     pub limit: u64,
     pub scents: Scents,
@@ -100,8 +100,8 @@ pub struct Evolution {
 }
 
 impl Evolution {
-    /// Fait évoluer une lignée. `observe` reçoit chaque génération, son âge moyen et son génome moyen.
-    /// Renvoie la population finale.
+    /// Evolves one lineage. `observe` gets each generation, its mean age and its mean genome.
+    /// Returns the final population.
     pub fn run(&self, seed: u64, mut observe: impl FnMut(usize, f64, Genome)) -> Vec<Genome> {
         let mut rng = StdRng::seed_from_u64(seed);
         let mut population = vec![Genome::ancestor(); self.population];
@@ -128,7 +128,7 @@ impl Evolution {
             observe(generation, mean, Genome::mean(&population));
 
             let mut order: Vec<usize> = (0..population.len()).collect();
-            // Mélange d'abord : à égalité d'âge, aucun rang n'est favorisé.
+            // Shuffle first: with equal ages, no rank is favoured.
             order.shuffle(&mut rng);
             if self.selection == Selection::Survival {
                 order.sort_by_key(|&i| std::cmp::Reverse(ages[i]));

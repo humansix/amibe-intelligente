@@ -1,4 +1,4 @@
-//! Le composé organique : un acteur Ractor autour d'un [`Body`].
+//! The organic compound: a Ractor actor around a [`Body`].
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -11,15 +11,15 @@ use crate::environment::EnvironmentMsg;
 use crate::persistence::Store;
 use crate::signals::{CompoundId, Signal};
 
-/// Annuaire : retrouve l'acteur vivant derrière une identité stable.
+/// Directory: finds the living actor behind a stable identity.
 pub type Directory = Arc<HashMap<CompoundId, ActorRef<CompoundMsg>>>;
 
 pub enum CompoundMsg {
     Signal(Signal),
-    /// Le temps passe, même sans stimulus.
+    /// Time passes, even without a stimulus.
     Tick(u64),
     Wire(Directory),
-    /// Relie le composé au monde : sa place dans l'anneau, et qui reçoit ses poussées.
+    /// Connects the compound to the world: its place in the ring, and who receives its pushes.
     Attach {
         place: usize,
         world: ActorRef<EnvironmentMsg>,
@@ -55,7 +55,7 @@ impl CompoundState {
         let mut persist = false;
         for effect in self.effects.drain(..) {
             match effect {
-                // Un voisin mort ou en train de s'arrêter perd simplement le signal.
+                // A neighbour that is dead or stopping simply misses the signal.
                 Effect::Emit { to, signal } => {
                     if let Some(peer) = self.directory.get(&to) {
                         let _ = peer.send_message(CompoundMsg::Signal(signal));

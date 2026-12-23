@@ -1,37 +1,37 @@
-# Passage à l'échelle
+# Scaling
 
-## Mesures
+## Measurements
 
-`cargo run --release --example throughput`, 23 décembre 2026, Apple M5 Pro (18 cœurs), 3 secondes
-par taille, une seule série. Signaux traités par les composés, biologie comprise :
+`cargo run --release --example throughput`, 23 December 2026, Apple M5 Pro (18 cores), 3 seconds per size,
+a single run. Signals handled by the compounds, biology included:
 
-| Composés | Signaux par seconde |
+| Compounds | Signals per second |
 |---|---|
-| 12 | 12,3 M |
-| 100 | 12,6 M |
-| 1 000 | 8,4 M |
-| 10 000 | 2,5 M |
+| 12 | 12.3 M |
+| 100 | 12.6 M |
+| 1,000 | 8.4 M |
+| 10,000 | 2.5 M |
 
-Réseau en simple anneau : chaque stimulus a son propre pas, donc aucune connexion n'est apprise.
-Un signal compte même s'il est refusé comme doublon. La baisse à 10 000 composés n'est pas expliquée.
+The network is a plain ring: each stimulus has its own step, so no connection is learned. A signal counts
+even when it is refused as a duplicate. The drop at 10,000 compounds is unexplained.
 
-### Charge dense
+### Dense load
 
-Tous les composés stimulés au même pas, donc un maximum de connexions apprises (programme jetable,
-non conservé dans le dépôt). Avec 1 000 composés et 20 pas envoyés d'un coup :
+All compounds stimulated at the same step, hence as many learned connections as possible (throwaway
+program, not kept in the repository). With 1,000 compounds and 20 steps sent at once:
 
-| | Résultat |
+| | Result |
 |---|---|
-| Sans limite de connexions | Échec : plus de 10 s sans réponse, 9,7 Go de mémoire |
-| 8 connexions apprises au plus | 42 M signaux/s, vague traitée en 0,25 s au pire, 0,4 Go |
+| No limit on connections | Failure: no answer for over 10 s, 9.7 GB of memory |
+| At most 8 learned connections | 42 M signals/s, worst wave handled in 0.25 s, 0.4 GB |
 
-Ce débit plus élevé n'est pas un progrès de l'intelligence : un stimulus y produit environ 470 signaux,
-dont beaucoup de doublons refusés. Le nombre utile à suivre est le débit de *stimuli*.
+This higher throughput is not a gain in intelligence: one stimulus produces about 470 signals here, many of
+them refused duplicates. The useful number to track is *stimulus* throughput.
 
-## Pistes
+## Next steps
 
-- Profiler le cas à 10 000 composés avant toute optimisation.
-- Réduire le nombre de signaux par stimulus : la plupart sont des doublons en réseau dense.
-- Cluster : un message réseau coûte bien plus qu'un message local. Garder chaque amibe sur une seule
-  machine et ne faire passer que la soupe globale par le réseau.
-- Les boîtes aux lettres Ractor ne sont pas bornées : un environnement trop rapide remplit la mémoire.
+- Profile the 10,000-compound case before optimising anything.
+- Reduce the number of signals per stimulus: most are duplicates in a dense network.
+- Cluster: a network message costs far more than a local one. Keep each amibe on a single machine and send
+  only the global soup over the network.
+- Ractor mailboxes are unbounded: an environment that is too fast fills the memory.

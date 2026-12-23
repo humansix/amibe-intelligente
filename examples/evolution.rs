@@ -1,8 +1,8 @@
-//! Expérience : la sélection peut-elle inventer l'apprentissage et son usage ?
+//! Experiment: can selection find learning and how to use it?
 //!
-//!     cargo run --release --example evolution -- [selection|hasard|sans-sens] [lignées] [graine]
+//!     cargo run --release --example evolution -- [selection|random|meaningless] [lineages] [seed]
 //!
-//! Protocole et résultats : `docs/experiences.md`.
+//! Protocol and results: `docs/experiments.md`.
 
 use amibe_intelligente::evolution::{Evolution, Genome, RANGES, Selection};
 use amibe_intelligente::lab::{Life, Trial, free_living, live_many};
@@ -13,9 +13,9 @@ fn main() {
     let mode = args.first().map_or("selection", String::as_str);
     let (scents, selection) = match mode {
         "selection" => (Scents::Informative, Selection::Survival),
-        "hasard" => (Scents::Informative, Selection::Random),
-        "sans-sens" => (Scents::Meaningless, Selection::Survival),
-        other => panic!("mode inconnu : {other}"),
+        "random" => (Scents::Informative, Selection::Random),
+        "meaningless" => (Scents::Meaningless, Selection::Survival),
+        other => panic!("unknown mode: {other}"),
     };
     let number = |i: usize, default| args.get(i).map_or(default, |s: &String| s.parse().unwrap());
     let (lineages, first) = (number(1, 3), number(2, 1));
@@ -28,7 +28,7 @@ fn main() {
         selection,
     };
 
-    // Jugement : 200 mondes que l'évolution n'a pas vus, où les odeurs ont toujours un sens.
+    // Judging: 200 worlds evolution has not seen, where scents always have a meaning.
     let judge = |genome: Genome| {
         let trial = Trial {
             scents: Scents::Informative,
@@ -45,17 +45,14 @@ fn main() {
     for (name, ..) in RANGES {
         print!("{name:>16}");
     }
-    println!(
-        "{:>10}{:>12}   contre réglages manuels",
-        "vivantes", "nourriture"
-    );
+    println!("{:>10}{:>12}   against hand-tuned", "alive", "food");
     show(
-        "ancêtre",
+        "ancestor",
         Genome::ancestor(),
         &judge(Genome::ancestor()),
         &by_hand,
     );
-    show("à la main", hand, &by_hand, &by_hand);
+    show("hand-tuned", hand, &by_hand, &by_hand);
     for seed in first..first + lineages {
         let mut ages = Vec::new();
         let last = evolution.run(seed, |generation, age, _| {
@@ -64,9 +61,9 @@ fn main() {
             }
         });
         let genome = Genome::mean(&last);
-        show(&format!("lignée {seed}"), genome, &judge(genome), &by_hand);
+        show(&format!("lineage {seed}"), genome, &judge(genome), &by_hand);
         println!(
-            "{:<12}  âge moyen toutes les 5 générations : {}",
+            "{:<12}  mean age every 5 generations: {}",
             "",
             ages.join(" ")
         );
@@ -92,7 +89,7 @@ fn show(name: &str, genome: Genome, lives: &[Life], by_hand: &[Life]) {
         .filter(|(a, b)| a.age < b.age)
         .count();
     println!(
-        "{alive:>6}/{}{:>11.0}%   {wins} contre {losses}",
+        "{alive:>6}/{}{:>11.0}%   {wins} to {losses}",
         lives.len(),
         100.0 * food as f64 / meals.len().max(1) as f64
     );

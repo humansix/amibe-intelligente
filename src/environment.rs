@@ -1,4 +1,4 @@
-//! L'environnement : un acteur qui fait avancer le temps et envoie des stimuli.
+//! The environment: an actor that moves time forward and sends stimuli.
 
 use std::time::Duration;
 
@@ -8,7 +8,7 @@ use rand::prelude::*;
 use crate::compound::CompoundMsg;
 use crate::signals::{Kind, Signal};
 
-/// Un stimulus et la position, dans l'anneau, du composé touché.
+/// A stimulus and the ring position of the compound it reaches.
 pub struct Stimulus {
     pub target: usize,
     pub kind: Kind,
@@ -25,11 +25,11 @@ impl Stimulus {
     }
 }
 
-/// Décide des stimuli de chaque pas de temps, selon les poussées reçues de chaque composé depuis le
-/// pas précédent. Toute expérience se décrit ainsi.
+/// Decides the stimuli of each time step, given the pushes received from each compound since the
+/// previous step. Every experiment is described this way.
 pub type Scenario = Box<dyn FnMut(u64, &[f32], &mut StdRng) -> Vec<Stimulus> + Send>;
 
-/// Un monde simple : souvent de la nourriture, parfois un danger, souvent une lumière sans effet.
+/// A simple world: often food, sometimes danger, often a light with no effect.
 pub fn wild(size: usize) -> Scenario {
     Box::new(move |_, _, rng| {
         let mut stimuli = Vec::new();
@@ -43,13 +43,13 @@ pub fn wild(size: usize) -> Scenario {
 }
 
 pub enum EnvironmentMsg {
-    /// Joue `steps` pas de temps, puis répond.
+    /// Plays `steps` time steps, then replies.
     Run {
         steps: u64,
         done: RpcReplyPort<()>,
     },
     Step,
-    /// Un composé pousse l'amibe de son côté.
+    /// A compound pushes the amibe towards its own side.
     Push {
         place: usize,
         force: f32,
@@ -62,9 +62,9 @@ pub struct EnvironmentArgs {
     pub targets: Vec<ActorRef<CompoundMsg>>,
     pub scenario: Scenario,
     pub seed: u64,
-    /// Dernier pas déjà vécu : le temps reprend juste après.
+    /// Last step already lived: time resumes right after it.
     pub clock: u64,
-    /// Durée réelle d'un pas.
+    /// Real duration of one step.
     pub pace: Duration,
 }
 
@@ -90,7 +90,7 @@ impl Actor for Environment {
             target.send_message(CompoundMsg::Attach { place, world })?;
         }
         let pushes = vec![0.0; args.targets.len()];
-        // Le pas de reprise entre dans la graine : une amibe réveillée ne revit pas la même journée.
+        // The resume step is part of the seed: a woken amibe does not relive the same day.
         let rng = StdRng::seed_from_u64(args.seed ^ args.clock);
         Ok(EnvironmentState {
             args,
@@ -109,7 +109,7 @@ impl Actor for Environment {
         match message {
             EnvironmentMsg::Run { steps, done } => {
                 if state.run.is_some() {
-                    return Err("une simulation est déjà en cours".into());
+                    return Err("a simulation is already running".into());
                 }
                 state.run = Some((steps, done));
                 myself.send_message(EnvironmentMsg::Step)?;
@@ -141,7 +141,7 @@ impl Actor for Environment {
                         .args
                         .targets
                         .get(target)
-                        .ok_or("stimulus hors de l'anneau")?;
+                        .ok_or("stimulus outside the ring")?;
                     let signal = Signal::External {
                         kind,
                         step,
@@ -156,7 +156,7 @@ impl Actor for Environment {
     }
 }
 
-/// Fait vivre `steps` pas de temps à des composés, et attend la fin.
+/// Runs compounds for `steps` time steps and waits for the end.
 pub async fn live(args: EnvironmentArgs, steps: u64) -> Result<(), crate::persistence::Error> {
     let pace = args.pace;
     let (environment, handle) = Actor::spawn(None, Environment, args).await?;
@@ -166,9 +166,9 @@ pub async fn live(args: EnvironmentArgs, steps: u64) -> Result<(), crate::persis
     environment.stop(None);
     handle.await?;
     if !finished.is_success() {
-        return Err("l'environnement s'est arrêté avant la fin".into());
+        return Err("the environment stopped before the end".into());
     }
-    // Laisse retomber les dernières cascades.
+    // Lets the last cascades settle.
     tokio::time::sleep(pace.max(Duration::from_millis(50))).await;
     Ok(())
 }

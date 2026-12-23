@@ -1,15 +1,15 @@
-# Inspiration biologique
+# Biological inspiration
 
-| Biologie | Dans le code (`src/body.rs`) | Simplification |
+| Biology | In the code (`src/body.rs`) | Simplification |
 |---|---|---|
-| Métabolisme | `energy`, `basal_cost`, `fire_cost` | Une seule réserve |
-| Habituation | `Trace::habituation`, avec récupération | Seulement pour les stimuli neutres |
-| Plasticité hebbienne | `strengthen`, `link_retention` | Simultanéité au pas près |
-| Réflexes innés | `Physiology::valence` | food et danger codés en dur |
-| Période réfractaire | `Seen` : une cascade, une seule perception | Par cascade, pas par durée |
-| Conditionnement | `associate` : une odeur prend le sens de ce qui la suit | Pas d'extinction sans événement |
-| Chimiotaxie | `Effect::Push` : chaque point de la membrane pousse | Vitesse constante |
-| Cytoplasme | `Signal::Nutrient`, `diffusion` | Entre voisins de l'anneau |
+| Metabolism | `energy`, `basal_cost`, `fire_cost` | A single reserve |
+| Habituation | `Trace::habituation`, with recovery | Neutral stimuli only |
+| Hebbian plasticity | `strengthen`, `link_retention` | Simultaneity to the exact step |
+| Innate reflexes | `Physiology::valence` | food and danger are hard-coded |
+| Refractory period | `Seen`: one cascade, one perception | Per cascade, not per duration |
+| Conditioning | `associate`: a scent takes the meaning of what follows it | No extinction without an event |
+| Chemotaxis | `Effect::Push`: each point of the membrane pushes | Constant speed |
+| Cytoplasm | `Signal::Nutrient`, `diffusion` | Between ring neighbours |
 
-L'habituation existe chez de vrais unicellulaires (*Stentor*, *Physarum*). L'apprentissage hebbien,
-lui, a été décrit entre neurones : l'appliquer à une amibe est un choix du projet.
+Habituation exists in real single-celled organisms (*Stentor*, *Physarum*). Hebbian learning was described
+between neurons: applying it to an amoeba is a choice of this project.
