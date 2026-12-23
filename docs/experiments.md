@@ -458,3 +458,29 @@ present then repulsive, and an amibe that avoids a scent never finds out that it
 ```sh
 cargo run --release --example colony_size   # about a minute; first seed as an argument
 ```
+
+## 9. Does a colony spread over several regions protect a traveller? (23 December 2026)
+
+**World.** The 32 scents of experiment 8 are cut into 4 regions of 4 pairs. An amibe meets only the scents of the
+region where it is. A scent never means two things.
+
+**Protocol.** Each world has 32 territories, 8 per region. At step 3,000, one native of each region leaves for the
+next region, for good; the others stay. Same territories, same travellers and same trips in every condition: only
+who hears whom changes. Circles are fixed, except in "same region", where the traveller leaves the circle it knew
+and joins the one it finds. Delay 50, half strength, surprise at 1, 5,000 steps. Three series of 100 worlds (seeds
+60000, 61000, 62000), so 400 travellers per line and series. The world is the independent unit.
+
+Practice seeds (59000) were used to choose between 4 regions of 8 scents and 8 regions of 4, and to write the
+example. These predictions were then set, before the official seeds. That neighbours who never left know nothing of
+another region is true by construction; what is measured is how much it costs, and what is enough to avoid it.
+
+1. On the first 10 items after the trip, the traveller of the whole colony beats that of 8 neighbours who hear as
+   much, by at least 25 points.
+2. Hearing 4 times as much changes nothing for the traveller of the neighbours: less than 3 points.
+3. What counts is where the others live, not how many they are: 8 scattered amibes who hear as much as 32 do as well
+   as 32, within 2 points.
+4. Knowing before is better than joining the locals on arrival, by at least 10 points, even with a single amibe per
+   region.
+5. The traveller of the whole colony chooses at once as well as those who never left, within 3 points or better, and
+   a delay of 500 steps costs it less than 3 points.
+6. At least 99% of forewarned travellers survive the trip, against about 90% of those of the neighbours.

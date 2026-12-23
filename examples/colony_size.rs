@@ -6,7 +6,7 @@
 
 use amibe_intelligente::body::Physiology;
 use amibe_intelligente::lab::{Life, Trial, free_living, in_parallel, live};
-use amibe_intelligente::soup::{Colony, Soup};
+use amibe_intelligente::soup::{Circles, Colony, Soup};
 use amibe_intelligente::world::Scents;
 
 const PAIRS: u8 = 16;
@@ -40,6 +40,8 @@ fn main() {
             pairs: PAIRS,
             code: 0,
         },
+        circles: Circles::Everyone,
+        trip: None,
         volume: None,
         rumination: 0,
         limit: LIMIT,

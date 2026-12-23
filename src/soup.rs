@@ -22,6 +22,18 @@ pub enum Soup {
     WithoutScents,
 }
 
+/// Which members of a colony hear each other. Members are numbered from 0.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Circles {
+    Everyone,
+    /// Groups of this many consecutive members: neighbours, from the same region if there are regions.
+    Neighbours(usize),
+    /// Groups of this many members taken at regular intervals, so from as many regions as possible.
+    Scattered(usize),
+    /// Those who are, when the lesson arrives, in the region where it was released.
+    SameRegion,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Colony {
     pub size: usize,
@@ -33,9 +45,14 @@ pub struct Colony {
     pub strength: f32,
     /// Do scents mean the same thing on every territory?
     pub same_meanings: bool,
-    /// Kind of world. The `code` of a rich one is replaced: it depends on `seed` and `same_meanings`.
+    /// Kind of world. A code is replaced: it depends on `seed` and `same_meanings`. So is the region
+    /// `here`: each region is home to an equal share of consecutive members.
     pub scents: Scents,
-    /// Each amibe hears as many lessons, on average, as in a colony of this size: each lesson is
+    pub circles: Circles,
+    /// Step at which one member of each region leaves for the next region, for good. See
+    /// [`Colony::travels`].
+    pub trip: Option<u64>,
+    /// Each amibe hears as many lessons, on average, as in a circle of this size: each lesson is
     /// sometimes missed, or heard several times. `None` to hear each once.
     pub volume: Option<usize>,
     /// How many times an amibe hears each of its own lessons again, with the same delay and strength.
@@ -52,6 +69,23 @@ struct Member {
 }
 
 impl Colony {
+    /// Members native to each region, and number of regions.
+    fn natives(&self) -> (usize, usize) {
+        let regions = match self.scents {
+            Scents::Regions { regions, .. } => regions.into(),
+            _ => 1,
+        };
+        assert!(self.size.is_multiple_of(regions), "unequal regions");
+        (self.size / regions, regions)
+    }
+
+    /// Is this member the traveller of its region? Region `r` sends its member `r`, so that travellers
+    /// are not all in the same scattered circle.
+    pub fn travels(&self, member: usize) -> bool {
+        let (natives, _) = self.natives();
+        self.trip.is_some() && member % natives == member / natives % natives
+    }
+
     /// The lives of the colony's amibes. Territories depend only on `seed` and `same_meanings`.
     pub fn live(&self, seed: u64) -> Vec<Life> {
         self.live_from(seed, 0)
@@ -73,16 +107,15 @@ impl Colony {
     }
 
     fn run(&self, seed: u64, first: u64) -> Vec<Member> {
+        let (natives, regions) = self.natives();
         let mut members: Vec<Member> = (first..first + self.size as u64)
             .map(|i| {
                 let territory = seed * 1_000 + i;
-                let scents = match self.scents {
-                    Scents::Rich { pairs, .. } => Scents::Rich {
-                        pairs,
-                        code: if self.same_meanings { seed } else { territory },
-                    },
-                    other => other,
-                };
+                let code = if self.same_meanings { seed } else { territory };
+                let mut scents = self.scents.with_code(code);
+                if let Scents::Regions { here, .. } = &mut scents {
+                    *here = ((i - first) as usize / natives) as u8;
+                }
                 let world = World::new(territory, scents);
                 Member {
                     engine: Engine::new(self.physiology, world.scent_count()),
@@ -92,7 +125,7 @@ impl Colony {
                 }
             })
             .collect();
-        if self.same_meanings && !matches!(self.scents, Scents::Rich { .. }) {
+        if self.same_meanings && self.scents.count() == 2 {
             let answer = members[0].world.answer_index();
             for member in &mut members {
                 if member.world.answer_index() != answer {
@@ -103,15 +136,28 @@ impl Colony {
 
         // How many times each lesson is heard.
         let times = self.volume.map_or(1.0, |volume| {
-            (volume.max(1) - 1) as f64 / (self.size.max(2) - 1) as f64
+            let circle = match self.circles {
+                Circles::Everyone => self.size,
+                Circles::Neighbours(size) | Circles::Scattered(size) => size,
+                Circles::SameRegion => panic!("the size of these circles varies"),
+            };
+            (volume.max(1) - 1) as f64 / (circle.max(2) - 1) as f64
         });
+        // The region where each member is.
+        let mut place: Vec<usize> = (0..self.size).map(|i| i / natives).collect();
         let mut chance = StdRng::seed_from_u64(seed * 1_000 + first);
         let mut senses = Vec::new();
-        // Lessons on their way: step of arrival, sender, lesson.
-        let mut soup: VecDeque<(u64, usize, Lesson)> = VecDeque::new();
+        // Lessons on their way: step of arrival, sender and its region then, lesson.
+        let mut soup: VecDeque<(u64, (usize, usize), Lesson)> = VecDeque::new();
         for step in 1..=self.limit {
+            if self.trip == Some(step) {
+                for i in (0..self.size).filter(|&i| self.travels(i)) {
+                    place[i] = (place[i] + 1) % regions;
+                    members[i].world.travel(place[i] as u8);
+                }
+            }
             while soup.front().is_some_and(|(due, ..)| *due <= step) {
-                let Some((_, sender, lesson)) = soup.pop_front() else {
+                let Some((_, (sender, origin), lesson)) = soup.pop_front() else {
                     break;
                 };
                 for (i, member) in members.iter_mut().enumerate() {
@@ -122,7 +168,7 @@ impl Colony {
                         for _ in 0..self.rumination {
                             member.engine.listen(lesson, self.strength);
                         }
-                    } else {
+                    } else if self.hears((i, place[i]), (sender, origin)) {
                         let mut copies = times as usize;
                         if times.fract() > 0.0 {
                             copies += usize::from(chance.random_bool(times.fract()));
@@ -141,10 +187,12 @@ impl Colony {
                 let lessons = member.engine.lessons.iter().copied();
                 match self.soup {
                     Soup::Silent => {}
-                    Soup::WithScents => soup.extend(lessons.map(|l| (step + self.delay, i, l))),
+                    Soup::WithScents => {
+                        soup.extend(lessons.map(|l| (step + self.delay, (i, place[i]), l)))
+                    }
                     Soup::WithoutScents => soup.extend(lessons.map(|l| {
                         let lesson = Lesson { scents: None, ..l };
-                        (step + self.delay, i, lesson)
+                        (step + self.delay, (i, place[i]), lesson)
                     })),
                 }
             }
@@ -153,6 +201,18 @@ impl Colony {
             }
         }
         members
+    }
+
+    /// Both are a member and its region.
+    fn hears(&self, listener: (usize, usize), sender: (usize, usize)) -> bool {
+        let same =
+            |circle: fn(usize, usize) -> usize, n| circle(listener.0, n) == circle(sender.0, n);
+        match self.circles {
+            Circles::Everyone => true,
+            Circles::Neighbours(size) => same(|i, n| i / n, size),
+            Circles::Scattered(size) => same(|i, n| i % n, self.size / size),
+            Circles::SameRegion => listener.1 == sender.1,
+        }
     }
 }
 
@@ -171,6 +231,8 @@ mod tests {
             strength: 0.5,
             same_meanings: false,
             scents: Scents::Informative,
+            circles: Circles::Everyone,
+            trip: None,
             volume: None,
             rumination: 0,
             limit: 1_500,
@@ -295,6 +357,91 @@ mod tests {
             ..colony(Soup::Silent, 1)
         };
         assert_eq!(two.live_from(3, 2), four[2..]);
+    }
+
+    /// Four regions, eight natives each. The travellers are 0, 9, 18 and 27.
+    fn regions(circles: Circles, limit: u64) -> Colony {
+        Colony {
+            size: 32,
+            same_meanings: true,
+            scents: Scents::Regions {
+                regions: 4,
+                here: 0,
+                pairs: 4,
+                code: 0,
+            },
+            circles,
+            trip: Some(400),
+            limit,
+            ..colony(Soup::WithScents, 50)
+        }
+    }
+
+    #[test]
+    fn one_native_of_each_region_travels() {
+        let colony = regions(Circles::Everyone, 1_500);
+        let travellers: Vec<_> = (0..32).filter(|&i| colony.travels(i)).collect();
+        assert_eq!(travellers, [0, 9, 18, 27]);
+        let mut after = 0;
+        for (i, life) in colony.live(3).iter().enumerate() {
+            for (scent, at) in life.eaten_scents.iter().zip(&life.eaten_at) {
+                let gone = colony.travels(i) && *at >= 400;
+                assert_eq!(scent / 8, (i / 8 + usize::from(gone)) % 4, "member {i}");
+                after += usize::from(gone);
+            }
+        }
+        assert!(after > 40, "{after}");
+    }
+
+    #[test]
+    fn circles_hear_only_their_own() {
+        // Regions whose scents a member knows, just before the trip, then well after it.
+        let known = |circles, limit| -> Vec<Vec<usize>> {
+            let members = regions(circles, limit).run(3, 0);
+            let knows = |m: &Member, region: usize| {
+                (0..8).any(|s| {
+                    m.engine
+                        .meaning(8 * region + s)
+                        .iter()
+                        .any(|x| x.abs() > 0.5)
+                })
+            };
+            let regions = |m| (0..4).filter(|&r| knows(m, r)).collect();
+            members.iter().map(regions).collect()
+        };
+        for (i, known) in known(Circles::Neighbours(8), 399).iter().enumerate() {
+            assert_eq!(*known, [i / 8], "neighbour {i}");
+        }
+        for circles in [Circles::Everyone, Circles::Scattered(8)] {
+            let known = known(circles, 399);
+            assert!(known.iter().all(|k| *k == [0, 1, 2, 3]), "{circles:?}");
+        }
+        assert_eq!(
+            known(Circles::SameRegion, 399),
+            known(Circles::Neighbours(8), 399)
+        );
+        // Whoever stayed hears from the traveller only if it left for elsewhere in the same circle.
+        assert_eq!(known(Circles::Neighbours(8), 1_500)[1], [0, 1]);
+        assert_eq!(known(Circles::SameRegion, 1_500)[1], [0]);
+        let alone = Colony {
+            soup: Soup::Silent,
+            ..regions(Circles::SameRegion, 440)
+        };
+        let engine = |colony: Colony| colony.run(3, 0).remove(0).engine;
+        assert!(engine(alone) != engine(regions(Circles::SameRegion, 440)));
+    }
+
+    #[test]
+    fn circles_live_like_separate_colonies() {
+        let whole = Colony {
+            size: 8,
+            circles: Circles::Neighbours(4),
+            ..colony(Soup::WithScents, 50)
+        };
+        let half = colony(Soup::WithScents, 50);
+        let halves = [half.live_from(3, 0), half.live_from(3, 4)].concat();
+        assert_eq!(whole.live(3), halves);
+        assert_ne!(whole.live(3), Colony { size: 8, ..half }.live(3));
     }
 
     #[test]

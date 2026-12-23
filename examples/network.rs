@@ -13,7 +13,7 @@ use amibe_intelligente::lab::{free_living, in_parallel};
 use amibe_intelligente::link::{self, Frame};
 use amibe_intelligente::organism::{Birth, Organism, OrganismMsg, live};
 use amibe_intelligente::persistence::{Error, Store};
-use amibe_intelligente::soup::{Colony, Soup};
+use amibe_intelligente::soup::{Circles, Colony, Soup};
 use amibe_intelligente::tank::{Tank, TankMsg, Tanks};
 use amibe_intelligente::world::{Scents, World};
 use ractor::Actor;
@@ -235,6 +235,8 @@ async fn first(first_seed: u64) -> Result<(), Error> {
             strength: 0.5,
             same_meanings: true,
             scents: Scents::Informative,
+            circles: Circles::Everyone,
+            trip: None,
             volume: None,
             rumination: 0,
             limit: LIMIT,

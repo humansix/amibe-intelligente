@@ -234,13 +234,19 @@ mod tests {
             Scents::Reversing { every: 100 },
             Scents::Meaningless,
             Scents::Rich { pairs: 16, code: 3 },
+            Scents::Regions {
+                regions: 4,
+                here: 2,
+                pairs: 4,
+                code: 3,
+            },
         ];
         let mut steps = 0;
-        for seed in 0..80 {
+        for seed in 0..100 {
             let trial = Trial {
-                scents: worlds[seed as usize % 4],
+                scents: worlds[seed as usize % worlds.len()],
                 physiology: genome.physiology(),
-                innate_knowledge: seed % 5 == 0,
+                innate_knowledge: seed % 7 == 0,
                 limit: 600,
                 check_every: 1 + seed % 2 * 99,
             };
