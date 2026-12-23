@@ -33,6 +33,8 @@ pub struct Life {
     pub age: u64,
     pub died: bool,
     pub eaten: Vec<bool>,
+    /// Step at which each item was absorbed.
+    pub eaten_at: Vec<u64>,
 }
 
 /// One trial: which world, which amibe, for how long.
@@ -105,6 +107,7 @@ pub fn live(seed: u64, trial: &Trial) -> Life {
                 age: step,
                 died: true,
                 eaten: world.eaten,
+                eaten_at: world.eaten_at,
             };
         }
     }
@@ -112,6 +115,7 @@ pub fn live(seed: u64, trial: &Trial) -> Life {
         age: limit,
         died: false,
         eaten: world.eaten,
+        eaten_at: world.eaten_at,
     }
 }
 

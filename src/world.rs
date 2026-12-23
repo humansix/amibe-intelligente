@@ -35,6 +35,8 @@ struct Item {
 pub enum Scents {
     /// Always the same scent for food, and the other one for poison.
     Informative,
+    /// The two scents swap meanings every `every` steps: what was learned becomes wrong.
+    Reversing { every: u64 },
     /// Random scent: there is nothing to learn.
     Meaningless,
 }
@@ -50,6 +52,9 @@ pub struct World {
     heading: f32,
     /// What the amibe absorbed, in order: `true` for food.
     pub eaten: Vec<bool>,
+    /// Step at which each item was absorbed.
+    pub eaten_at: Vec<u64>,
+    clock: u64,
 }
 
 /// Shortest move from `a` to `b` in a world without edges.
@@ -71,6 +76,8 @@ impl World {
             names: ["scent A".into(), "scent B".into()],
             at: (SIDE / 2.0, SIDE / 2.0),
             eaten: Vec::new(),
+            eaten_at: Vec::new(),
+            clock: 0,
         };
         for i in 0..2 * ITEMS {
             let item = world.grow(i < ITEMS);
@@ -98,9 +105,9 @@ impl World {
         };
         let random = self.rng.random_range(0..2);
         let scent = match self.scents {
-            Scents::Informative if food => self.food_scent,
-            Scents::Informative => 1 - self.food_scent,
             Scents::Meaningless => random,
+            _ if food => self.food_scent,
+            _ => 1 - self.food_scent,
         };
         Item { at, food, scent }
     }
@@ -109,6 +116,16 @@ impl World {
     ///
     /// Speed is constant: learning changes the direction, never the pace.
     pub fn step(&mut self, pushes: &[f32]) -> Vec<Stimulus> {
+        self.clock += 1;
+        if let Scents::Reversing { every } = self.scents
+            && self.clock.is_multiple_of(every)
+        {
+            self.food_scent = 1 - self.food_scent;
+            for item in &mut self.items {
+                item.scent = 1 - item.scent;
+            }
+        }
+
         let places = pushes.len();
         let angle = |place: usize| TAU * place as f32 / places as f32;
 
@@ -157,6 +174,7 @@ impl World {
                 if food { "food" } else { "danger" },
             ));
             self.eaten.push(food);
+            self.eaten_at.push(self.clock);
             self.items[i] = self.grow(food);
         }
         stimuli
@@ -191,5 +209,19 @@ mod tests {
         };
         assert_eq!(matches(Scents::Informative), 2 * ITEMS);
         assert!(matches(Scents::Meaningless) < 2 * ITEMS);
+    }
+
+    #[test]
+    fn scents_swap_meanings_on_schedule() {
+        let mut world = World::new(3, Scents::Reversing { every: 10 });
+        let first = world.answer();
+        for step in 1..=30 {
+            world.step(&[0.0; 12]);
+            let swapped = step / 10 % 2 == 1;
+            assert_eq!(world.answer() != first, swapped, "step {step}");
+            for item in &world.items {
+                assert_eq!(item.scent == world.food_scent, item.food);
+            }
+        }
     }
 }

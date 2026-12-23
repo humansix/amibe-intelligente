@@ -22,6 +22,7 @@ cargo run --release --example survival         # does learning help survival? (1
 cargo run --release --example survival_actors  # the same with real actors
 cargo run --release --example evolution        # evolves 3 lineages (about 1 min each)
 cargo run --release --example surprise         # does learning from surprise help? (30 s)
+cargo run --release --example reversal         # can the amibe unlearn? (10 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test
 ```
@@ -36,5 +37,7 @@ cargo test
   hand-tuned ones in 5 lineages out of 5. The problem is easy: chance gets there 2 times out of 3.
 - **Surprise**: learning only from what was not expected raises the long-run share of food from 73 to 90%. The
   survival gain is small.
+- **Reversal**: when the scents swap meanings every 1,000 steps, the amibe can unlearn, but surprise becomes the
+  worse rule: 46 amibes out of 600 reach 5,000 steps, against 240 without it.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments
   do not (0.00). See `examples/simple_amibe.rs`.
