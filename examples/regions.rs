@@ -134,6 +134,12 @@ fn main() {
             Colony { delay, ..base },
         );
     }
+    let late = Colony {
+        circles: Circles::Scattered(regions),
+        delay: 2_000,
+        ..base
+    };
+    run("one per region, delay 2000", late);
     let jobs: Vec<(u64, u8)> = worlds
         .iter()
         .flat_map(|&world| (0..regions as u8).map(move |here| (world, here)))

@@ -84,6 +84,11 @@ impl Scents {
         }
     }
 
+    /// Does a code decide which scents are food? If not, there are only two scents, which can be swapped.
+    pub fn has_code(self) -> bool {
+        self.code().is_some()
+    }
+
     /// The same world with another code. Changes nothing when there are only two scents.
     pub fn with_code(self, new: u64) -> Self {
         let mut scents = self;
@@ -94,7 +99,7 @@ impl Scents {
     }
 
     fn names(self) -> Vec<Kind> {
-        if self.code().is_none() {
+        if !self.has_code() {
             return vec!["scent A".into(), "scent B".into()];
         }
         // The reference reads its memory in the order of the names.
@@ -153,6 +158,10 @@ pub struct WorldState {
 impl WorldState {
     pub fn scent_count(&self) -> usize {
         self.scents.count()
+    }
+
+    pub fn scents(&self) -> Scents {
+        self.scents
     }
 
     /// Scent of food and scent of poison, as scent numbers.
@@ -255,7 +264,10 @@ impl World {
 
     /// Exchanges the meanings of the two scents, in a world with two scents.
     pub fn swap_scents(&mut self) {
-        assert_eq!(self.scent_count(), 2, "a rich world has no scents to swap");
+        assert!(
+            !self.scents.has_code(),
+            "a rich world has no scents to swap"
+        );
         self.food_scent = 1 - self.food_scent;
         for item in &mut self.items {
             item.scent = 1 - item.scent;

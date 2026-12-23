@@ -49,7 +49,7 @@ pub struct Colony {
     /// `here`: each region is home to an equal share of consecutive members.
     pub scents: Scents,
     pub circles: Circles,
-    /// Step at which one member of each region leaves for the next region, for good. See
+    /// Step, from 1, at which one member of each region leaves for the next region, for good. See
     /// [`Colony::travels`].
     pub trip: Option<u64>,
     /// Each amibe hears as many lessons, on average, as in a circle of this size: each lesson is
@@ -92,8 +92,11 @@ impl Colony {
     }
 
     /// The same, on the territories numbered from `first`. A set of territories can thus be shared out
-    /// among colonies of any size.
+    /// among colonies of any size. Not in a world with regions, where a member's home depends on its
+    /// rank in the colony.
     pub fn live_from(&self, seed: u64, first: u64) -> Vec<Life> {
+        let (_, regions) = self.natives();
+        assert!(first == 0 || regions == 1, "homes would change");
         self.run(seed, first)
             .into_iter()
             .map(|m| Life {
@@ -108,6 +111,11 @@ impl Colony {
 
     fn run(&self, seed: u64, first: u64) -> Vec<Member> {
         let (natives, regions) = self.natives();
+        assert_ne!(self.trip, Some(0), "the first step is 1");
+        if let Circles::Neighbours(size) | Circles::Scattered(size) = self.circles {
+            let whole = size > 0 && self.size.is_multiple_of(size);
+            assert!(whole, "{} members in circles of {size}", self.size);
+        }
         let mut members: Vec<Member> = (first..first + self.size as u64)
             .map(|i| {
                 let territory = seed * 1_000 + i;
@@ -125,7 +133,7 @@ impl Colony {
                 }
             })
             .collect();
-        if self.same_meanings && self.scents.count() == 2 {
+        if self.same_meanings && !self.scents.has_code() {
             let answer = members[0].world.answer_index();
             for member in &mut members {
                 if member.world.answer_index() != answer {
@@ -134,15 +142,7 @@ impl Colony {
             }
         }
 
-        // How many times each lesson is heard.
-        let times = self.volume.map_or(1.0, |volume| {
-            let circle = match self.circles {
-                Circles::Everyone => self.size,
-                Circles::Neighbours(size) | Circles::Scattered(size) => size,
-                Circles::SameRegion => panic!("the size of these circles varies"),
-            };
-            (volume.max(1) - 1) as f64 / (circle.max(2) - 1) as f64
-        });
+        let times = self.times_heard();
         // The region where each member is.
         let mut place: Vec<usize> = (0..self.size).map(|i| i / natives).collect();
         let mut chance = StdRng::seed_from_u64(seed * 1_000 + first);
@@ -201,6 +201,18 @@ impl Colony {
             }
         }
         members
+    }
+
+    /// How many times each lesson is heard, on average.
+    fn times_heard(&self) -> f64 {
+        self.volume.map_or(1.0, |volume| {
+            let circle = match self.circles {
+                Circles::Everyone => self.size,
+                Circles::Neighbours(size) | Circles::Scattered(size) => size,
+                Circles::SameRegion => panic!("the size of these circles varies"),
+            };
+            (volume.max(1) - 1) as f64 / (circle.max(2) - 1) as f64
+        })
     }
 
     /// Both are a member and its region.
@@ -429,6 +441,73 @@ mod tests {
         };
         let engine = |colony: Colony| colony.run(3, 0).remove(0).engine;
         assert!(engine(alone) != engine(regions(Circles::SameRegion, 440)));
+    }
+
+    #[test]
+    fn circles_have_the_right_members() {
+        let heard_by = |circles, listener: (usize, usize)| -> Vec<usize> {
+            let colony = regions(circles, 1);
+            let hears = |i: &usize| colony.hears(listener, (*i, i / 8));
+            (0..32).filter(hears).collect()
+        };
+        let every = |n| (1..32).step_by(n).collect::<Vec<_>>();
+        assert_eq!(heard_by(Circles::Everyone, (1, 0)).len(), 32);
+        assert_eq!(
+            heard_by(Circles::Neighbours(8), (9, 1)),
+            [8, 9, 10, 11, 12, 13, 14, 15]
+        );
+        assert_eq!(heard_by(Circles::Scattered(8), (9, 1)), every(4));
+        assert_eq!(heard_by(Circles::Scattered(4), (9, 1)), every(8));
+        // Member 0 has gone to region 1.
+        assert_eq!(
+            heard_by(Circles::SameRegion, (0, 1)),
+            [8, 9, 10, 11, 12, 13, 14, 15]
+        );
+
+        let times = |circles, volume| {
+            let volume = Some(volume);
+            Colony {
+                volume,
+                ..regions(circles, 1)
+            }
+            .times_heard()
+        };
+        assert_eq!(times(Circles::Neighbours(8), 32), 31.0 / 7.0);
+        assert_eq!(times(Circles::Scattered(8), 8), 1.0);
+        assert_eq!(times(Circles::Everyone, 8), 7.0 / 31.0);
+    }
+
+    #[test]
+    fn the_trip_is_on_time() {
+        let region = |limit| {
+            let members = regions(Circles::Everyone, limit).run(3, 0);
+            match members[9].world.state().scents() {
+                Scents::Regions { here, .. } => here,
+                _ => unreachable!(),
+            }
+        };
+        assert_eq!([region(399), region(400)], [1, 2]);
+    }
+
+    /// Two scents and a code: there is nothing to swap.
+    #[test]
+    fn a_single_pair_of_scents_always_means_the_same() {
+        let colony = Colony {
+            same_meanings: true,
+            scents: Scents::Rich { pairs: 1, code: 0 },
+            ..colony(Soup::Silent, 1)
+        };
+        let mut checked = 0;
+        for seed in 0..10 {
+            for member in colony.run(seed, 0) {
+                let world = &member.world;
+                for (scent, food) in world.eaten_scents.iter().zip(&world.eaten) {
+                    assert_eq!(world.is_food(*scent), *food);
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked > 100);
     }
 
     #[test]

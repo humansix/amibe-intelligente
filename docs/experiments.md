@@ -513,14 +513,20 @@ the time, both in the whole colony and among neighbours.
   8 scattered amibes who repeat their lessons do as well as 32.
 - Joining the locals on arrival helps, and every such traveller survives, but knowing before is far better: about 72%
   of good choices against 95%.
-- A traveller that was forewarned chooses at once as well as those who never left.
-- Knowing the other regions costs nothing at home here: natives choose equally well in both cases.
-- Lessons can be very late, as long as they arrive before the trip.
+- A traveller that was forewarned chooses at once about as well as those who never left. The comparison flatters it
+  slightly: everything around it is new, while around the others uneaten poison has piled up (about 1 point).
+- **Listening to other regions has a small cost at home**, hidden by the extra volume. At equal volume, those who
+  stay choose food 92.4 to 92.5% of the time in the whole colony, against 93.6% among neighbours. Hearing everyone in
+  full brings them back to the same level.
+- Lessons can be very late, as long as they arrive before the trip and there are enough of them. With all 32, a delay
+  of 2,000 costs nothing. With one amibe per region it does: 84% on the first 10 items instead of 91% (first series
+  only, added after the review), still far above the 59% of the neighbours.
 
 ### What this does not show
 
-- That large colonies are needed. It shows that members must live in different places. For a cluster: machines that
-  live the same thing add little to each other, machines that live different things add a lot, even if few and slow.
+- That large colonies are needed. It shows that members must live in different places. How
+  much more amibes in the same place would add was not measured here; in experiment 8, early choices went on
+  improving up to 64.
 - What happens when a scent means different things in different regions. Experiments 6 and 8 suggest that sharing
   everything would then harm.
 - What happens when memory is limited. Here an amibe has room for every scent of the world.
