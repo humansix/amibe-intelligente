@@ -128,3 +128,47 @@ cargo run --release --example evolution -- selection 5 1
 cargo run --release --example evolution -- random 3 1
 cargo run --release --example evolution -- meaningless 3 1
 ```
+
+## 3. Does learning from surprise raise the share of food? (23 December 2026)
+
+**Question.** Whatever its settings, the amibe levels off at 73% food, against 97% for the oracle. Is that
+because it credits every scent present with everything that happens?
+
+**Rule.** With `Physiology::surprise`, a compound adds up what all the present scents announced, and learns
+only from the gap with what happens. This is the Rescorla-Wagner rule from animal conditioning (1972). It
+stays local: each compound uses only its own memory.
+
+**Protocol, set in advance.** Same learning rate, no tuning, three series of 200 new worlds (seeds 7000, 8000,
+9000), lives capped at 5,000 steps. Surprise can build stronger expectations, so a control doubles the drive
+of the current rule, to tell better learning from harder pushing.
+
+| Amibe | Alive / 200 | Food, items 1-5 | Items 6-30 | Item 31 on |
+|---|---|---|---|---|
+| Current rule | 177 / 175 / 172 | 58 / 56 / 55% | 71 / 70 / 72% | 73 / 73 / 73% |
+| **Surprise** | 183 / 177 / 180 | 58 / 56 / 56% | 76 / 76 / 76% | **90 / 90 / 90%** |
+| Current rule, double drive | 153 / 167 / 159 | 58 / 60 / 59% | 71 / 72 / 72% | 74 / 74 / 73% |
+| Knows from birth (oracle) | 200 / 200 / 199 | 100 / 99 / 100% | 98 / 97 / 97% | 97 / 97 / 97% |
+| Meaningless scents, surprise | 0 / 0 / 0 | 51 / 49 / 49% | 49 / 48 / 50% | 49 / 49 / 49% |
+
+### What this shows
+
+- The learning rule was the ceiling. Surprise closes most of the gap with the oracle, and keeps improving
+  where the current rule stops early. Pushing harder does not do it.
+- With nothing to learn, surprise gives no advantage: against an amibe that does not learn, it lives longer in
+  248 worlds and shorter in 352.
+
+### What this does not show
+
+- **The survival gain is small**: 540 alive out of 600 against 524; in the same world, longer lives in 61
+  worlds and shorter in 40. Both rules start equally ignorant, and the deaths that remain probably happen
+  while learning.
+- The rule is well known and was added by hand. The amibe did not discover it.
+- Tested in the lab only, not with the real actors.
+
+`surprise` is off by default, so the results of experiments 1 and 2 stay reproducible.
+
+### Run it again
+
+```sh
+cargo run --release --example surprise   # about 30 s; first seed as an argument
+```
