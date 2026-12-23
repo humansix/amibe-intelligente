@@ -55,7 +55,7 @@ That is about the speed of the lab, which has no actors (3.0 million): their cos
 
 ## Low latency on a cluster
 
-The network part is not built yet. The numbers above set the design:
+The first part is built: two programs share a colony's soup over TCP. The numbers above set the design:
 
 - An amibe takes one step in about 3.5 µs. A round trip between two machines of the same data centre typically
   takes tens to hundreds of µs, so tens of steps. **An amibe must never wait for the network.**
@@ -78,7 +78,8 @@ short list of numbers, and scoring it is a separate function.
 
 ## Next steps
 
-- Bring the soup to the organisms, first on one machine, then between machines.
+- Bound what waits on a slow link, and handle a machine that disappears.
+- Try the soup between two real machines (done between two programs on one, [experiment 7](experiments.md)).
 - Play several amibes at once in the same instructions (SIMD), then measure whether a GPU is worth it.
 
 - Profile the 10,000-compound case before optimising anything.

@@ -26,6 +26,7 @@ cargo run --release --example reversal         # can the amibe unlearn? (1 s)
 cargo run --release --example exchange         # do lineages adapt to their world? (25 s)
 cargo run --release --example engine_speed     # numeric engine against the reference
 cargo run --release --example soup             # does an amibe learn from others?
+cargo run --release --example network          # the same between two programs (15 s)
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test
@@ -48,6 +49,8 @@ cargo test
   survive better.
 - **Soup**: in a colony of 8, an amibe that receives what happens to the others, even 500 steps late, survives far
   better: about 99% reach 5,000 steps, against 90% alone. If the others live by different rules, listening harms.
+- **Network**: the soup keeps its effect between two programs linked by TCP, each amibe living at full speed
+  without waiting: 98% reach 5,000 steps, against 90% alone.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 12 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments

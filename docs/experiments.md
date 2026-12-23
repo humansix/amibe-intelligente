@@ -323,3 +323,56 @@ Duels on the same territory, over all 2,400 amibes (the others tie):
 ```sh
 cargo run --release --example soup   # about 10 s; first seed as an argument
 ```
+
+## 7. Does the soup work between two programs? (23 December 2026)
+
+**Setup.** Each colony of 8 is split between two programs, 4 amibes in each, linked by TCP on one machine. Every
+amibe is an actor that lives at full speed. Nobody waits: a lesson is heard when it arrives. Colonies live one
+after the other.
+
+**Protocol, set in advance.** Three series of 100 new colonies (seeds 40000, 41000, 42000), lives capped at
+5,000 steps. Compared: silent colonies, lessons that stay inside each program, lessons that also cross the
+network. The same colonies are played in the lab as a check. Prediction: across the network, survival matches the
+lab, and is better than with two separate groups of 4.
+
+| Colony | Alive at 5,000 steps | Dead by step 1,000 | Food | Mean delay, same program | Mean delay, other program |
+|---|---|---|---|---|---|
+| Silent | 90.6 / 90.1 / 90.1% | 7.9 / 8.2 / 8.9% | 89% | | |
+| Soup inside each program | 98.9 / 99.1 / 98.8% | 0% | 93% | 100 / 83 / 72 steps | |
+| **Soup across the network** | **98.4 / 98.2 / 98.2%** | 0% | 94% | 70 / 64 / 62 steps | **77 / 75 / 67 steps** |
+| Lab, soup, delay 50 | 98.8 / 98.8 / 98.0% | 0% | 94% | | |
+
+Silent colonies live exactly the same lives as in the lab, step for step. With the soup, lives depend on the
+moment lessons arrive, so a rerun gives slightly different numbers: on seeds 40000, four runs across the network
+gave 98.1 to 99.4% alive, and the second duel below changed sign from one run to another.
+
+| Duel, over all 2,400 amibes | Lives longer | Shorter |
+|---|---|---|
+| Across the network / silent | 233 | 39 |
+| Across the network / inside each program | 26 | 40 |
+
+### What this shows
+
+- The soup keeps its effect across two programs, with real and irregular delays (the longest were between
+  1,300 and 2,500 steps, depending on the run).
+- **Half of the prediction is wrong**: linking the two groups does not help survival. Four amibes that listen to
+  each other already avoid almost all deaths, so there is little left to gain here.
+
+### A fault found on the way
+
+On practice seeds (39000), the first version had no effect at all: lessons arrived about 1,800 steps late, even
+inside one program. Organisms chained their bursts without ever giving their core back, and the actor that passes
+the lessons waited behind them. They now yield after each burst, and a test guards it.
+
+### What this does not show
+
+- Both programs run on one machine. A real network adds latency: a 1 ms trip is already about 280 steps.
+- No lost link, slow machine or crowded colony was tested. The link has no authentication or encryption.
+- Delays go by the ages of the two amibes, which start almost together. A lesson from an amibe that is ahead
+  counts as 0: this was 34% of the lessons in one run. The means are therefore lower than the real travel time.
+
+### Run it again
+
+```sh
+cargo run --release --example network   # about 15 s; first seed as an argument
+```
