@@ -7,6 +7,7 @@ use std::f32::consts::TAU;
 
 use rand::prelude::*;
 
+use crate::engine::{Sense, What};
 use crate::environment::Stimulus;
 use crate::signals::Kind;
 
@@ -88,7 +89,12 @@ impl World {
 
     /// Scent of food and scent of poison (not applicable when scents are meaningless).
     pub fn answer(&self) -> [Kind; 2] {
-        [self.food_scent, 1 - self.food_scent].map(|scent| self.names[scent].clone())
+        self.answer_index().map(|scent| self.names[scent].clone())
+    }
+
+    /// The same answer, as scent numbers.
+    pub fn answer_index(&self) -> [usize; 2] {
+        [self.food_scent, 1 - self.food_scent]
     }
 
     /// Grows an item somewhere, out of the amibe's immediate reach.
@@ -116,6 +122,23 @@ impl World {
     ///
     /// Speed is constant: learning changes the direction, never the pace.
     pub fn step(&mut self, pushes: &[f32]) -> Vec<Stimulus> {
+        let mut senses = Vec::new();
+        self.sense(pushes, &mut senses);
+        let stimulus = |sense: Sense| match sense.what {
+            What::Food => Stimulus::touch(sense.place, "food"),
+            What::Danger => Stimulus::touch(sense.place, "danger"),
+            What::Scent(scent) => Stimulus {
+                target: sense.place,
+                kind: self.names[scent].clone(),
+                intensity: sense.intensity,
+            },
+        };
+        senses.into_iter().map(stimulus).collect()
+    }
+
+    /// The same as [`World::step`], in numeric form, written over `senses`.
+    pub fn sense(&mut self, pushes: &[f32], senses: &mut Vec<Sense>) {
+        senses.clear();
         self.clock += 1;
         if let Scents::Reversing { every } = self.scents
             && self.clock.is_multiple_of(every)
@@ -139,7 +162,6 @@ impl World {
         self.at.0 = (self.at.0 + SPEED * self.heading.cos()).rem_euclid(SIDE);
         self.at.1 = (self.at.1 + SPEED * self.heading.sin()).rem_euclid(SIDE);
 
-        let mut stimuli = Vec::new();
         for place in 0..places {
             let (sin, cos) = angle(place).sin_cos();
             let skin = (self.at.0 + RADIUS * cos, self.at.1 + RADIUS * sin);
@@ -150,12 +172,11 @@ impl World {
             }
             for (scent, intensity) in smell.into_iter().enumerate() {
                 if intensity >= FAINTEST {
-                    let kind = self.names[scent].clone();
                     // Compressed, not clipped: a strong scent still has a gradient.
                     let intensity = intensity / (1.0 + intensity);
-                    stimuli.push(Stimulus {
-                        target: place,
-                        kind,
+                    senses.push(Sense {
+                        place,
+                        what: What::Scent(scent),
                         intensity,
                     });
                 }
@@ -169,15 +190,15 @@ impl World {
             let place = (y.atan2(x) / TAU * places as f32).round() as isize;
             let food = self.items[i].food;
             let target = place.rem_euclid(places as isize) as usize;
-            stimuli.push(Stimulus::touch(
-                target,
-                if food { "food" } else { "danger" },
-            ));
+            senses.push(Sense {
+                place: target,
+                what: if food { What::Food } else { What::Danger },
+                intensity: 1.0,
+            });
             self.eaten.push(food);
             self.eaten_at.push(self.clock);
             self.items[i] = self.grow(food);
         }
-        stimuli
     }
 }
 

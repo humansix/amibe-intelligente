@@ -8,6 +8,7 @@
 | `amibe.rs` | Birth, waking and sleep of a group of compounds |
 | `environment.rs` | Actor that moves time forward, sends stimuli and receives pushes |
 | `world.rs` | 2D world: scents, food, poison, movement |
+| `engine.rs` | The same biology for a whole amibe, on flat arrays of numbers |
 | `lab.rs` | Reproducible simulator without actors, for experiments |
 | `evolution.rs` | Genome, mutation and selection |
 | `persistence.rs` | SQLite thread |
@@ -57,7 +58,7 @@ different steps. Very short-term memory is never saved.
 ## 7. Experiments run outside the actors
 
 The order of messages between actors changes at every launch. To compare two amibes in the same world, the
-lab runs the same `Body` values in a plain loop: the same seed gives the same life. `survival_actors`
+lab plays the same rules in a plain loop: the same seed gives the same life. `survival_actors`
 checks that the real actors give a similar result.
 
 ## 8. Energy flows and can become a debt
@@ -70,6 +71,18 @@ the reason.
 
 `evolution.rs` evolves whole amibes by generations, outside the actors. The supervisor, which will let
 persistent actors be born and die, is still to be written.
+
+## 10. The lab runs on a numeric engine
+
+`engine.rs` holds the memory, energy and links of an amibe in flat arrays of `f32`, about 1.5 KB in all. The
+rules stay local and there is still no backpropagation: only the representation changes. The gain comes from
+three things: no text or lookup tables, no allocation during a step, and no message its receiver would refuse
+as a duplicate.
+
+`Body` remains the reference. A test plays 60 random genomes in every kind of world on both, and the lives must
+be identical bit for bit. **Any change to a rule must be made in both places**; the test catches an omission.
+
+The actors still use `Body`, one actor per compound. See [scaling](scaling.md) for what comes next.
 
 ## To handle with the supervisor
 

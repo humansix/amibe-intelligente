@@ -28,7 +28,43 @@ program, not kept in the repository). With 1,000 compounds and 20 steps sent at 
 This higher throughput is not a gain in intelligence: one stimulus produces about 470 signals here, many of
 them refused duplicates. The useful number to track is *stimulus* throughput.
 
+### Numeric engine
+
+`cargo run --release --example engine_speed`, same machine, a single run on 23 December 2026:
+
+| | Time per step, one amibe and its world, one core |
+|---|---|
+| `Body`, one message at a time | 41.5 µs |
+| `Engine`, flat arrays | 3.5 µs (12 times faster), of which about 1.2 µs for the world |
+
+On all cores: 3.0 million amibe steps per second. The lives are identical bit for bit.
+
+## Low latency on a cluster
+
+Not built yet. The numbers above set the design:
+
+- An amibe takes one step in about 3.5 µs. A round trip between two machines of the same data centre typically
+  takes tens to hundreds of µs, so tens of steps. **An amibe must never wait for the network.**
+- One actor per amibe, or per group of amibes, instead of one per compound. Inside, the numeric engine; between
+  actors, messages. The network then carries only what amibes tell each other.
+- Signals already carry their step. A signal from another machine can arrive a few steps late and be taken as a
+  slow signal, as hormones are next to nerves, instead of blocking everyone.
+- Messages between machines are grouped by step, not sent one by one.
+- Evolution is the easy case: lives are independent, so each machine plays its own and only genomes travel
+  (7 numbers each).
+
+## Quantum computers
+
+Nothing here is ready for them, and nothing can honestly be promised. "Post-quantum" usually refers to
+cryptography that resists quantum computers, not to faster programs. A quantum computer does not speed up a
+simulation like this one step by step. Known algorithms could in theory help a search, such as the search for a
+good genome, but with no practical advantage today. What keeps the door open is already done: a genome is a
+short list of numbers, and scoring it is a separate function.
+
 ## Next steps
+
+- Move the actors to the numeric engine, one actor per amibe.
+- Play several amibes at once in the same instructions (SIMD), then measure whether a GPU is worth it.
 
 - Profile the 10,000-compound case before optimising anything.
 - Reduce the number of signals per stimulus: most are duplicates in a dense network.

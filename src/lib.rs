@@ -3,6 +3,7 @@
 pub mod amibe;
 pub mod body;
 pub mod compound;
+pub mod engine;
 pub mod environment;
 pub mod evolution;
 pub mod lab;

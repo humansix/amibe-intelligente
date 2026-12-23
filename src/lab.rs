@@ -1,6 +1,6 @@
 //! The lab: runs an amibe in a world step by step, without actors.
 //!
-//! The rules are exactly those of the actors ([`Body`]), but the message order is fixed: the
+//! The rules are exactly those of the actors, but the message order is fixed: the
 //! same seed always gives the same life, so amibes can be compared in the same worlds.
 
 use std::collections::VecDeque;
@@ -8,11 +8,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::amibe::{Amibe, is_alive};
 use crate::body::{Effect, Physiology, Trace};
+use crate::engine::Engine;
 use crate::environment::Stimulus;
 use crate::signals::Signal;
 use crate::world::{Scents, World};
 
-pub const SIZE: usize = 12;
+pub use crate::engine::SIZE;
 
 /// Physiology of an amibe that has to find its own food.
 ///
@@ -49,8 +50,36 @@ pub struct Trial {
     pub check_every: u64,
 }
 
-/// Runs an amibe until it dies or reaches `limit`.
+/// Runs an amibe until it dies or reaches `limit`, on the numeric engine.
 pub fn live(seed: u64, trial: &Trial) -> Life {
+    let p = trial.physiology;
+    let mut world = World::new(seed, trial.scents);
+    let mut engine = Engine::new(p);
+    if trial.innate_knowledge {
+        let [food, poison] = world.answer_index();
+        engine.teach(food, p.food_gain);
+        engine.teach(poison, -p.danger_loss);
+    }
+    let mut senses = Vec::new();
+    let mut age = 0;
+    let mut died = false;
+    while age < trial.limit && !died {
+        age += 1;
+        world.sense(&engine.pushes, &mut senses);
+        engine.step(&senses);
+        died = age % trial.check_every == 0 && !engine.is_alive();
+    }
+    Life {
+        age,
+        died,
+        eaten: world.eaten,
+        eaten_at: world.eaten_at,
+    }
+}
+
+/// The same life, played by the [`Body`](crate::body::Body) of the actors, one message at a time.
+/// Slow: it is the reference the numeric engine is checked against.
+pub fn live_reference(seed: u64, trial: &Trial) -> Life {
     let Trial {
         scents,
         physiology: ref p,
@@ -167,7 +196,10 @@ pub fn live_all(jobs: &[(u64, Trial)]) -> Vec<Life> {
 
 #[cfg(test)]
 mod tests {
+    use rand::prelude::*;
+
     use super::*;
+    use crate::evolution::{GENES, Genome};
 
     #[test]
     fn the_same_seed_gives_the_same_life() {
@@ -179,5 +211,36 @@ mod tests {
             check_every: 1,
         };
         assert_eq!(live(7, &trial), live(7, &trial));
+    }
+
+    /// Random genomes, in every kind of world: the engine must give the same lives, bit for bit.
+    #[test]
+    fn the_engine_lives_exactly_like_the_reference() {
+        let mut rng = StdRng::seed_from_u64(1);
+        let mut genome = Genome::from_physiology(&free_living());
+        let worlds = [
+            Scents::Informative,
+            Scents::Reversing { every: 100 },
+            Scents::Meaningless,
+        ];
+        let mut steps = 0;
+        for seed in 0..60 {
+            let trial = Trial {
+                scents: worlds[seed as usize % 3],
+                physiology: genome.physiology(),
+                innate_knowledge: seed % 5 == 0,
+                limit: 600,
+                check_every: 1 + seed % 2 * 99,
+            };
+            let life = live(seed, &trial);
+            assert_eq!(
+                life,
+                live_reference(seed, &trial),
+                "seed {seed}, {genome:?}"
+            );
+            steps += life.age;
+            genome = genome.mutated(GENES, &mut rng);
+        }
+        assert!(steps > 20_000, "lives too short to prove anything: {steps}");
     }
 }
