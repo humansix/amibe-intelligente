@@ -114,7 +114,11 @@ waits: a broken link or a stopped organism only means lessons not heard.
 An organism yields to Tokio after each burst. Without this, it can keep its core for thousands of steps while the
 tank waits behind it.
 
-Posting to a link never waits and has no limit: if a machine reads too slowly, what is waiting grows in memory.
+Exact resume after a kill holds only for an organism alone. The tank is not saved: once awake, an organism must
+join again, the lessons heard since its last save are lost, and those it releases while playing those steps again
+are heard twice.
+
+Numbers no amibe could have sent are refused, and the link closes. Posting to a link never waits and has no limit: if a machine reads too slowly, what is waiting grows in memory.
 
 ## To handle with the supervisor
 

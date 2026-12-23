@@ -51,7 +51,8 @@ pub struct LateLesson {
     pub lesson: Lesson,
 }
 
-/// How late the lessons heard were, in steps, going by the ages of both amibes.
+/// How late the lessons heard were, in steps, going by the ages of both amibes. A lesson from an amibe
+/// older than its listener counts as 0.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Heard {
     pub lessons: u64,

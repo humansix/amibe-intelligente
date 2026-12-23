@@ -27,14 +27,16 @@ async fn a_lesson_crosses_the_network() {
         .await
         .unwrap();
     let (listening, _) = Organism::awaken("listener", store, birth(2)).await.unwrap();
+    // What the far tank would send on, if it wrongly did.
+    let (back, mut sent_back) = tokio::sync::mpsc::unbounded_channel();
     let (near, _) = Actor::spawn(None, Tank, (5, vec![to_there])).await.unwrap();
-    let (far, _) = Actor::spawn(None, Tank, (5, vec![])).await.unwrap();
+    let (far, _) = Actor::spawn(None, Tank, (5, vec![back])).await.unwrap();
     let organism = talker.clone();
     ractor::call!(near, |done| TankMsg::Join { organism, done }).unwrap();
     let organism = listening.clone();
     ractor::call!(far, |done| TankMsg::Join { organism, done }).unwrap();
     let tanks = Tanks::default();
-    tanks.insert(5, far);
+    tanks.insert(5, far.clone());
 
     let life = live(&talker, 500).await.unwrap();
     let eaten = life.food + life.poison;
@@ -61,6 +63,14 @@ async fn a_lesson_crosses_the_network() {
     assert_eq!(listener.age, 0);
     let learned = (0..2).any(|scent| listener.engine.meaning(scent).iter().any(|&m| m != 0.0));
     assert!(learned, "it heard but learned nothing");
+
+    let [own, _] = ractor::call!(talker, OrganismMsg::Delays).unwrap();
+    assert_eq!(own.lessons, 0, "the talker heard itself");
+    far.drain_and_wait(None).await.unwrap();
+    assert!(
+        sent_back.try_recv().is_err(),
+        "a lesson goes round in circles"
+    );
 }
 
 /// On a single thread, organisms that live at full speed must still let the tank pass the lessons.

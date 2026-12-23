@@ -343,7 +343,8 @@ lab, and is better than with two separate groups of 4.
 | Lab, soup, delay 50 | 98.8 / 98.8 / 98.0% | 0% | 94% | | |
 
 Silent colonies live exactly the same lives as in the lab, step for step. With the soup, lives depend on the
-moment lessons arrive, so a rerun gives slightly different numbers.
+moment lessons arrive, so a rerun gives slightly different numbers: on seeds 40000, four runs across the network
+gave 98.1 to 99.4% alive, and the second duel below changed sign from one run to another.
 
 | Duel, over all 2,400 amibes | Lives longer | Shorter |
 |---|---|---|
@@ -352,7 +353,8 @@ moment lessons arrive, so a rerun gives slightly different numbers.
 
 ### What this shows
 
-- The soup keeps its effect across two programs, with real and irregular delays (up to about 1,500 steps).
+- The soup keeps its effect across two programs, with real and irregular delays (the longest were between
+  1,300 and 2,500 steps, depending on the run).
 - **Half of the prediction is wrong**: linking the two groups does not help survival. Four amibes that listen to
   each other already avoid almost all deaths, so there is little left to gain here.
 
@@ -366,7 +368,8 @@ the lessons waited behind them. They now yield after each burst, and a test guar
 
 - Both programs run on one machine. A real network adds latency: a 1 ms trip is already about 280 steps.
 - No lost link, slow machine or crowded colony was tested. The link has no authentication or encryption.
-- Delays go by the ages of the two amibes, which start almost together.
+- Delays go by the ages of the two amibes, which start almost together. A lesson from an amibe that is ahead
+  counts as 0: this was 34% of the lessons in one run. The means are therefore lower than the real travel time.
 
 ### Run it again
 

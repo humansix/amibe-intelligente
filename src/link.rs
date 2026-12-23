@@ -3,6 +3,7 @@
 //! There is no authentication or encryption: use it on this machine or on a trusted private network.
 
 use std::io::{Error, ErrorKind, Result};
+use std::ops::RangeInclusive;
 
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader, BufWriter};
 use tokio::net::TcpStream;
@@ -14,6 +15,8 @@ use crate::organism::LateLesson;
 
 /// Refuses absurd sizes before reserving memory for them.
 const MAX_ITEMS: u32 = 65_536;
+/// Far above what food gives or poison takes.
+const MAX_OUTCOME: f32 = 1_000.0;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Frame {
@@ -86,11 +89,11 @@ pub async fn read_frame(from: &mut (impl AsyncRead + Unpin)) -> Result<Frame> {
             let mut lessons = Vec::new();
             for _ in 0..read_count(from).await? {
                 let sent_at = from.read_u64().await?;
-                let outcome = read_number(from).await?;
+                let outcome = read_number(from, -MAX_OUTCOME..=MAX_OUTCOME).await?;
                 let with_scents = from.read_u8().await? != 0;
                 let mut scents = [0.0; SCENTS];
                 for scent in &mut scents {
-                    *scent = read_number(from).await?;
+                    *scent = read_number(from, 0.0..=1.0).await?;
                 }
                 let scents = with_scents.then_some(scents);
                 let lesson = Lesson { outcome, scents };
@@ -118,10 +121,15 @@ async fn read_count(from: &mut (impl AsyncRead + Unpin)) -> Result<u32> {
     Ok(count)
 }
 
-/// One infinite or undefined number would spoil the memory of every amibe that hears it.
-async fn read_number(from: &mut (impl AsyncRead + Unpin)) -> Result<f32> {
+/// Numbers no amibe could have sent are refused: they would grow in the memory of every amibe that
+/// hears them, until its position is undefined and its world never finds where to grow food.
+async fn read_number(
+    from: &mut (impl AsyncRead + Unpin),
+    allowed: RangeInclusive<f32>,
+) -> Result<f32> {
     let number = from.read_f32().await?;
-    if !number.is_finite() {
+    // An undefined number is in no range.
+    if !allowed.contains(&number) {
         return Err(invalid(format!("number {number}")));
     }
     Ok(number)
@@ -163,11 +171,26 @@ mod tests {
 
     #[tokio::test]
     async fn bad_frames_are_refused() {
-        let mut undefined = Vec::new();
-        write_frame(&mut undefined, &lessons(f32::NAN))
-            .await
-            .unwrap();
-        assert!(read_frame(&mut undefined.as_slice()).await.is_err());
+        let smells = |scent| Frame::Lessons {
+            colony: 7,
+            lessons: vec![LateLesson {
+                sent_at: 0,
+                lesson: Lesson {
+                    outcome: 30.0,
+                    scents: Some([0.5, scent]),
+                },
+            }],
+        };
+        let absurd = [f32::NAN, f32::INFINITY, 1e30, -1e30];
+        let frames = absurd.map(lessons).into_iter().chain(absurd.map(smells));
+        for frame in frames {
+            let mut bytes = Vec::new();
+            write_frame(&mut bytes, &frame).await.unwrap();
+            assert!(
+                read_frame(&mut bytes.as_slice()).await.is_err(),
+                "{frame:?}"
+            );
+        }
         let huge = [0, 0, 0, 0, 7, 255, 255, 255, 255];
         assert!(read_frame(&mut huge.as_slice()).await.is_err());
         assert!(read_frame(&mut [9u8].as_slice()).await.is_err());
