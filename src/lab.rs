@@ -4,7 +4,7 @@
 //! même graine donne toujours la même vie, ce qui permet de comparer des amibes à monde égal.
 
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::amibe::{Amibe, is_alive};
 use crate::body::{Effect, Physiology, Trace};
@@ -130,19 +130,25 @@ fn deliver(
     }
 }
 
-/// Une vie par graine, réparties sur les cœurs de la machine, dans l'ordre des graines.
+/// Une vie par graine, dans l'ordre des graines.
 pub fn live_many(seeds: std::ops::Range<u64>, trial: &Trial) -> Vec<Life> {
-    let next = AtomicU64::new(seeds.start);
+    let jobs: Vec<_> = seeds.map(|seed| (seed, *trial)).collect();
+    live_all(&jobs)
+}
+
+/// Répartit des vies sur les cœurs de la machine et les rend dans l'ordre demandé.
+pub fn live_all(jobs: &[(u64, Trial)]) -> Vec<Life> {
+    let next = AtomicUsize::new(0);
     let workers = std::thread::available_parallelism().map_or(4, |n| n.get());
-    let mut lives: Vec<(u64, Life)> = std::thread::scope(|scope| {
+    let mut lives: Vec<(usize, Life)> = std::thread::scope(|scope| {
         let work = || {
             let mut mine = Vec::new();
             loop {
-                let seed = next.fetch_add(1, Ordering::Relaxed);
-                if seed >= seeds.end {
+                let index = next.fetch_add(1, Ordering::Relaxed);
+                let Some((seed, trial)) = jobs.get(index) else {
                     return mine;
-                }
-                mine.push((seed, live(seed, trial)));
+                };
+                mine.push((index, live(*seed, trial)));
             }
         };
         let threads: Vec<_> = (0..workers).map(|_| scope.spawn(work)).collect();
@@ -151,7 +157,7 @@ pub fn live_many(seeds: std::ops::Range<u64>, trial: &Trial) -> Vec<Life> {
             .flat_map(|t| t.join().expect("une vie a paniqué"))
             .collect()
     });
-    lives.sort_by_key(|(seed, _)| *seed);
+    lives.sort_by_key(|(index, _)| *index);
     lives.into_iter().map(|(_, life)| life).collect()
 }
 

@@ -82,3 +82,48 @@ test sur des mondes neufs. Le protocole de départ (tout régler sur l'amibe qui
 cargo run --release --example survie            # environ 15 s ; graine de départ en argument
 cargo run --release --example survie_acteurs
 ```
+
+## 2. La sélection trouve-t-elle l'apprentissage et son usage ? (23 décembre 2026)
+
+**Départ.** Un ancêtre à vitesse d'apprentissage nulle, et dont les attentes ne font pas bouger (élan nul).
+Chacun des deux gènes est inutile sans l'autre.
+
+**Évolution.** 40 amibes, 40 générations, 4 mondes neufs par génération, vies limitées à 2 000 pas. Le
+quart qui vit le plus longtemps se reproduit, avec mutation des 6 gènes. Les règles d'énergie ne mutent pas.
+
+**Jugement.** Le génome moyen final, dans 200 mondes informatifs jamais vus (graines 6000 à 6199), vies
+limitées à 5 000 pas.
+
+| Lignée | Apprentissage | Élan | Vivantes / 200 | Nourriture |
+|---|---|---|---|---|
+| Ancêtre | 0,00 | 0,00 | 0 | 50 % |
+| Réglages manuels | 0,30 | 1,00 | 173 | 73 % |
+| Sélection 1 à 5 | 0,23 / 0,20 / 0,26 / 0,17 / 0,20 | 1,34 / 1,25 / 1,30 / 1,44 / 1,44 | 182 / 176 / 171 / 181 / 179 | 73 % partout |
+| Parents au hasard 1 à 3 | 0,26 / 0,41 / 0,45 | −1,62 / 1,85 / 0,37 | 0 / 131 / 168 | 41 / 73 / 70 % |
+| Odeurs sans sens 1 à 3 | 0,28 / 0,16 / 0,13 | −0,63 / −0,03 / −0,92 | 0 / 0 / 0 | 40 / 49 / 40 % |
+
+### Ce que ça montre
+
+- La sélection est fiable : 5 lignées sur 5 arrivent au même endroit, et l'essentiel est acquis en
+  5 générations. Au hasard, les gènes se dispersent et une lignée sur trois finit par fuir la nourriture.
+- Dans un monde sans rien à apprendre, aucune lignée ne va vers ce qu'elle croit bon.
+- L'évolution fait jeu égal avec les réglages manuels, sans les dépasser nettement.
+
+### Ce que ça ne montre pas
+
+- **Le problème était facile** : 2 lignées sur 3 trouvent une solution viable par simple dérive. Il suffit
+  d'un apprentissage non nul et d'un élan du bon signe.
+- Le lien entre attente et mouvement existe dans le code. L'évolution en trouve le signe et la force ;
+  elle n'invente ni ce lien ni aucun mécanisme nouveau.
+- La part de nourriture plafonne à 73 % : ces 6 gènes ne suffisent pas à approcher l'oracle (97 %).
+- Trois lignées par témoin, c'est peu.
+
+### Refaire l'expérience
+
+Environ une minute par lignée, sur 18 cœurs :
+
+```sh
+cargo run --release --example evolution -- selection 5 1
+cargo run --release --example evolution -- hasard 3 1
+cargo run --release --example evolution -- sans-sens 3 1
+```

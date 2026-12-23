@@ -66,6 +66,11 @@ laboratoire fait vivre les mêmes `Body` dans une simple boucle : la même grain
 fait taire le composé jusqu'à ce que ses voisins ou de la nourriture la comblent. Voir
 [expériences](experiences.md) pour la raison.
 
+## 9. L'évolution se fait au laboratoire, pas encore entre acteurs
+
+`evolution.rs` fait évoluer des amibes entières par générations, hors des acteurs. Le superviseur, qui fera
+naître et mourir des acteurs persistants, reste à écrire.
+
 ## À traiter avec le superviseur
 
 - Un composé relancé seul reprendrait une numérotation de cascades en retard, et ses voisins restés

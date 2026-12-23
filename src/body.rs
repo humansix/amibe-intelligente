@@ -46,6 +46,8 @@ pub struct Physiology {
     pub scent_retention: f32,
     /// Au-delà de cette force, un signal neutre a pris un sens : on ne s'y habitue plus.
     pub meaning: f32,
+    /// Élan vers une odeur dont on attend du bien (négatif : on la fuit). À 0, savoir ne fait pas bouger.
+    pub drive: f32,
     /// Part de l'énergie cédée à chaque voisin inné, à chaque pas.
     pub diffusion: f32,
 }
@@ -72,6 +74,7 @@ impl Default for Physiology {
             association_rate: 0.3,
             scent_retention: 0.5,
             meaning: 0.2,
+            drive: 1.0,
             diffusion: 0.1,
         }
     }
@@ -323,8 +326,9 @@ impl Body {
         }
         self.associate(step, valence, 1.0, p);
         let expected = self.memory[&kind].strength;
-        if valence == 0.0 && expected != 0.0 {
-            effects.push(Effect::Push(expected * intensity));
+        let push = p.drive * expected * intensity;
+        if valence == 0.0 && push != 0.0 {
+            effects.push(Effect::Push(push));
         }
         if ignored || intensity < p.threshold {
             return;

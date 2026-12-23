@@ -30,5 +30,7 @@ cargo test
   vit plus longtemps que la même qui n'apprend pas dans 561 mondes sur 600, et sa part de nourriture passe
   de 50 à 73 %. Si les odeurs ne veulent rien dire, l'avantage disparaît. Isolés les uns des autres, les
   composés n'y arrivent pas non plus. Protocole, limites et essais ratés : [expériences](docs/experiences.md).
+- **Évolution** : partie d'un ancêtre qui n'apprend pas, la sélection retrouve en 5 lignées sur 5 des réglages
+  aussi bons que ceux choisis à la main. Le problème est facile : le hasard y arrive 2 fois sur 3.
 - **Association** : deux composés nourris au même instant se lient (0,81), deux témoins nourris à des
   instants différents ne se lient pas (0,00). Voir `examples/simple_amibe.rs`.
