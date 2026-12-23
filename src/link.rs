@@ -10,13 +10,21 @@ use tokio::net::TcpStream;
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
-use crate::engine::{Lesson, SCENTS};
+use crate::engine::{Lesson, MAX_SCENTS};
 use crate::organism::LateLesson;
+
+// First byte of each frame. A frame whose layout changes takes a new number, so that a program of another
+// version refuses it instead of misreading it. 0 was the first layout of lessons.
+const NOTE: u8 = 1;
+const LESSONS: u8 = 2;
 
 /// Refuses absurd sizes before reserving memory for them.
 const MAX_ITEMS: u32 = 65_536;
 /// Far above what food gives or poison takes.
 const MAX_OUTCOME: f32 = 1_000.0;
+/// Limit on the sum of the squares of a lesson's scents. Real ones stay below 2. From about 4, learning can
+/// overshoot a little more at each lesson, without end.
+const MAX_SMELL: f32 = 3.0;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Frame {
@@ -58,20 +66,28 @@ async fn send_all(mut frames: UnboundedReceiver<Frame>, stream: OwnedWriteHalf) 
 pub async fn write_frame(to: &mut (impl AsyncWrite + Unpin), frame: &Frame) -> Result<()> {
     match frame {
         Frame::Lessons { colony, lessons } => {
-            to.write_u8(0).await?;
+            to.write_u8(LESSONS).await?;
             to.write_u32(*colony).await?;
             to.write_u32(lessons.len() as u32).await?;
             for LateLesson { sent_at, lesson } in lessons {
                 to.write_u64(*sent_at).await?;
                 to.write_f32(lesson.outcome).await?;
-                to.write_u8(lesson.scents.is_some().into()).await?;
-                for scent in lesson.scents.unwrap_or_default() {
-                    to.write_f32(scent).await?;
+                // 0 without scents, otherwise 1 more than the number of scents that follow. The last ones
+                // are left out when absent.
+                let scents = lesson.scents.unwrap_or_default();
+                let count = scents
+                    .iter()
+                    .rposition(|&s| s != 0.0)
+                    .map_or(0, |last| last + 1);
+                let some = usize::from(lesson.scents.is_some());
+                to.write_u8((count + some) as u8).await?;
+                for scent in &scents[..count] {
+                    to.write_f32(*scent).await?;
                 }
             }
         }
         Frame::Note { tag, numbers } => {
-            to.write_u8(1).await?;
+            to.write_u8(NOTE).await?;
             to.write_u8(*tag).await?;
             to.write_u32(numbers.len() as u32).await?;
             for number in numbers {
@@ -84,24 +100,33 @@ pub async fn write_frame(to: &mut (impl AsyncWrite + Unpin), frame: &Frame) -> R
 
 pub async fn read_frame(from: &mut (impl AsyncRead + Unpin)) -> Result<Frame> {
     match from.read_u8().await? {
-        0 => {
+        LESSONS => {
             let colony = from.read_u32().await?;
             let mut lessons = Vec::new();
             for _ in 0..read_count(from).await? {
                 let sent_at = from.read_u64().await?;
                 let outcome = read_number(from, -MAX_OUTCOME..=MAX_OUTCOME).await?;
-                let with_scents = from.read_u8().await? != 0;
-                let mut scents = [0.0; SCENTS];
-                for scent in &mut scents {
-                    *scent = read_number(from, 0.0..=1.0).await?;
-                }
-                let scents = with_scents.then_some(scents);
+                let scents = match usize::from(from.read_u8().await?) {
+                    0 => None,
+                    more if more <= MAX_SCENTS + 1 => {
+                        let mut scents = [0.0; MAX_SCENTS];
+                        for scent in &mut scents[..more - 1] {
+                            *scent = read_number(from, 0.0..=1.0).await?;
+                        }
+                        let smell: f32 = scents.iter().map(|s| s * s).sum();
+                        if smell > MAX_SMELL {
+                            return Err(invalid(format!("smell of {smell}")));
+                        }
+                        Some(scents)
+                    }
+                    more => return Err(invalid(format!("{} scents", more - 1))),
+                };
                 let lesson = Lesson { outcome, scents };
                 lessons.push(LateLesson { sent_at, lesson });
             }
             Ok(Frame::Lessons { colony, lessons })
         }
-        1 => {
+        NOTE => {
             let tag = from.read_u8().await?;
             let mut numbers = Vec::new();
             for _ in 0..read_count(from).await? {
@@ -143,6 +168,13 @@ fn invalid(what: String) -> Error {
 mod tests {
     use super::*;
 
+    fn smell(first: f32, last: f32) -> [f32; MAX_SCENTS] {
+        let mut scents = [0.0; MAX_SCENTS];
+        scents[0] = first;
+        scents[MAX_SCENTS - 1] = last;
+        scents
+    }
+
     fn lessons(outcome: f32) -> Frame {
         let lesson = |scents| LateLesson {
             sent_at: 1 << 40,
@@ -150,7 +182,12 @@ mod tests {
         };
         Frame::Lessons {
             colony: 7,
-            lessons: vec![lesson(None), lesson(Some([0.25, 0.5]))],
+            lessons: vec![
+                lesson(None),
+                lesson(Some(smell(0.0, 0.0))),
+                lesson(Some(smell(0.25, 0.0))),
+                lesson(Some(smell(0.25, 0.5))),
+            ],
         }
     }
 
@@ -177,7 +214,7 @@ mod tests {
                 sent_at: 0,
                 lesson: Lesson {
                     outcome: 30.0,
-                    scents: Some([0.5, scent]),
+                    scents: Some(smell(0.5, scent)),
                 },
             }],
         };
@@ -191,8 +228,30 @@ mod tests {
                 "{frame:?}"
             );
         }
-        let huge = [0, 0, 0, 0, 7, 255, 255, 255, 255];
+        let huge = [LESSONS, 0, 0, 0, 7, 255, 255, 255, 255];
         assert!(read_frame(&mut huge.as_slice()).await.is_err());
         assert!(read_frame(&mut [9u8].as_slice()).await.is_err());
+        // One lesson that announces more scents than exist, followed by enough bytes.
+        let mut crowded = vec![LESSONS, 0, 0, 0, 7, 0, 0, 0, 1];
+        crowded.extend([0; 12]);
+        crowded.push(MAX_SCENTS as u8 + 2);
+        crowded.extend([0; 400]);
+        assert!(read_frame(&mut crowded.as_slice()).await.is_err());
+
+        // Every number is possible, but not all together.
+        let mut bytes = Vec::new();
+        let everything = LateLesson {
+            sent_at: 0,
+            lesson: Lesson {
+                outcome: 30.0,
+                scents: Some([1.0; MAX_SCENTS]),
+            },
+        };
+        let frame = Frame::Lessons {
+            colony: 7,
+            lessons: vec![everything],
+        };
+        write_frame(&mut bytes, &frame).await.unwrap();
+        assert!(read_frame(&mut bytes.as_slice()).await.is_err());
     }
 }

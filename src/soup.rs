@@ -5,6 +5,8 @@
 
 use std::collections::VecDeque;
 
+use rand::prelude::*;
+
 use crate::body::Physiology;
 use crate::engine::{Engine, Lesson};
 use crate::lab::Life;
@@ -31,6 +33,14 @@ pub struct Colony {
     pub strength: f32,
     /// Do scents mean the same thing on every territory?
     pub same_meanings: bool,
+    /// Kind of world. The `code` of a rich one is replaced: it depends on `seed` and `same_meanings`.
+    pub scents: Scents,
+    /// Each amibe hears as many lessons, on average, as in a colony of this size: each lesson is
+    /// sometimes missed, or heard several times. `None` to hear each once.
+    pub volume: Option<usize>,
+    /// How many times an amibe hears each of its own lessons again, with the same delay and strength.
+    /// The senders of a silent colony hear nothing, not even themselves.
+    pub rumination: usize,
     pub limit: u64,
 }
 
@@ -44,27 +54,45 @@ struct Member {
 impl Colony {
     /// The lives of the colony's amibes. Territories depend only on `seed` and `same_meanings`.
     pub fn live(&self, seed: u64) -> Vec<Life> {
-        self.run(seed)
+        self.live_from(seed, 0)
+    }
+
+    /// The same, on the territories numbered from `first`. A set of territories can thus be shared out
+    /// among colonies of any size.
+    pub fn live_from(&self, seed: u64, first: u64) -> Vec<Life> {
+        self.run(seed, first)
             .into_iter()
             .map(|m| Life {
                 age: m.age,
                 died: m.died,
                 eaten: m.world.eaten,
                 eaten_at: m.world.eaten_at,
+                eaten_scents: m.world.eaten_scents,
             })
             .collect()
     }
 
-    fn run(&self, seed: u64) -> Vec<Member> {
-        let mut members: Vec<Member> = (0..self.size as u64)
-            .map(|i| Member {
-                engine: Engine::new(self.physiology),
-                world: World::new(seed * 1_000 + i, Scents::Informative),
-                age: 0,
-                died: false,
+    fn run(&self, seed: u64, first: u64) -> Vec<Member> {
+        let mut members: Vec<Member> = (first..first + self.size as u64)
+            .map(|i| {
+                let territory = seed * 1_000 + i;
+                let scents = match self.scents {
+                    Scents::Rich { pairs, .. } => Scents::Rich {
+                        pairs,
+                        code: if self.same_meanings { seed } else { territory },
+                    },
+                    other => other,
+                };
+                let world = World::new(territory, scents);
+                Member {
+                    engine: Engine::new(self.physiology, world.scent_count()),
+                    world,
+                    age: 0,
+                    died: false,
+                }
             })
             .collect();
-        if self.same_meanings {
+        if self.same_meanings && !matches!(self.scents, Scents::Rich { .. }) {
             let answer = members[0].world.answer_index();
             for member in &mut members {
                 if member.world.answer_index() != answer {
@@ -73,6 +101,11 @@ impl Colony {
             }
         }
 
+        // How many times each lesson is heard.
+        let times = self.volume.map_or(1.0, |volume| {
+            (volume.max(1) - 1) as f64 / (self.size.max(2) - 1) as f64
+        });
+        let mut chance = StdRng::seed_from_u64(seed * 1_000 + first);
         let mut senses = Vec::new();
         // Lessons on their way: step of arrival, sender, lesson.
         let mut soup: VecDeque<(u64, usize, Lesson)> = VecDeque::new();
@@ -82,8 +115,21 @@ impl Colony {
                     break;
                 };
                 for (i, member) in members.iter_mut().enumerate() {
-                    if i != sender && !member.died {
-                        member.engine.listen(lesson, self.strength);
+                    if member.died {
+                        continue;
+                    }
+                    if i == sender {
+                        for _ in 0..self.rumination {
+                            member.engine.listen(lesson, self.strength);
+                        }
+                    } else {
+                        let mut copies = times as usize;
+                        if times.fract() > 0.0 {
+                            copies += usize::from(chance.random_bool(times.fract()));
+                        }
+                        for _ in 0..copies {
+                            member.engine.listen(lesson, self.strength);
+                        }
                     }
                 }
             }
@@ -113,6 +159,7 @@ impl Colony {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::MAX_SCENTS;
     use crate::lab::{self, Trial, free_living};
 
     fn colony(soup: Soup, delay: u64) -> Colony {
@@ -123,6 +170,9 @@ mod tests {
             delay,
             strength: 0.5,
             same_meanings: false,
+            scents: Scents::Informative,
+            volume: None,
+            rumination: 0,
             limit: 1_500,
         }
     }
@@ -154,7 +204,7 @@ mod tests {
             limit,
             ..colony(soup, 40)
         };
-        colony.run(3)
+        colony.run(3, 0)
     }
 
     #[test]
@@ -197,7 +247,7 @@ mod tests {
                 limit: 1,
                 ..colony(Soup::Silent, 1)
             };
-            let members = colony.run(seed);
+            let members = colony.run(seed, 0);
             let first = members[0].world.answer_index();
             members.iter().all(|m| m.world.answer_index() == first)
         };
@@ -207,15 +257,69 @@ mod tests {
 
     #[test]
     fn a_naive_amibe_learns_from_a_lesson_it_did_not_live() {
-        let mut engine = Engine::new(free_living());
+        let mut engine = Engine::new(free_living(), 2);
+        let mut smell = [0.0; MAX_SCENTS];
+        smell[0] = 0.5;
         let lesson = |scents| Lesson {
             outcome: 30.0,
             scents,
         };
         engine.listen(lesson(None), 0.5);
         assert_eq!(engine.meaning(0), &[0.0; 12], "it smells nothing itself");
-        engine.listen(lesson(Some([0.5, 0.0])), 0.5);
+        engine.listen(lesson(Some(smell)), 0.5);
         assert!(engine.meaning(0).iter().all(|&m| m > 0.0));
         assert_eq!(engine.meaning(1), &[0.0; 12]);
+    }
+
+    #[test]
+    fn a_rich_colony_shares_its_code_but_not_its_territories() {
+        let rich = |same_meanings| Colony {
+            same_meanings,
+            scents: Scents::Rich { pairs: 16, code: 0 },
+            limit: 1,
+            ..colony(Soup::Silent, 1)
+        };
+        let codes = |members: Vec<Member>| -> Vec<Vec<bool>> {
+            let code = |m: &Member| (0..32).map(|s| m.world.is_food(s)).collect();
+            members.iter().map(code).collect()
+        };
+        let shared = codes(rich(true).run(3, 0));
+        assert!(shared.iter().all(|code| *code == shared[0]));
+        assert_eq!(codes(rich(true).run(3, 4)), shared, "same code further on");
+        let own = codes(rich(false).run(3, 0));
+        assert!(own[1..].iter().all(|code| *code != own[0]));
+        // Territories 2 and 3 are the same whatever the colony they belong to.
+        let four = colony(Soup::Silent, 1).live(3);
+        let two = Colony {
+            size: 2,
+            ..colony(Soup::Silent, 1)
+        };
+        assert_eq!(two.live_from(3, 2), four[2..]);
+    }
+
+    #[test]
+    fn volume_changes_how_much_is_heard() {
+        let first_meaning = |volume| {
+            let colony = Colony {
+                volume,
+                ..colony(Soup::WithScents, 1)
+            };
+            colony.run(3, 0).remove(0).engine
+        };
+        assert!(first_meaning(Some(4)) == first_meaning(None), "same size");
+        assert!(first_meaning(Some(7)) != first_meaning(None), "heard twice");
+        let silent = colony(Soup::Silent, 1).run(3, 0).remove(0).engine;
+        let own = |soup, rumination| Colony {
+            size: 1,
+            rumination,
+            ..colony(soup, 1)
+        };
+        let alone = |soup, times| own(soup, times).run(3, 0).remove(0).engine;
+        assert!(alone(Soup::WithScents, 1) != silent, "it hears itself");
+        assert!(alone(Soup::WithScents, 5) != alone(Soup::WithScents, 1));
+        assert!(alone(Soup::Silent, 5) == silent);
+        assert!(first_meaning(Some(1)) == silent, "nothing heard");
+        assert!(first_meaning(Some(2)) != silent, "one lesson out of three");
+        assert!(first_meaning(Some(2)) != first_meaning(None));
     }
 }

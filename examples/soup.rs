@@ -7,6 +7,7 @@
 use amibe_intelligente::body::Physiology;
 use amibe_intelligente::lab::{Life, free_living, in_parallel};
 use amibe_intelligente::soup::{Colony, Soup};
+use amibe_intelligente::world::Scents;
 
 const COLONIES: u64 = 100;
 
@@ -24,6 +25,9 @@ fn main() {
         delay: 50,
         strength: 0.5,
         same_meanings: true,
+        scents: Scents::Informative,
+        volume: None,
+        rumination: 0,
         limit: 5_000,
     };
     let full = Colony {

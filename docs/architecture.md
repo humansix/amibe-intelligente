@@ -78,7 +78,7 @@ persistent actors be born and die, is still to be written.
 
 ## 10. The lab runs on a numeric engine
 
-`engine.rs` holds the memory, energy and links of an amibe in flat arrays of `f32`, about 1.5 KB in all. The
+`engine.rs` holds the memory, energy and links of an amibe in flat arrays of `f32`, about 1.6 KB in all with two scents and 12 KB with 32. The
 rules stay local and there is still no backpropagation: only the representation changes. The gain comes from
 three things: no text or lookup tables, no allocation during a step, and no message its receiver would refuse
 as a duplicate.
