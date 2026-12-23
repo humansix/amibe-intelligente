@@ -9,6 +9,7 @@
 | `environment.rs` | Actor that moves time forward, sends stimuli and receives pushes |
 | `world.rs` | 2D world: scents, food, poison, movement |
 | `engine.rs` | The same biology for a whole amibe, on flat arrays of numbers |
+| `organism.rs` | Ractor actor holding a whole amibe and its world, on the numeric engine |
 | `lab.rs` | Reproducible simulator without actors, for experiments |
 | `evolution.rs` | Genome, mutation and selection |
 | `persistence.rs` | SQLite thread |
@@ -82,7 +83,19 @@ as a duplicate.
 `Body` remains the reference. A test plays 60 random genomes in every kind of world on both, and the lives must
 be identical bit for bit. **Any change to a rule must be made in both places**; the test catches an omission.
 
-The actors still use `Body`, one actor per compound. See [scaling](scaling.md) for what comes next.
+## 11. One actor per amibe
+
+`organism.rs` holds an amibe and its world in a single actor. It lives in bursts of 256 steps, about a
+millisecond, and reads its messages in between. This moves away from the founding text, where each compound is
+an actor: the compounds keep their own memory and rules, but they no longer pay for a message at each exchange.
+`cargo run` uses it. The version with one actor per compound (`compound.rs`, `amibe.rs`) stays for comparison.
+
+A life is saved every 10,000 steps and on stop. The state of the random generator cannot be saved, so it
+restarts at each save from a seed it draws itself, and that seed is saved. A life resumed after a kill is thus
+exactly the one that would have gone on, and a test checks it. At most 10,000 steps are played again.
+
+Databases from version 1 still open: the `organisms` table is added to them. Compounds saved there are kept but
+`cargo run` no longer reads them.
 
 ## To handle with the supervisor
 

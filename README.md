@@ -15,7 +15,7 @@ export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
 ```
 
 ```sh
-cargo run --release                            # runs the amibe for 1000 steps; run again to continue its life
+cargo run --release                            # an amibe lives 1000 steps in its world; run again to continue
 cargo run --release -- other.db 5000           # another database, another duration
 cargo run --release --example simple_amibe     # Hebbian learning experiment
 cargo run --release --example survival         # does learning help survival? (1 s)
@@ -25,6 +25,7 @@ cargo run --release --example surprise         # does learning from surprise hel
 cargo run --release --example reversal         # can the amibe unlearn? (1 s)
 cargo run --release --example exchange         # do lineages adapt to their world? (25 s)
 cargo run --release --example engine_speed     # numeric engine against the reference
+cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test
 ```
@@ -45,6 +46,6 @@ cargo test
   drop it, and survive there 10 times more often. In the stable world, the home lineages eat better but do not
   survive better.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 12 times faster: 3 million amibe steps per
-  second on 18 cores.
+  second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments
   do not (0.00). See `examples/simple_amibe.rs`.

@@ -12,7 +12,7 @@ use crate::signals::{CascadeId, CompoundId, Kind, Signal};
 const RECENT: usize = 32;
 
 /// Physiological constants, shared by all the compounds of an amibe.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Physiology {
     pub initial_energy: f32,
     pub max_energy: f32,

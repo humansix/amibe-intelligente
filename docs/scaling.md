@@ -39,14 +39,27 @@ them refused duplicates. The useful number to track is *stimulus* throughput.
 
 On all cores: 3.0 million amibe steps per second. The lives are identical bit for bit.
 
+### One actor per amibe
+
+`cargo run --release --example population`, same machine, two runs. The first three rows include periodic saves to
+disk; lives in the last one are too short for any:
+
+| Organisms | Million steps per second, all together |
+|---|---|
+| 1 | 0.22 to 0.27 |
+| 18 | 2.4 to 3.3 |
+| 1,000 | 2.9 to 3.0 |
+| 10,000 | 3.0 to 3.2 |
+
+That is about the speed of the lab, which has no actors (3.0 million): their cost is lost in the noise.
+
 ## Low latency on a cluster
 
-Not built yet. The numbers above set the design:
+The network part is not built yet. The numbers above set the design:
 
 - An amibe takes one step in about 3.5 µs. A round trip between two machines of the same data centre typically
   takes tens to hundreds of µs, so tens of steps. **An amibe must never wait for the network.**
-- One actor per amibe, or per group of amibes, instead of one per compound. Inside, the numeric engine; between
-  actors, messages. The network then carries only what amibes tell each other.
+- One actor per amibe (done). Inside, the numeric engine; between actors, messages. The network then carries only what amibes tell each other.
 - Signals already carry their step. A signal from another machine can arrive a few steps late and be taken as a
   slow signal, as hormones are next to nerves, instead of blocking everyone.
 - Messages between machines are grouped by step, not sent one by one.
@@ -63,7 +76,7 @@ short list of numbers, and scoring it is a separate function.
 
 ## Next steps
 
-- Move the actors to the numeric engine, one actor per amibe.
+- Let organisms talk to each other through late signals, first on one machine, then between machines.
 - Play several amibes at once in the same instructions (SIMD), then measure whether a GPU is worth it.
 
 - Profile the 10,000-compound case before optimising anything.

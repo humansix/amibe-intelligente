@@ -6,6 +6,7 @@
 use std::f32::consts::TAU;
 
 use rand::prelude::*;
+use serde::{Deserialize, Serialize};
 
 use crate::engine::{Sense, What};
 use crate::environment::Stimulus;
@@ -25,6 +26,7 @@ const STEERING: f32 = 0.1;
 /// Irregularity of the spontaneous walk, in radians per step.
 const WANDER: f32 = 0.3;
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct Item {
     at: (f32, f32),
     food: bool,
@@ -32,7 +34,7 @@ struct Item {
 }
 
 /// What a scent says about an item.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum Scents {
     /// Always the same scent for food, and the other one for poison.
     Informative,
@@ -44,6 +46,8 @@ pub enum Scents {
 
 pub struct World {
     rng: StdRng,
+    /// Seed the generator last restarted from.
+    seed: u64,
     scents: Scents,
     /// Scent of food in this world.
     food_scent: usize,
@@ -56,6 +60,48 @@ pub struct World {
     /// Step at which each item was absorbed.
     pub eaten_at: Vec<u64>,
     clock: u64,
+}
+
+/// The state of a world, to look at or to save. The random generator cannot be part of it: call
+/// [`World::reseed`] just before saving, and the world resumed goes on like the one that never stopped.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WorldState {
+    seed: u64,
+    scents: Scents,
+    food_scent: usize,
+    items: Vec<Item>,
+    at: (f32, f32),
+    heading: f32,
+    clock: u64,
+}
+
+impl WorldState {
+    /// Scent of food and scent of poison, as scent numbers.
+    pub fn answer_index(&self) -> [usize; 2] {
+        [self.food_scent, 1 - self.food_scent]
+    }
+}
+
+impl From<WorldState> for World {
+    fn from(saved: WorldState) -> Self {
+        Self {
+            rng: StdRng::seed_from_u64(saved.seed),
+            seed: saved.seed,
+            scents: saved.scents,
+            food_scent: saved.food_scent,
+            items: saved.items,
+            names: scent_names(),
+            at: saved.at,
+            heading: saved.heading,
+            eaten: Vec::new(),
+            eaten_at: Vec::new(),
+            clock: saved.clock,
+        }
+    }
+}
+
+fn scent_names() -> [Kind; 2] {
+    ["scent A".into(), "scent B".into()]
 }
 
 /// Shortest move from `a` to `b` in a world without edges.
@@ -71,10 +117,11 @@ impl World {
         let mut world = Self {
             heading: rng.random_range(0.0..TAU),
             rng,
+            seed,
             scents,
             food_scent,
             items: Vec::new(),
-            names: ["scent A".into(), "scent B".into()],
+            names: scent_names(),
             at: (SIDE / 2.0, SIDE / 2.0),
             eaten: Vec::new(),
             eaten_at: Vec::new(),
@@ -95,6 +142,30 @@ impl World {
     /// The same answer, as scent numbers.
     pub fn answer_index(&self) -> [usize; 2] {
         [self.food_scent, 1 - self.food_scent]
+    }
+
+    pub fn state(&self) -> WorldState {
+        WorldState {
+            seed: self.seed,
+            scents: self.scents,
+            food_scent: self.food_scent,
+            items: self.items.clone(),
+            at: self.at,
+            heading: self.heading,
+            clock: self.clock,
+        }
+    }
+
+    /// Restarts the random generator from a seed it draws itself, so that the seed says it all.
+    pub fn reseed(&mut self) {
+        self.seed = self.rng.random();
+        self.rng = StdRng::seed_from_u64(self.seed);
+    }
+
+    /// Hands over what was absorbed since the last call, and forgets it.
+    pub fn digest(&mut self) -> Vec<bool> {
+        self.eaten_at.clear();
+        std::mem::take(&mut self.eaten)
     }
 
     /// Grows an item somewhere, out of the amibe's immediate reach.
