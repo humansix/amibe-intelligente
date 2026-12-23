@@ -78,3 +78,25 @@ async fn two_amibes_share_a_base_without_mixing() {
     assert_eq!(ids(store.load("a").await.unwrap()), [1, 2, 3]);
     assert_eq!(ids(store.load("b").await.unwrap()), [4, 5, 6, 7]);
 }
+
+#[tokio::test]
+async fn a_version_1_database_is_upgraded_without_loss() {
+    let db = TempDb::new("version-1");
+    let store = Store::open(&db.0).unwrap();
+    let amibe = Amibe::awaken("old", 3, Physiology::default(), store.clone())
+        .await
+        .unwrap();
+    amibe.sleep().await.unwrap();
+    let before = json(&store.load("old").await.unwrap());
+    assert_eq!(before.len(), 3);
+    drop(store);
+    // Back to what version 1 wrote.
+    let sql = rusqlite::Connection::open(&db.0).unwrap();
+    sql.execute_batch("DROP TABLE organisms; PRAGMA user_version = 1")
+        .unwrap();
+    drop(sql);
+
+    let store = Store::open(&db.0).unwrap();
+    assert_eq!(json(&store.load("old").await.unwrap()), before);
+    assert!(store.load_life("nobody").await.unwrap().is_none());
+}

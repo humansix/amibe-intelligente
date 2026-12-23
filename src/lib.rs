@@ -10,4 +10,5 @@ pub mod lab;
 pub mod organism;
 pub mod persistence;
 pub mod signals;
+pub mod soup;
 pub mod world;

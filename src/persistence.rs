@@ -95,7 +95,8 @@ impl Store {
         Ok(Self { tx })
     }
 
-    /// Requests a save without waiting. Any error is returned by the next `flush`.
+    /// Requests a save without waiting. Any error is returned by the next `flush` or
+    /// `load_life`.
     pub fn save(&self, amibe: &str, body: Body) -> Result<(), Error> {
         self.send(Command::Save {
             amibe: amibe.into(),
@@ -119,6 +120,7 @@ impl Store {
         })
     }
 
+    /// Fails if an earlier save did: the organism would wake up younger than it fell asleep.
     pub async fn load_life(&self, name: &str) -> Result<Option<Life>, Error> {
         self.ask(|reply| Command::LoadLife {
             name: name.into(),
@@ -178,7 +180,10 @@ fn run(mut conn: Connection, rx: mpsc::Receiver<Command>) {
             match command {
                 Command::Save { .. } | Command::SaveLife { .. } => unreachable!(),
                 Command::Load { amibe, reply } => drop(reply.send(load(&conn, &amibe))),
-                Command::LoadLife { name, reply } => drop(reply.send(load_life(&conn, &name))),
+                Command::LoadLife { name, reply } => {
+                    let life = failure.take().map_or_else(|| load_life(&conn, &name), Err);
+                    drop(reply.send(life));
+                }
                 Command::ReserveIds { count, reply } => drop(reply.send(reserve(&conn, count))),
                 Command::Flush { reply } => drop(reply.send(failure.take().map_or(Ok(()), Err))),
             }

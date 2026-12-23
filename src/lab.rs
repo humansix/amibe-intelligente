@@ -171,27 +171,32 @@ pub fn live_many(seeds: std::ops::Range<u64>, trial: &Trial) -> Vec<Life> {
 
 /// Spreads lives over the machine's cores and returns them in the requested order.
 pub fn live_all(jobs: &[(u64, Trial)]) -> Vec<Life> {
+    in_parallel(jobs, |(seed, trial)| live(*seed, trial))
+}
+
+/// Applies `work` to each job on all the machine's cores. Results come in the order of the jobs.
+pub fn in_parallel<J: Sync, R: Send>(jobs: &[J], work: impl Fn(&J) -> R + Sync) -> Vec<R> {
     let next = AtomicUsize::new(0);
     let workers = std::thread::available_parallelism().map_or(4, |n| n.get());
-    let mut lives: Vec<(usize, Life)> = std::thread::scope(|scope| {
-        let work = || {
+    let mut results: Vec<(usize, R)> = std::thread::scope(|scope| {
+        let worker = || {
             let mut mine = Vec::new();
             loop {
                 let index = next.fetch_add(1, Ordering::Relaxed);
-                let Some((seed, trial)) = jobs.get(index) else {
+                let Some(job) = jobs.get(index) else {
                     return mine;
                 };
-                mine.push((index, live(*seed, trial)));
+                mine.push((index, work(job)));
             }
         };
-        let threads: Vec<_> = (0..workers).map(|_| scope.spawn(work)).collect();
+        let threads: Vec<_> = (0..workers).map(|_| scope.spawn(worker)).collect();
         threads
             .into_iter()
             .flat_map(|t| t.join().expect("a life panicked"))
             .collect()
     });
-    lives.sort_by_key(|(index, _)| *index);
-    lives.into_iter().map(|(_, life)| life).collect()
+    results.sort_by_key(|(index, _)| *index);
+    results.into_iter().map(|(_, result)| result).collect()
 }
 
 #[cfg(test)]
