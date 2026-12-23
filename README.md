@@ -28,6 +28,7 @@ cargo run --release --example engine_speed     # numeric engine against the refe
 cargo run --release --example soup             # does an amibe learn from others?
 cargo run --release --example network          # the same between two programs (15 s)
 cargo run --release --example colony_size      # does a larger colony do better? (1 min)
+cargo run --release --example regions          # who protects a traveller? (1 min)
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test
@@ -55,6 +56,9 @@ cargo test
 - **Colony size**: in a world of 32 scents, each doubling up to 64 amibes improves early choices (60% food alone, 88%
   at 64). Survival stops improving at 4, and most of the gain beyond 8 comes from hearing more lessons, not from
   being more numerous.
+- **Regions**: an amibe that travels to a region with other scents chooses right 95% of the time at once if its colony
+  has members there, 60% if not, however much its neighbours repeat their lessons. One member per region is nearly
+  enough (91%): where the others live counts, not how many they are.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments

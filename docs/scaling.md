@@ -65,6 +65,9 @@ The first part is built: two programs share a colony's soup over TCP. The number
   slow signal, as hormones are next to nerves, instead of blocking everyone.
 - Measured in the lab: lessons shared between amibes still save lives up to 500 steps late, about 2 ms of
   computation at full speed, though choices are then less good. They are useless at 2,000 ([experiment 6](experiments.md)).
+- What a link is worth depends on what the other machine lives. For a traveller, one amibe at
+  its destination is worth far more than any repetition by its neighbours: 91% of good choices on arrival against
+  60%, and still 84% with lessons 2,000 steps late ([experiment 9](experiments.md)).
 - Messages between machines are grouped by step, not sent one by one.
 - Evolution is the easy case: lives are independent, so each machine plays its own and only genomes travel
   (7 numbers each).

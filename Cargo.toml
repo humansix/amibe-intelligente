@@ -13,3 +13,7 @@ tokio = { version = "1.55.0", features = ["full"] }
 
 [profile.release]
 debug = "line-tables-only"
+
+# The tests live long lives: optimized, they take seconds instead of a minute.
+[profile.test]
+opt-level = 2

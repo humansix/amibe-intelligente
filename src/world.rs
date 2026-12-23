@@ -46,37 +46,75 @@ pub enum Scents {
     /// pair `n`, counted from 1, is `n` times rarer than the first. `code` decides which of the two is
     /// food in each pair.
     Rich { pairs: u8, code: u64 },
+    /// A rich world cut into regions, each with its own `pairs` of scents, drawn as in a rich world.
+    /// Only the scents of the region `here` can be met. See [`World::travel`].
+    Regions {
+        regions: u8,
+        here: u8,
+        pairs: u8,
+        code: u64,
+    },
 }
 
 impl Scents {
     pub fn count(self) -> usize {
+        let Some((pairs, _)) = self.code() else {
+            return 2;
+        };
+        let count = 2 * pairs;
+        assert!((1..=MAX_SCENTS).contains(&count), "{pairs} pairs of scents");
+        count
+    }
+
+    /// Pairs of scents in the whole world, and the code that decides which scents are food. `None` when
+    /// there are only two scents.
+    fn code(self) -> Option<(usize, u64)> {
         match self {
-            Scents::Rich { pairs, .. } => {
-                let count = 2 * usize::from(pairs);
-                assert!((1..=MAX_SCENTS).contains(&count), "{pairs} pairs of scents");
-                count
+            Scents::Rich { pairs, code } => Some((pairs.into(), code)),
+            Scents::Regions {
+                regions,
+                here,
+                pairs,
+                code,
+            } => {
+                assert!(here < regions, "no region {here}");
+                Some((usize::from(regions) * usize::from(pairs), code))
             }
-            _ => 2,
+            _ => None,
         }
     }
 
-    fn names(self) -> Vec<Kind> {
-        match self {
-            // The reference reads its memory in the order of the names.
-            Scents::Rich { .. } => (0..self.count())
-                .map(|scent| format!("scent {scent:02}").into())
-                .collect(),
-            _ => vec!["scent A".into(), "scent B".into()],
+    /// Does a code decide which scents are food? If not, there are only two scents, which can be swapped.
+    pub fn has_code(self) -> bool {
+        self.code().is_some()
+    }
+
+    /// The same world with another code. Changes nothing when there are only two scents.
+    pub fn with_code(self, new: u64) -> Self {
+        let mut scents = self;
+        if let Scents::Rich { code, .. } | Scents::Regions { code, .. } = &mut scents {
+            *code = new;
         }
+        scents
+    }
+
+    fn names(self) -> Vec<Kind> {
+        if !self.has_code() {
+            return vec!["scent A".into(), "scent B".into()];
+        }
+        // The reference reads its memory in the order of the names.
+        (0..self.count())
+            .map(|scent| format!("scent {scent:02}").into())
+            .collect()
     }
 
     /// The scent of food in each pair of a rich world.
     fn food_scents(self) -> Vec<usize> {
-        let Scents::Rich { pairs, code } = self else {
+        let Some((pairs, code)) = self.code() else {
             return Vec::new();
         };
         let mut rng = StdRng::seed_from_u64(code);
-        (0..usize::from(pairs))
+        (0..pairs)
             .map(|pair| 2 * pair + rng.random_range(0..2))
             .collect()
     }
@@ -120,6 +158,10 @@ pub struct WorldState {
 impl WorldState {
     pub fn scent_count(&self) -> usize {
         self.scents.count()
+    }
+
+    pub fn scents(&self) -> Scents {
+        self.scents
     }
 
     /// Scent of food and scent of poison, as scent numbers.
@@ -187,9 +229,9 @@ impl World {
     }
 
     pub fn is_food(&self, scent: usize) -> bool {
-        match self.scents {
-            Scents::Rich { .. } => self.food_scents[scent / 2] == scent,
-            _ => self.food_scent == scent,
+        match self.food_scents.get(scent / 2) {
+            Some(&food) => food == scent,
+            None => self.food_scent == scent,
         }
     }
 
@@ -222,10 +264,25 @@ impl World {
 
     /// Exchanges the meanings of the two scents, in a world with two scents.
     pub fn swap_scents(&mut self) {
-        assert_eq!(self.scent_count(), 2, "a rich world has no scents to swap");
+        assert!(
+            !self.scents.has_code(),
+            "a rich world has no scents to swap"
+        );
         self.food_scent = 1 - self.food_scent;
         for item in &mut self.items {
             item.scent = 1 - item.scent;
+        }
+    }
+
+    /// Moves the amibe to another region: everything around it is replaced by what grows there.
+    pub fn travel(&mut self, region: u8) {
+        let Scents::Regions { regions, here, .. } = &mut self.scents else {
+            panic!("this world has no regions");
+        };
+        assert!(region < *regions, "no region {region}");
+        *here = region;
+        for i in 0..self.items.len() {
+            self.items[i] = self.grow(self.items[i].food);
         }
     }
 
@@ -251,8 +308,12 @@ impl World {
         let random = self.rng.random_range(0..2);
         let scent = match self.scents {
             Scents::Meaningless => random,
-            Scents::Rich { pairs, .. } => {
-                let pair = self.draw_pair(pairs);
+            Scents::Rich { pairs, .. } | Scents::Regions { pairs, .. } => {
+                let first = match self.scents {
+                    Scents::Regions { here, .. } => usize::from(here) * usize::from(pairs),
+                    _ => 0,
+                };
+                let pair = first + self.draw_pair(pairs);
                 let good = self.food_scents[pair];
                 // The two scents of a pair differ by their last bit.
                 if food { good } else { good ^ 1 }
@@ -421,6 +482,45 @@ mod tests {
         let mine: Vec<_> = (0..32).map(|s| world.is_food(s)).collect();
         assert_eq!(kinds(scents), mine, "another territory, same code");
         assert_ne!(kinds(Scents::Rich { pairs: 16, code: 6 }), mine);
+    }
+
+    #[test]
+    fn a_region_has_only_its_own_scents() {
+        let region = |here| Scents::Regions {
+            regions: 4,
+            here,
+            pairs: 4,
+            code: 5,
+        };
+        let mut world = World::new(1, region(1));
+        let foods = |world: &World| (0..32).map(|s| world.is_food(s)).collect::<Vec<_>>();
+        let code = foods(&world);
+        for here in [1, 3, 0] {
+            world.travel(here);
+            assert_eq!(world.items.iter().filter(|i| i.food).count(), ITEMS);
+            assert_eq!(foods(&world), code, "travelling changes no meaning");
+            let mut met = [false; 32];
+            for i in 0..2_000 {
+                let item = world.grow(i % 2 == 0);
+                assert_eq!(world.is_food(item.scent), item.food);
+                met[item.scent] = true;
+            }
+            for item in &world.items {
+                assert_eq!(item.scent / 8, usize::from(here), "left behind");
+            }
+            for (scent, met) in met.into_iter().enumerate() {
+                assert_eq!(met, scent / 8 == usize::from(here), "scent {scent}");
+            }
+        }
+        // A single region is a rich world.
+        let whole = Scents::Regions {
+            regions: 1,
+            here: 0,
+            pairs: 16,
+            code: 5,
+        };
+        let rich = World::new(1, Scents::Rich { pairs: 16, code: 5 });
+        assert_eq!(World::new(1, whole).items, rich.items);
     }
 
     #[test]
