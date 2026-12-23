@@ -8,6 +8,7 @@
 | Innate reflexes | `Physiology::valence` | food and danger are hard-coded |
 | Refractory period | `Seen`: one cascade, one perception | Per cascade, not per duration |
 | Conditioning | `associate`: a scent takes the meaning of what follows it | No extinction without an event |
+| Prediction error | `surprise`: learn only from the gap with what was expected (Rescorla-Wagner) | Optional, off by default |
 | Chemotaxis | `Effect::Push`: each point of the membrane pushes | Constant speed |
 | Cytoplasm | `Signal::Nutrient`, `diffusion` | Between ring neighbours |
 

@@ -42,6 +42,9 @@ pub struct Physiology {
     pub max_learned_links: usize,
     /// How fast a neutral signal takes the meaning of what follows it. At 0, nothing is associated.
     pub association_rate: f32,
+    /// Learn only from the gap between what happens and what all present scents together announced.
+    /// Otherwise, each scent is credited on its own with everything that happens.
+    pub surprise: bool,
     /// Share of a scent still in mind one step later.
     pub scent_retention: f32,
     /// Above this strength, a neutral signal has a meaning and is no longer habituated to.
@@ -72,6 +75,7 @@ impl Default for Physiology {
             link_prune: 0.05,
             max_learned_links: 8,
             association_rate: 0.3,
+            surprise: false,
             scent_retention: 0.5,
             meaning: 0.2,
             drive: 1.0,
@@ -388,13 +392,25 @@ impl Body {
         if outcome == 0.0 || p.association_rate == 0.0 {
             return;
         }
-        for (kind, trace) in &mut self.memory {
-            if p.valence(kind) != 0.0 || trace.intensity == 0.0 {
-                continue;
-            }
+        let presence = |trace: &Trace| {
             let elapsed = step.saturating_sub(trace.sensed_at) as f32;
-            let presence = trace.intensity * p.scent_retention.powf(elapsed);
-            trace.strength += p.association_rate * strength * presence * (outcome - trace.strength);
+            trace.intensity * p.scent_retention.powf(elapsed)
+        };
+        let scents = |kind: &Kind| p.valence(kind) == 0.0;
+        let announced: f32 = self
+            .memory
+            .iter()
+            .filter(|(kind, _)| scents(kind))
+            .map(|(_, trace)| presence(trace) * trace.strength)
+            .sum();
+        for (_, trace) in self.memory.iter_mut().filter(|(kind, _)| scents(kind)) {
+            let expected = if p.surprise {
+                announced
+            } else {
+                trace.strength
+            };
+            trace.strength +=
+                p.association_rate * strength * presence(trace) * (outcome - expected);
         }
     }
 
@@ -598,6 +614,27 @@ mod tests {
         push(&mut b, "A", 1, &P());
         give(&mut b, from(9, 1, 1, 1));
         assert!(push(&mut b, "A", 2, &P()) > 0.0);
+    }
+
+    /// Blocking (Kamin, 1969): a scent that adds no information is not credited.
+    #[test]
+    fn with_surprise_a_redundant_scent_learns_little() {
+        let redundant = |surprise| {
+            let p = Physiology { surprise, ..P() };
+            let mut b = body();
+            for step in (0..400).step_by(10) {
+                push(&mut b, "A", step, &p);
+                push(&mut b, "food", step, &p);
+            }
+            for step in (400..600).step_by(10) {
+                push(&mut b, "A", step, &p);
+                push(&mut b, "B", step, &p);
+                push(&mut b, "food", step, &p);
+            }
+            b.memory["B"].strength / b.memory["A"].strength
+        };
+        assert!(redundant(false) > 0.9);
+        assert!(redundant(true) < 0.1);
     }
 
     #[test]
