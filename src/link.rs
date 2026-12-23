@@ -10,7 +10,7 @@ use tokio::net::TcpStream;
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
-use crate::engine::{Lesson, SCENTS};
+use crate::engine::{Lesson, MAX_SCENTS};
 use crate::organism::LateLesson;
 
 /// Refuses absurd sizes before reserving memory for them.
@@ -64,9 +64,17 @@ pub async fn write_frame(to: &mut (impl AsyncWrite + Unpin), frame: &Frame) -> R
             for LateLesson { sent_at, lesson } in lessons {
                 to.write_u64(*sent_at).await?;
                 to.write_f32(lesson.outcome).await?;
-                to.write_u8(lesson.scents.is_some().into()).await?;
-                for scent in lesson.scents.unwrap_or_default() {
-                    to.write_f32(scent).await?;
+                // 0 without scents, otherwise 1 more than the number of scents that follow. The last ones
+                // are left out when absent.
+                let scents = lesson.scents.unwrap_or_default();
+                let count = scents
+                    .iter()
+                    .rposition(|&s| s != 0.0)
+                    .map_or(0, |last| last + 1);
+                let some = usize::from(lesson.scents.is_some());
+                to.write_u8((count + some) as u8).await?;
+                for scent in &scents[..count] {
+                    to.write_f32(*scent).await?;
                 }
             }
         }
@@ -90,12 +98,17 @@ pub async fn read_frame(from: &mut (impl AsyncRead + Unpin)) -> Result<Frame> {
             for _ in 0..read_count(from).await? {
                 let sent_at = from.read_u64().await?;
                 let outcome = read_number(from, -MAX_OUTCOME..=MAX_OUTCOME).await?;
-                let with_scents = from.read_u8().await? != 0;
-                let mut scents = [0.0; SCENTS];
-                for scent in &mut scents {
-                    *scent = read_number(from, 0.0..=1.0).await?;
-                }
-                let scents = with_scents.then_some(scents);
+                let scents = match usize::from(from.read_u8().await?) {
+                    0 => None,
+                    more if more <= MAX_SCENTS + 1 => {
+                        let mut scents = [0.0; MAX_SCENTS];
+                        for scent in &mut scents[..more - 1] {
+                            *scent = read_number(from, 0.0..=1.0).await?;
+                        }
+                        Some(scents)
+                    }
+                    more => return Err(invalid(format!("{} scents", more - 1))),
+                };
                 let lesson = Lesson { outcome, scents };
                 lessons.push(LateLesson { sent_at, lesson });
             }
@@ -143,6 +156,13 @@ fn invalid(what: String) -> Error {
 mod tests {
     use super::*;
 
+    fn smell(first: f32, last: f32) -> [f32; MAX_SCENTS] {
+        let mut scents = [0.0; MAX_SCENTS];
+        scents[0] = first;
+        scents[MAX_SCENTS - 1] = last;
+        scents
+    }
+
     fn lessons(outcome: f32) -> Frame {
         let lesson = |scents| LateLesson {
             sent_at: 1 << 40,
@@ -150,7 +170,12 @@ mod tests {
         };
         Frame::Lessons {
             colony: 7,
-            lessons: vec![lesson(None), lesson(Some([0.25, 0.5]))],
+            lessons: vec![
+                lesson(None),
+                lesson(Some(smell(0.0, 0.0))),
+                lesson(Some(smell(0.25, 0.0))),
+                lesson(Some(smell(0.25, 0.5))),
+            ],
         }
     }
 
@@ -177,7 +202,7 @@ mod tests {
                 sent_at: 0,
                 lesson: Lesson {
                     outcome: 30.0,
-                    scents: Some([0.5, scent]),
+                    scents: Some(smell(0.5, scent)),
                 },
             }],
         };
@@ -194,5 +219,11 @@ mod tests {
         let huge = [0, 0, 0, 0, 7, 255, 255, 255, 255];
         assert!(read_frame(&mut huge.as_slice()).await.is_err());
         assert!(read_frame(&mut [9u8].as_slice()).await.is_err());
+        // One lesson that announces more scents than exist, followed by enough bytes.
+        let mut crowded = vec![0, 0, 0, 0, 7, 0, 0, 0, 1];
+        crowded.extend([0; 12]);
+        crowded.push(MAX_SCENTS as u8 + 2);
+        crowded.extend([0; 400]);
+        assert!(read_frame(&mut crowded.as_slice()).await.is_err());
     }
 }

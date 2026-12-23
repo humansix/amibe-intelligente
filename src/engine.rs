@@ -11,7 +11,10 @@ use crate::body::Physiology;
 
 /// Compounds per amibe.
 pub const SIZE: usize = 12;
-pub const SCENTS: usize = 2;
+/// Scents a world can have at most.
+pub const MAX_SCENTS: usize = 32;
+/// One presence per scent. Scents the world does not have stay at 0.
+pub type Presence = [f32; MAX_SCENTS];
 const NEIGHBOURS: [[usize; 2]; SIZE] = neighbours();
 
 /// The two ring neighbours of each compound, in ascending order.
@@ -46,7 +49,7 @@ pub struct Sense {
 pub struct Lesson {
     pub outcome: f32,
     /// Without it, a receiver ties the outcome to whatever it smells itself.
-    pub scents: Option<[f32; SCENTS]>,
+    pub scents: Option<Presence>,
 }
 
 /// A wave started by one compound. It reaches each compound once.
@@ -72,11 +75,11 @@ pub struct Engine {
     step: u64,
     pub energy: [f32; SIZE],
     // Memory of scents: `[scent][compound]`.
-    meaning: [[f32; SIZE]; SCENTS],
-    habituation: [[f32; SIZE]; SCENTS],
-    intensity: [[f32; SIZE]; SCENTS],
-    sensed_at: [[u64; SIZE]; SCENTS],
-    last_seen: [[u64; SIZE]; SCENTS],
+    meaning: Vec<[f32; SIZE]>,
+    habituation: Vec<[f32; SIZE]>,
+    intensity: Vec<[f32; SIZE]>,
+    sensed_at: Vec<[u64; SIZE]>,
+    last_seen: Vec<[u64; SIZE]>,
     /// `weight[from][to]`: 1 for ring links, 0 where there is no link.
     weight: [[f32; SIZE]; SIZE],
     /// Compounds that fired during this step.
@@ -93,7 +96,9 @@ pub struct Engine {
 }
 
 impl Engine {
-    pub fn new(p: Physiology) -> Self {
+    /// `scents` is the number of scents in the world it will live in.
+    pub fn new(p: Physiology, scents: usize) -> Self {
+        assert!(scents <= MAX_SCENTS, "{scents} scents is too many");
         let mut weight = [[0.0; SIZE]; SIZE];
         for (from, near) in NEIGHBOURS.iter().enumerate() {
             for &to in near {
@@ -104,11 +109,11 @@ impl Engine {
             p,
             step: 0,
             energy: [p.initial_energy; SIZE],
-            meaning: [[0.0; SIZE]; SCENTS],
-            habituation: [[0.0; SIZE]; SCENTS],
-            intensity: [[0.0; SIZE]; SCENTS],
-            sensed_at: [[0; SIZE]; SCENTS],
-            last_seen: [[0; SIZE]; SCENTS],
+            meaning: vec![[0.0; SIZE]; scents],
+            habituation: vec![[0.0; SIZE]; scents],
+            intensity: vec![[0.0; SIZE]; scents],
+            sensed_at: vec![[0; SIZE]; scents],
+            last_seen: vec![[0; SIZE]; scents],
             weight,
             active: 0,
             pushes: [0.0; SIZE],
@@ -280,11 +285,17 @@ impl Engine {
     }
 
     /// How present each scent still is to a compound.
-    fn presence(&self, i: usize) -> [f32; SCENTS] {
-        std::array::from_fn(|scent| {
-            let elapsed = self.step - self.sensed_at[scent][i];
-            self.intensity[scent][i] * power(self.p.scent_retention, elapsed)
-        })
+    fn presence(&self, i: usize) -> Presence {
+        let mut presence = [0.0; MAX_SCENTS];
+        for (scent, presence) in presence.iter_mut().enumerate().take(self.meaning.len()) {
+            let intensity = self.intensity[scent][i];
+            // Most scents of a rich world are not around.
+            if intensity != 0.0 {
+                let elapsed = self.step - self.sensed_at[scent][i];
+                *presence = intensity * power(self.p.scent_retention, elapsed);
+            }
+        }
+        presence
     }
 
     fn associate(&mut self, i: usize, outcome: f32, strength: f32) {
@@ -293,17 +304,17 @@ impl Engine {
         }
     }
 
-    fn learn(&mut self, i: usize, outcome: f32, strength: f32, presence: [f32; SCENTS]) {
+    fn learn(&mut self, i: usize, outcome: f32, strength: f32, presence: Presence) {
         let p = &self.p;
         if p.association_rate == 0.0 {
             return;
         }
         let mut announced = 0.0;
-        for (scent, presence) in presence.iter().enumerate() {
-            announced += presence * self.meaning[scent][i];
+        for (meaning, presence) in self.meaning.iter().zip(presence) {
+            announced += presence * meaning[i];
         }
-        for (scent, presence) in presence.into_iter().enumerate() {
-            let meaning = &mut self.meaning[scent][i];
+        for (meaning, presence) in self.meaning.iter_mut().zip(presence) {
+            let meaning = &mut meaning[i];
             let expected = p.surprise * announced + (1.0 - p.surprise) * *meaning;
             *meaning += p.association_rate * strength * presence * (outcome - expected);
         }
@@ -354,14 +365,18 @@ impl Engine {
 /// Compares what lasts, not the work buffers of the last step.
 impl PartialEq for Engine {
     fn eq(&self, other: &Self) -> bool {
-        let lasting = |e: &Self| {
-            (
-                (e.p, e.step, e.energy, e.active, e.pushes),
-                (e.meaning, e.habituation, e.intensity),
-                (e.sensed_at, e.last_seen, e.weight),
+        (self.p, self.step, self.energy, self.active, self.pushes)
+            == (
+                other.p,
+                other.step,
+                other.energy,
+                other.active,
+                other.pushes,
             )
-        };
-        lasting(self) == lasting(other)
+            && (&self.meaning, &self.habituation, &self.intensity)
+                == (&other.meaning, &other.habituation, &other.intensity)
+            && (&self.sensed_at, &self.last_seen, self.weight)
+                == (&other.sensed_at, &other.last_seen, other.weight)
     }
 }
 

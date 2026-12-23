@@ -36,6 +36,8 @@ pub struct Life {
     pub eaten: Vec<bool>,
     /// Step at which each item was absorbed.
     pub eaten_at: Vec<u64>,
+    /// Scent of each item absorbed.
+    pub eaten_scents: Vec<usize>,
 }
 
 /// One trial: which world, which amibe, for how long.
@@ -54,11 +56,12 @@ pub struct Trial {
 pub fn live(seed: u64, trial: &Trial) -> Life {
     let p = trial.physiology;
     let mut world = World::new(seed, trial.scents);
-    let mut engine = Engine::new(p);
+    let mut engine = Engine::new(p, world.scent_count());
     if trial.innate_knowledge {
-        let [food, poison] = world.answer_index();
-        engine.teach(food, p.food_gain);
-        engine.teach(poison, -p.danger_loss);
+        for scent in 0..world.scent_count() {
+            let food = world.is_food(scent);
+            engine.teach(scent, if food { p.food_gain } else { -p.danger_loss });
+        }
     }
     let mut senses = Vec::new();
     let mut age = 0;
@@ -74,6 +77,7 @@ pub fn live(seed: u64, trial: &Trial) -> Life {
         died,
         eaten: world.eaten,
         eaten_at: world.eaten_at,
+        eaten_scents: world.eaten_scents,
     }
 }
 
@@ -89,9 +93,9 @@ pub fn live_reference(seed: u64, trial: &Trial) -> Life {
     let mut world = World::new(seed, scents);
     let mut bodies = Amibe::ring(0, SIZE, p);
     if trial.innate_knowledge {
-        let [food, poison] = world.answer();
         for body in &mut bodies {
-            for (scent, strength) in [(&food, p.food_gain), (&poison, -p.danger_loss)] {
+            for (scent, food) in world.answer() {
+                let strength = if food { p.food_gain } else { -p.danger_loss };
                 let trace = Trace {
                     strength,
                     ..Trace::default()
@@ -137,6 +141,7 @@ pub fn live_reference(seed: u64, trial: &Trial) -> Life {
                 died: true,
                 eaten: world.eaten,
                 eaten_at: world.eaten_at,
+                eaten_scents: world.eaten_scents,
             };
         }
     }
@@ -145,6 +150,7 @@ pub fn live_reference(seed: u64, trial: &Trial) -> Life {
         died: false,
         eaten: world.eaten,
         eaten_at: world.eaten_at,
+        eaten_scents: world.eaten_scents,
     }
 }
 
@@ -227,11 +233,12 @@ mod tests {
             Scents::Informative,
             Scents::Reversing { every: 100 },
             Scents::Meaningless,
+            Scents::Rich { pairs: 16, code: 3 },
         ];
         let mut steps = 0;
-        for seed in 0..60 {
+        for seed in 0..80 {
             let trial = Trial {
-                scents: worlds[seed as usize % 3],
+                scents: worlds[seed as usize % 4],
                 physiology: genome.physiology(),
                 innate_knowledge: seed % 5 == 0,
                 limit: 600,

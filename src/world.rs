@@ -8,7 +8,7 @@ use std::f32::consts::TAU;
 use rand::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::engine::{Sense, What};
+use crate::engine::{MAX_SCENTS, Sense, What};
 use crate::environment::Stimulus;
 use crate::signals::Kind;
 
@@ -42,6 +42,40 @@ pub enum Scents {
     Reversing { every: u64 },
     /// Random scent: there is nothing to learn.
     Meaningless,
+    /// Many scents, some rare. They come in pairs, one for food and one for poison, equally frequent:
+    /// pair `n`, counted from 1, is `n` times rarer than the first. `code` decides which of the two is
+    /// food in each pair.
+    Rich { pairs: u8, code: u64 },
+}
+
+impl Scents {
+    pub fn count(self) -> usize {
+        match self {
+            Scents::Rich { pairs, .. } => 2 * usize::from(pairs),
+            _ => 2,
+        }
+    }
+
+    fn names(self) -> Vec<Kind> {
+        match self {
+            // The reference reads its memory in the order of the names.
+            Scents::Rich { .. } => (0..self.count())
+                .map(|scent| format!("scent {scent:02}").into())
+                .collect(),
+            _ => vec!["scent A".into(), "scent B".into()],
+        }
+    }
+
+    /// The scent of food in each pair of a rich world.
+    fn food_scents(self) -> Vec<usize> {
+        let Scents::Rich { pairs, code } = self else {
+            return Vec::new();
+        };
+        let mut rng = StdRng::seed_from_u64(code);
+        (0..usize::from(pairs))
+            .map(|pair| 2 * pair + rng.random_range(0..2))
+            .collect()
+    }
 }
 
 pub struct World {
@@ -49,16 +83,20 @@ pub struct World {
     /// Seed the generator last restarted from.
     seed: u64,
     scents: Scents,
-    /// Scent of food in this world.
+    /// Scent of food in this world, when it has only two scents.
     food_scent: usize,
+    /// Scent of food in each pair of a rich world.
+    food_scents: Vec<usize>,
     items: Vec<Item>,
-    names: [Kind; 2],
+    names: Vec<Kind>,
     pub at: (f32, f32),
     heading: f32,
     /// What the amibe absorbed, in order: `true` for food.
     pub eaten: Vec<bool>,
     /// Step at which each item was absorbed.
     pub eaten_at: Vec<u64>,
+    /// Scent of each item absorbed.
+    pub eaten_scents: Vec<usize>,
     clock: u64,
 }
 
@@ -90,18 +128,16 @@ impl From<WorldState> for World {
             scents: saved.scents,
             food_scent: saved.food_scent,
             items: saved.items,
-            names: scent_names(),
+            food_scents: saved.scents.food_scents(),
+            names: saved.scents.names(),
             at: saved.at,
             heading: saved.heading,
             eaten: Vec::new(),
             eaten_at: Vec::new(),
+            eaten_scents: Vec::new(),
             clock: saved.clock,
         }
     }
-}
-
-fn scent_names() -> [Kind; 2] {
-    ["scent A".into(), "scent B".into()]
 }
 
 /// Shortest move from `a` to `b` in a world without edges.
@@ -121,10 +157,12 @@ impl World {
             scents,
             food_scent,
             items: Vec::new(),
-            names: scent_names(),
+            food_scents: scents.food_scents(),
+            names: scents.names(),
             at: (SIDE / 2.0, SIDE / 2.0),
             eaten: Vec::new(),
             eaten_at: Vec::new(),
+            eaten_scents: Vec::new(),
             clock: 0,
         };
         for i in 0..2 * ITEMS {
@@ -134,12 +172,24 @@ impl World {
         world
     }
 
-    /// Scent of food and scent of poison (not applicable when scents are meaningless).
-    pub fn answer(&self) -> [Kind; 2] {
-        self.answer_index().map(|scent| self.names[scent].clone())
+    /// Name of each scent, and whether it announces food (not applicable when scents are meaningless).
+    pub fn answer(&self) -> impl Iterator<Item = (&Kind, bool)> {
+        let names = self.names.iter().enumerate();
+        names.map(|(scent, name)| (name, self.is_food(scent)))
     }
 
-    /// The same answer, as scent numbers.
+    pub fn is_food(&self, scent: usize) -> bool {
+        match self.scents {
+            Scents::Rich { .. } => self.food_scents[scent / 2] == scent,
+            _ => self.food_scent == scent,
+        }
+    }
+
+    pub fn scent_count(&self) -> usize {
+        self.names.len()
+    }
+
+    /// Scent of food and scent of poison, in a world with two scents.
     pub fn answer_index(&self) -> [usize; 2] {
         [self.food_scent, 1 - self.food_scent]
     }
@@ -162,7 +212,7 @@ impl World {
         self.rng = StdRng::seed_from_u64(self.seed);
     }
 
-    /// Exchanges the meanings of the two scents.
+    /// Exchanges the meanings of the two scents, in a world with two scents.
     pub fn swap_scents(&mut self) {
         self.food_scent = 1 - self.food_scent;
         for item in &mut self.items {
@@ -173,6 +223,7 @@ impl World {
     /// Hands over what was absorbed since the last call, and forgets it.
     pub fn digest(&mut self) -> Vec<bool> {
         self.eaten_at.clear();
+        self.eaten_scents.clear();
         std::mem::take(&mut self.eaten)
     }
 
@@ -191,10 +242,28 @@ impl World {
         let random = self.rng.random_range(0..2);
         let scent = match self.scents {
             Scents::Meaningless => random,
+            Scents::Rich { pairs, .. } => {
+                let pair = self.draw_pair(pairs);
+                let good = self.food_scents[pair];
+                // The two scents of a pair differ by their last bit.
+                if food { good } else { good ^ 1 }
+            }
             _ if food => self.food_scent,
             _ => 1 - self.food_scent,
         };
         Item { at, food, scent }
+    }
+
+    fn draw_pair(&mut self, pairs: u8) -> usize {
+        let frequency = |pair: u8| 1.0 / (f32::from(pair) + 1.0);
+        let mut left = self.rng.random_range(0.0..(0..pairs).map(frequency).sum());
+        for pair in 0..pairs - 1 {
+            left -= frequency(pair);
+            if left < 0.0 {
+                return pair.into();
+            }
+        }
+        (pairs - 1).into()
     }
 
     /// Moves the amibe according to its compounds' pushes, then returns what each one perceives.
@@ -241,12 +310,12 @@ impl World {
         for place in 0..places {
             let (sin, cos) = angle(place).sin_cos();
             let skin = (self.at.0 + RADIUS * cos, self.at.1 + RADIUS * sin);
-            let mut smell = [0.0f32; 2];
+            let mut smell = [0.0f32; MAX_SCENTS];
             for item in &self.items {
                 let (x, y) = toward(skin, item.at);
                 smell[item.scent] += (-x.hypot(y) / SCENT_RANGE).exp();
             }
-            for (scent, intensity) in smell.into_iter().enumerate() {
+            for (scent, &intensity) in smell[..self.names.len()].iter().enumerate() {
                 if intensity >= FAINTEST {
                     // Compressed, not clipped: a strong scent still has a gradient.
                     let intensity = intensity / (1.0 + intensity);
@@ -273,6 +342,7 @@ impl World {
             });
             self.eaten.push(food);
             self.eaten_at.push(self.clock);
+            self.eaten_scents.push(self.items[i].scent);
             self.items[i] = self.grow(food);
         }
     }
@@ -311,14 +381,36 @@ mod tests {
     #[test]
     fn scents_swap_meanings_on_schedule() {
         let mut world = World::new(3, Scents::Reversing { every: 10 });
-        let first = world.answer();
+        let first = world.answer_index();
         for step in 1..=30 {
             world.step(&[0.0; 12]);
             let swapped = step / 10 % 2 == 1;
-            assert_eq!(world.answer() != first, swapped, "step {step}");
+            assert_eq!(world.answer_index() != first, swapped, "step {step}");
             for item in &world.items {
                 assert_eq!(item.scent == world.food_scent, item.food);
             }
         }
+    }
+
+    #[test]
+    fn a_rich_world_has_rare_scents_that_always_mean_the_same() {
+        let scents = Scents::Rich { pairs: 16, code: 5 };
+        let mut world = World::new(1, scents);
+        let mut count = [0; 32];
+        for i in 0..40_000 {
+            let item = world.grow(i % 2 == 0);
+            assert_eq!(world.is_food(item.scent), item.food);
+            count[item.scent] += 1;
+        }
+        let pair = |n: usize| (count[2 * n] + count[2 * n + 1]) as f32;
+        assert!((pair(0) / pair(3) - 4.0).abs() < 0.4, "{count:?}");
+        assert!((pair(0) / pair(15) - 16.0).abs() < 2.0, "{count:?}");
+        let kinds = |scents| {
+            let world = World::new(9, scents);
+            (0..32).map(|s| world.is_food(s)).collect::<Vec<_>>()
+        };
+        let mine: Vec<_> = (0..32).map(|s| world.is_food(s)).collect();
+        assert_eq!(kinds(scents), mine, "another territory, same code");
+        assert_ne!(kinds(Scents::Rich { pairs: 16, code: 6 }), mine);
     }
 }

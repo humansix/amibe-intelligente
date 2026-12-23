@@ -86,7 +86,7 @@ impl Living {
             died: false,
             food: 0,
             poison: 0,
-            engine: Engine::new(birth.physiology),
+            engine: Engine::new(birth.physiology, world.scent_count()),
             world,
             senses: Vec::new(),
             released: None,

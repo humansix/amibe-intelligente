@@ -56,6 +56,7 @@ fn main() {
     );
     println!(
         "memory of one amibe: {} bytes",
-        std::mem::size_of::<Engine>()
+        // For each scent and compound: three `f32` and two `u64`.
+        std::mem::size_of::<Engine>() + 2 * SIZE * (3 * 4 + 2 * 8)
     );
 }

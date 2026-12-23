@@ -376,3 +376,66 @@ the lessons waited behind them. They now yield after each burst, and a test guar
 ```sh
 cargo run --release --example network   # about 15 s; first seed as an argument
 ```
+
+## 8. Does a larger colony do better in a richer world? (23 December 2026)
+
+**World.** 32 scents in 16 pairs, one for food and one for poison in each. Pair `n` is `n` times rarer than the
+first, and food and poison stay equally frequent. Which scent of a pair is food is drawn for each world.
+
+**Protocol.** Each world has 64 territories, shared out among colonies of 1 to 64, so every size lives on exactly
+the same territories. Delay 50, half strength, surprise at 1, 5,000 steps. Three series of 30 worlds (seeds 50000,
+51000, 52000), so 1,920 amibes per line and series. The world is the independent unit: duels count worlds.
+
+Practice seeds (49000) were used once, to check that a lone amibe leaves room for improvement. They already showed
+that volume matters, so the control of an amibe that repeats its own lessons was added. These predictions were
+then set, before the official seeds:
+
+1. Choices improve at each doubling, up to 64.
+2. Survival levels off from 4 amibes.
+3. Volume explains most of the gain from 8 to 64.
+4. An amibe that repeats its own lessons does not catch up with a colony of 64.
+
+| | Alive at 5,000 steps | Food, items 1-30 | Food, rare scents |
+|---|---|---|---|
+| Alone | 66.6 / 65.1 / 66.2% | 60 / 60 / 60% | 77 / 77 / 77% |
+| Colony of 2 | 97.8 / 97.1 / 97.3% | 68 / 68 / 68% | 84 / 84 / 84% |
+| Colony of 4 | 99.9 / 99.8 / 99.8% | 73 / 73 / 73% | 87 / 87 / 87% |
+| Colony of 8 | 99.7 / 99.7 / 99.6% | 78 / 78 / 78% | 90 / 90 / 90% |
+| Colony of 16 | 99.3 / 99.4 / 99.4% | 82 / 82 / 82% | 91 / 91 / 92% |
+| Colony of 32 | 98.3 / 98.2 / 98.9% | 85 / 85 / 85% | 92 / 93 / 93% |
+| **Colony of 64** | 98.3 / 98.4 / 98.3% | **88 / 87 / 88%** | 93 / 93 / 93% |
+| Born knowing the answer | 96.8 / 96.5 / 96.6% | 96 / 96 / 96% | 93 / 93 / 93% |
+| *Controls* | | | |
+| 64, each hears as much as in a colony of 8 | 99.6 / 99.6 / 99.9% | 78 / 77 / 77% | 90 / 90 / 90% |
+| 8, each hears as much as in a colony of 64 | 99.2 / 98.8 / 98.7% | 85 / 85 / 86% | 93 / 93 / 93% |
+| Alone, repeats its own lessons 63 times | 14.5 / 16.6 / 15.7% | 71 / 71 / 71% | 81 / 82 / 82% |
+| 8, lessons without scents | 59.9 / 60.3 / 59.8% | 57 / 57 / 57% | 70 / 70 / 70% |
+| 64, lessons without scents | 20.3 / 20.9 / 20.6% | 53 / 53 / 53% | 60 / 60 / 60% |
+| 8, scents mean something else on each territory | 40.0 / 40.9 / 39.0% | 56 / 56 / 56% | 75 / 74 / 74% |
+| 64, scents mean something else on each territory | 35.8 / 38.2 / 39.0% | 53 / 53 / 54% | 73 / 74 / 74% |
+
+### What this shows
+
+- **All four predictions hold.** Each doubling improves the first 30 choices in 90 worlds out of 90.
+- The gain per doubling shrinks: +7.5 points from 1 to 2, +2.5 from 32 to 64.
+- **Survival gains nothing beyond 4 amibes**, and loses 1 to 2 points at 32 and 64.
+- **Most of the gain from 8 to 64 is volume.** Of the 10 points on early choices, 8 are recovered by a colony of 8
+  that hears each lesson 9 times. The other 2 points need 64 amibes, in 90 worlds out of 90. Conversely, 64 amibes
+  that hear no more than 8 do no better than 8.
+- **Others are irreplaceable.** Repeating its own few lessons makes an amibe choose better than a lone one, but
+  only 15% survive, against 66%.
+- Lessons must say which scents were there. Without them, a larger colony does much worse.
+
+### What this does not show
+
+- Why repeating its own lessons kills, or why the largest colonies lose a little survival. Not investigated.
+- The amibe born knowing is not a ceiling: it is only taught the value of food and poison, and goes on learning.
+- Later choices are those of the survivors, so lines with few survivors look better than they are.
+- That a cluster is needed: 64 amibes fit easily on one machine, and 8 that repeat their lessons come close.
+- Lab only, with a fixed delay of 50 steps.
+
+### Run it again
+
+```sh
+cargo run --release --example colony_size   # about a minute; first seed as an argument
+```
