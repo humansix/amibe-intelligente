@@ -1,55 +1,54 @@
-# Projet « Amibe Intelligente » (Artificial Life + Actor Model)
+# "Amibe Intelligente" project (Artificial Life + Actor Model)
 
-> Texte fondateur du projet. Seule la mise en page a été remise en forme.
-> Avancement : l'étape 1 (POC Ractor + SQLite) est faite, hors superviseur et évolution.
+> Founding text of the project, translated from French.
+> Progress: step 1 (Ractor + SQLite POC) is done. Evolution exists in the lab; the supervisor does not yet.
 
-## Vision du projet
+## Project vision
 
-Construire un modèle d'intelligence artificielle inspiré de l'évolution biologique réelle,
-partant d'une amibe (unicellulaire) jusqu'à des formes complexes (animal multicellulaire,
-intelligence émergente).
+Build an artificial intelligence model inspired by real biological evolution, starting from an amoeba
+(single-celled) and moving up to complex forms (multicellular animal, emergent intelligence).
 
-**Principes fondateurs (non négociables) :**
+**Founding principles (non-negotiable):**
 
-- Pas de prédiction via tenseurs / backpropagation / réseaux de neurones classiques.
-- L'intelligence émerge des interactions dynamiques entre une multitude de « composés organiques » numériques.
-- Chaque composé possède un **récepteur** (qui reçoit des signaux) et un **émetteur** (qui envoie des signaux).
-- La complexité naît d'un réseau d'acteurs (threads / actors) et non d'opérations matricielles massives.
-- Objectif long terme : faire tourner cette intelligence sur un **réseau de machines** (cluster) et non sur un seul GPU.
+- No prediction through tensors / backpropagation / classic neural networks.
+- Intelligence emerges from the dynamic interactions between a multitude of digital "organic compounds".
+- Each compound has a **receptor** (which receives signals) and an **emitter** (which sends signals).
+- Complexity comes from a network of actors (threads / actors), not from massive matrix operations.
+- Long-term goal: run this intelligence on a **network of machines** (cluster), not on a single GPU.
 
-## Concepts clés déjà validés
+## Key concepts already validated
 
-1. **Composé organique** = acteur autonome avec :
-   - Mémoire locale (HashMap signal → force / compte)
-   - Énergie
-   - Habituation (ignore les stimuli neutres répétés)
-   - Apprentissage Hebbian (« cells that fire together wire together ») → connexions dynamiques
-2. **Amibe** = ensemble de composés connectés (anneau + connexions Hebbian dynamiques)
-3. **Environnement** = producteur de stimuli externes (food, danger, neutral…)
-4. **Corps multicellulaire** (prochaine étape) = plusieurs amibes spécialisées (cerveau, corps, sensors) qui communiquent via une « soupe » globale
-5. **Évolution** = reproduction des composés à haute énergie + mutation de leur mémoire
-6. **Persistence de l'intelligence** = chaque acteur doit pouvoir sauver/charger son état (mémoire, énergie, connexions) dans une base (SQLite pour commencer, Redis ou RocksDB pour le scale)
+1. **Organic compound** = autonomous actor with:
+   - Local memory (HashMap signal → strength / count)
+   - Energy
+   - Habituation (ignores repeated neutral stimuli)
+   - Hebbian learning ("cells that fire together wire together") → dynamic connections
+2. **Amibe** = set of connected compounds (ring + dynamic Hebbian connections)
+3. **Environment** = producer of external stimuli (food, danger, neutral…)
+4. **Multicellular body** (next step) = several specialised amibes (brain, body, sensors) communicating through a global "soup"
+5. **Evolution** = reproduction of high-energy compounds + mutation of their memory
+6. **Persistence of intelligence** = each actor must be able to save/load its state (memory, energy, connections) in a database (SQLite to start with, Redis or RocksDB to scale)
 
-## Stack technique actuelle (cible)
+## Current (target) tech stack
 
-- Langage : **Rust**
-- Runtime acteurs : **Ractor** (sur Tokio)
-- Persistence : SQLite (rusqlite + serde) pour le POC local → évoluer vers Redis / RocksDB
-- Messaging inter-acteurs : messages typés (enum Signal)
-- Objectif scaling : ractor_cluster + message bus (NATS / Kafka) pour des milliards d'interactions
+- Language: **Rust**
+- Actor runtime: **Ractor** (on Tokio)
+- Persistence: SQLite (rusqlite + serde) for the local POC → move to Redis / RocksDB
+- Messaging between actors: typed messages (enum Signal)
+- Scaling goal: ractor_cluster + message bus (NATS / Kafka) for billions of interactions
 
-## Architecture cible (à implémenter)
+## Target architecture (to implement)
 
 ```
 ┌─────────────────────────────────────────────────────┐
 │             Supervisor / Evolution Actor            │
-│    (gère reproduction, mort, mutation, load/save)   │
+│    (reproduction, death, mutation, load/save)     │
 └──────────────────────────┬──────────────────────────┘
                            │
            ┌───────────────┼───────────────┐
            ▼               ▼               ▼
       Amibe Brain     Amibe Body     Amibe Sensors
-    (10-50 acteurs)     (5-20)          (3-10)
+    (10-50 actors)      (5-20)          (3-10)
            │               │               │
            └───────────────┼───────────────┘
                            ▼
@@ -58,45 +57,45 @@ intelligence émergente).
                    Environment Actor
 ```
 
-Chaque composé = Actor Ractor avec :
+Each compound = Ractor actor with:
 
-- State : memory, energy, habituated, connections (ActorRef ou ActorId)
-- Messages : Signal::External(String) | Signal::Internal(String)
-- Persistence asynchrone (toutes les X secondes + sur événements importants)
+- State: memory, energy, habituated, connections (ActorRef or ActorId)
+- Messages: Signal::External(String) | Signal::Internal(String)
+- Asynchronous persistence (every X seconds + on important events)
 
-## Fonctionnalités déjà prouvées en POC (Python → Rust)
+## Features already proven in the POC (Python → Rust)
 
-- Propagation de signaux en chaîne
+- Chained signal propagation
 - Habituation
-- Gain/perte d'énergie selon le type de stimulus
-- Apprentissage Hebbian (création dynamique de connexions)
-- Mémoire distribuée (chaque composé a sa propre mémoire)
+- Energy gain/loss depending on the type of stimulus
+- Hebbian learning (dynamic creation of connections)
+- Distributed memory (each compound has its own memory)
 
-## Prochaines étapes prioritaires
+## Next priority steps
 
-1. Refaire un POC propre et proprement structuré avec **Ractor** + persistence SQLite
-2. Ajouter un Supervisor Actor qui :
-   - Lance / stoppe les composés
-   - Gère l'évolution (reproduction + mutation)
-   - Charge les états au démarrage
-3. Implémenter le modèle multicellulaire (plusieurs Amibes + soupe globale)
-4. Mesurer et optimiser les performances (objectif : millions d'interactions/s sur une machine, puis milliards sur cluster)
-5. Préparer le passage à ractor_cluster
+1. Redo a clean, properly structured POC with **Ractor** + SQLite persistence
+2. Add a Supervisor Actor that:
+   - Starts / stops the compounds
+   - Handles evolution (reproduction + mutation)
+   - Loads the states at startup
+3. Implement the multicellular model (several amibes + global soup)
+4. Measure and optimise performance (goal: millions of interactions/s on one machine, then billions on a cluster)
+5. Prepare the move to ractor_cluster
 
-## Structure de dépôt GitHub recommandée
+## Recommended GitHub repository structure
 
 ```
 amibe-intelligente/
 ├── Cargo.toml
 ├── README.md
-├── PROJECT.md                    ← ce prompt
+├── PROJECT.md                    ← this prompt
 ├── docs/
 │   ├── architecture.md
 │   ├── biological-inspiration.md
 │   └── scaling.md
 ├── src/
 │   ├── main.rs
-│   ├── compound.rs               # Actor composé
+│   ├── compound.rs               # Compound actor
 │   ├── amibe.rs
 │   ├── environment.rs
 │   ├── supervisor.rs
@@ -107,26 +106,26 @@ amibe-intelligente/
 └── tests/
 ```
 
-## Instructions pour reprendre le projet maintenant
+## Instructions for picking up the project now
 
-1. Créer un nouveau dépôt GitHub (privé ou public)
-2. Initialiser un projet Rust (`cargo new amibe-intelligente`)
-3. Ajouter les dépendances :
+1. Create a new GitHub repository (private or public)
+2. Initialise a Rust project (`cargo new amibe-intelligente`)
+3. Add the dependencies:
    - ractor
    - tokio (features full)
    - rand
    - serde + serde_json
    - rusqlite
-4. Implémenter d'abord un POC minimal mais propre avec :
-   - Actor Compound + persistence SQLite
-   - Environnement qui envoie des stimuli
-   - Habituation + Hebbian + énergie
-5. Une fois le POC stable, ajouter le Supervisor et l'évolution
-6. Documenter chaque décision d'architecture dans `/docs`
+4. First implement a minimal but clean POC with:
+   - Compound actor + SQLite persistence
+   - Environment that sends stimuli
+   - Habituation + Hebbian + energy
+5. Once the POC is stable, add the Supervisor and evolution
+6. Document every architecture decision in `/docs`
 
-## Objectif de performance long terme
+## Long-term performance goal
 
-- Machine unique : plusieurs millions d'interactions / seconde
-- Cluster : milliards d'interactions (intelligence distribuée sur réseau de machines)
+- Single machine: several million interactions / second
+- Cluster: billions of interactions (intelligence distributed over a network of machines)
 
-Commence par créer la structure du projet, le Cargo.toml et un premier Actor Compound fonctionnel avec persistence SQLite. Ensuite on itère.
+Start by creating the project structure, the Cargo.toml and a first working Compound actor with SQLite persistence. Then we iterate.

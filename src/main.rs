@@ -1,6 +1,6 @@
-//! Fait vivre une amibe persistante. Relancer la commande poursuit la même vie.
+//! Runs a persistent amibe. Running the command again continues the same life.
 //!
-//!     cargo run --release -- [base.db] [pas de temps]
+//!     cargo run --release -- [database.db] [time steps]
 
 use std::time::Duration;
 
@@ -19,16 +19,12 @@ async fn main() -> Result<(), Error> {
 
     let amibe = Amibe::awaken("amibe-1", SIZE, Physiology::default(), Store::open(&path)?).await?;
     println!(
-        "{} {} au pas {} ({path})",
+        "{} {} at step {} ({path})",
         amibe.name,
-        if amibe.resumed {
-            "se réveille"
-        } else {
-            "naît"
-        },
+        if amibe.resumed { "wakes up" } else { "is born" },
         amibe.clock
     );
-    print_state("Avant", &amibe).await?;
+    print_state("Before", &amibe).await?;
 
     let targets = amibe.actors();
     let scenario = wild(targets.len());
@@ -45,13 +41,13 @@ async fn main() -> Result<(), Error> {
     )
     .await?;
 
-    print_state("Après", &amibe).await?;
+    print_state("After", &amibe).await?;
     amibe.sleep().await
 }
 
 async fn print_state(title: &str, amibe: &Amibe) -> Result<(), Error> {
     println!(
-        "\n{title}\n  id  pas     énergie  reçus   food  danger  light  habituation  liens appris"
+        "\n{title}\n  id  step     energy   recv   food  danger  light  habituation  learned links"
     );
     for b in amibe.inspect().await? {
         let count = |kind: &str| b.memory.get(kind).map_or(0, |t| t.count);

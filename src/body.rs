@@ -1,7 +1,7 @@
-//! La biologie d'un composé : du calcul pur, sans acteur, sans horloge murale, sans base.
+//! The biology of a compound: pure computation, with no actor, wall clock or database.
 //!
-//! Le temps est logique (`step`, fourni par l'environnement et porté par chaque signal) :
-//! « s'activer ensemble » ne dépend donc pas de l'ordonnancement des threads.
+//! Time is logical (`step`, set by the environment and carried by every signal), so
+//! "firing together" does not depend on thread scheduling.
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
 
@@ -11,42 +11,44 @@ use crate::signals::{CascadeId, CompoundId, Kind, Signal};
 
 const RECENT: usize = 32;
 
-/// Constantes physiologiques, communes à tous les composés pour l'instant.
+/// Physiological constants, shared by all the compounds of an amibe.
 #[derive(Debug, Clone, Copy)]
 pub struct Physiology {
     pub initial_energy: f32,
     pub max_energy: f32,
     pub food_gain: f32,
     pub danger_loss: f32,
-    /// Énergie perdue à chaque pas de temps.
+    /// Energy lost at every time step.
     pub basal_cost: f32,
-    /// Coût d'une émission, multiplié par la force du signal.
+    /// Cost of one emission, multiplied by the signal strength.
     pub fire_cost: f32,
-    /// Part de la force conservée à chaque saut.
+    /// Share of the strength kept at each hop.
     pub attenuation: f32,
-    /// En dessous de cette force, un signal interne n'est pas perçu.
+    /// Below this strength, an internal signal is not perceived.
     pub threshold: f32,
     pub ttl: u8,
-    /// Vitesse d'habituation à un stimulus neutre répété (0 à 1).
+    /// How fast a repeated neutral stimulus is habituated to (0 to 1).
     pub habituation_rate: f32,
-    /// Au-delà de ce niveau, le stimulus est ignoré.
+    /// Above this level, the stimulus is ignored.
     pub habituation_limit: f32,
-    /// Part de l'habituation conservée à chaque pas sans exposition.
+    /// Share of the habituation kept at each step without exposure.
     pub habituation_retention: f32,
     pub hebbian_rate: f32,
-    /// Part du poids d'une connexion apprise conservée à chaque pas.
+    /// Share of a learned connection's weight kept at each step.
     pub link_retention: f32,
-    /// Une connexion apprise plus faible que ce poids disparaît.
+    /// A learned connection weaker than this disappears.
     pub link_prune: f32,
-    /// Nombre maximal de connexions apprises : elles sont en concurrence pour ces places.
+    /// Maximum number of learned connections: they compete for these slots.
     pub max_learned_links: usize,
-    /// Vitesse à laquelle un signal neutre prend le sens de ce qui le suit. À 0, rien n'est associé.
+    /// How fast a neutral signal takes the meaning of what follows it. At 0, nothing is associated.
     pub association_rate: f32,
-    /// Part de l'odeur encore présente à l'esprit un pas plus tard.
+    /// Share of a scent still in mind one step later.
     pub scent_retention: f32,
-    /// Au-delà de cette force, un signal neutre a pris un sens : on ne s'y habitue plus.
+    /// Above this strength, a neutral signal has a meaning and is no longer habituated to.
     pub meaning: f32,
-    /// Part de l'énergie cédée à chaque voisin inné, à chaque pas.
+    /// Drive towards a scent expected to be good (negative: flee it). At 0, knowing causes no movement.
+    pub drive: f32,
+    /// Share of the energy given to each innate neighbour at every step.
     pub diffusion: f32,
 }
 
@@ -72,13 +74,14 @@ impl Default for Physiology {
             association_rate: 0.3,
             scent_retention: 0.5,
             meaning: 0.2,
+            drive: 1.0,
             diffusion: 0.1,
         }
     }
 }
 
 impl Physiology {
-    /// Effet inné d'un stimulus sur l'énergie. Tout ce qui est inconnu est neutre.
+    /// Innate effect of a stimulus on energy. Anything unknown is neutral.
     fn valence(&self, kind: &str) -> f32 {
         match kind {
             "food" => self.food_gain,
@@ -88,13 +91,13 @@ impl Physiology {
     }
 }
 
-/// Souvenir d'un type de signal.
+/// Memory of one kind of signal.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Trace {
     pub count: u64,
-    /// Effet sur l'énergie : constaté pour « food » et « danger », attendu pour un signal neutre.
+    /// Effect on energy: observed for "food" and "danger", expected for a neutral signal.
     pub strength: f32,
-    /// Dernière intensité sentie directement, et quand.
+    /// Last intensity sensed directly, and when.
     #[serde(default)]
     pub intensity: f32,
     #[serde(default)]
@@ -106,39 +109,39 @@ pub struct Trace {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Link {
     pub weight: f32,
-    /// Connexion de l'anneau (innée) : ni renforcée, ni oubliée.
+    /// Ring connection (innate): neither strengthened nor forgotten.
     pub innate: bool,
 }
 
-/// Ce que le composé demande à son enveloppe d'acteur.
+/// What the compound asks of the actor wrapped around it.
 #[derive(Debug)]
 pub enum Effect {
     Emit {
         to: CompoundId,
         signal: Signal,
     },
-    /// Pousse l'amibe dans la direction de ce composé (ou à l'opposé si la force est négative).
+    /// Pushes the amibe in this compound's direction (or the opposite one if negative).
     Push(f32),
-    /// Changement important : à sauvegarder sans attendre.
+    /// Important change: save without waiting.
     Persist,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Body {
     pub id: CompoundId,
-    /// Négative, c'est une dette : le composé se tait jusqu'à ce qu'elle soit comblée.
+    /// When negative, it is a debt: the compound stays silent until it is paid off.
     ///
-    /// Sans dette, le poison ne coûterait presque rien à un composé affamé, et manger de tout sans
-    /// distinction serait rentable.
+    /// Without debt, poison would cost a starving compound almost nothing, and eating everything
+    /// indiscriminately would pay off.
     pub energy: f32,
     pub clock: u64,
-    /// Nombre de cascades déclenchées ; sert aussi à les numéroter.
+    /// Number of cascades started; also used to number them.
     pub fired: u64,
     pub received: u64,
-    // Tables triées : le parcours, donc la vie simulée, est reproductible.
+    // Sorted maps: iteration order, and so the simulated life, is reproducible.
     pub memory: BTreeMap<Kind, Trace>,
     pub links: BTreeMap<CompoundId, Link>,
-    // Mémoire à très court terme : perdue au redémarrage, volontairement.
+    // Very short-term memory: deliberately lost on restart.
     #[serde(skip)]
     active_at: VecDeque<u64>,
     #[serde(skip)]
@@ -147,14 +150,14 @@ pub struct Body {
     seen: HashMap<CompoundId, Seen>,
 }
 
-/// Cascades déjà perçues d'un même émetteur : la plus récente et les 63 précédentes.
+/// Cascades already perceived from one emitter: the latest and the 63 before it.
 ///
-/// Plus ancien que la fenêtre, un signal est refusé : sous charge on perd un signal en retard,
-/// mais aucune cascade ne peut repartir en boucle.
+/// A signal older than the window is refused: under load a late signal is lost,
+/// but no cascade can loop again.
 #[derive(Debug, Clone, Copy, Default)]
 struct Seen {
     latest: u64,
-    /// Le bit `n` est levé si la cascade `latest - n` a été perçue.
+    /// Bit `n` is set if cascade `latest - n` was perceived.
     window: u64,
 }
 
@@ -210,7 +213,7 @@ impl Body {
         }
     }
 
-    /// Fait passer le temps : métabolisme et oubli.
+    /// Lets time pass: metabolism and forgetting.
     pub fn advance(&mut self, step: u64, p: &Physiology) {
         if step <= self.clock {
             return;
@@ -227,7 +230,7 @@ impl Body {
         });
     }
 
-    /// Un pas de temps : métabolisme, oubli, et partage d'énergie avec les voisins de membrane.
+    /// One time step: metabolism, forgetting, and energy sharing with membrane neighbours.
     pub fn tick(&mut self, step: u64, p: &Physiology, effects: &mut Vec<Effect>) {
         self.advance(step, p);
         let amount = self.energy * p.diffusion;
@@ -260,7 +263,7 @@ impl Body {
                 strength,
                 ttl,
             } => {
-                // Un signal trop faible ne compte pas comme perçu : un chemin plus fort peut encore arriver.
+                // Too weak a signal does not count as perceived: a stronger path may still arrive.
                 if strength < p.threshold || cascade.origin == self.id {
                     return;
                 }
@@ -276,7 +279,7 @@ impl Body {
                 if self.energy <= 0.0 {
                     return;
                 }
-                // Le message d'un voisin touché suffit pour apprendre, d'autant plus qu'il arrive fort.
+                // A message from a touched neighbour is enough to learn, and more so when it is strong.
                 self.associate(step, p.valence(&kind), strength, p);
                 if self.expose(&kind, step, None, p) {
                     return;
@@ -323,8 +326,9 @@ impl Body {
         }
         self.associate(step, valence, 1.0, p);
         let expected = self.memory[&kind].strength;
-        if valence == 0.0 && expected != 0.0 {
-            effects.push(Effect::Push(expected * intensity));
+        let push = p.drive * expected * intensity;
+        if valence == 0.0 && push != 0.0 {
+            effects.push(Effect::Push(push));
         }
         if ignored || intensity < p.threshold {
             return;
@@ -350,7 +354,7 @@ impl Body {
         self.emit(kind, step, cascade, None, intensity, p.ttl, p, effects);
     }
 
-    /// Met à jour le souvenir de ce signal. Renvoie `true` s'il faut l'ignorer (habituation).
+    /// Updates the memory of this signal. Returns `true` if it must be ignored (habituation).
     fn expose(
         &mut self,
         kind: &Kind,
@@ -379,7 +383,7 @@ impl Body {
         ignored
     }
 
-    /// Donne aux odeurs qui viennent d'être senties le sens de ce qui arrive maintenant.
+    /// Gives the scents just sensed the meaning of what is happening now.
     fn associate(&mut self, step: u64, outcome: f32, strength: f32, p: &Physiology) {
         if outcome == 0.0 || p.association_rate == 0.0 {
             return;
@@ -394,7 +398,7 @@ impl Body {
         }
     }
 
-    /// « Cells that fire together wire together » : règle locale, chacun renforce son propre lien.
+    /// "Cells that fire together wire together": a local rule, each compound strengthens its own link.
     fn strengthen(&mut self, with: CompoundId, p: &Physiology, effects: &mut Vec<Effect>) {
         match self.links.get_mut(&with) {
             Some(link) if link.innate => {}
@@ -413,8 +417,8 @@ impl Body {
         }
     }
 
-    /// Libère une place si besoin, en sacrifiant la connexion apprise la plus faible.
-    /// Renvoie `false` si toutes sont au moins aussi fortes qu'une connexion naissante.
+    /// Frees a slot if needed by dropping the weakest learned connection.
+    /// Returns `false` if all of them are at least as strong as a new one.
     fn make_room(&mut self, p: &Physiology) -> bool {
         let learned = || self.links.iter().filter(|(_, link)| !link.innate);
         if learned().count() < p.max_learned_links {
@@ -560,9 +564,9 @@ mod tests {
         for origin in 10..10 + 2 * max {
             give(&mut b, from(origin, 1, 1, 1));
         }
-        assert_eq!(b.links.len() as u64, max + 1); // + le lien inné
+        assert_eq!(b.links.len() as u64, max + 1); // + the innate link
         assert!(!b.links.contains_key(&CompoundId(10 + max)));
-        // Les anciens liens ont faibli : un nouveau prend la place de l'un d'eux.
+        // The old links have faded: a new one takes the place of one of them.
         give(&mut b, external("food", 5));
         give(&mut b, from(99, 1, 5, 1));
         assert_eq!(b.links.len() as u64, max + 1);
@@ -658,14 +662,14 @@ mod tests {
     #[test]
     fn a_late_duplicate_is_refused_even_under_heavy_load() {
         let mut b = body();
-        b.energy = 1000.0; // de quoi relayer sans s'épuiser
+        b.energy = 1000.0; // enough to relay without running out
         for seq in 1..=1000 {
             assert_eq!(give(&mut b, from(9, seq, 1, 3)), 1);
         }
         for seq in 1..=1000 {
             assert_eq!(give(&mut b, from(9, seq, 1, 3)), 0);
         }
-        // Un signal en retard mais jamais vu passe encore.
+        // A signal that is late but never seen still gets through.
         assert_eq!(give(&mut b, from(9, 1010, 1, 3)), 1);
         assert_eq!(give(&mut b, from(9, 1005, 1, 3)), 1);
     }

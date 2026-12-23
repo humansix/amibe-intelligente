@@ -1,4 +1,4 @@
-//! Une amibe : des composés reliés en anneau, plus les connexions qu'ils apprennent.
+//! An amibe (amoeba): compounds linked in a ring, plus the connections they learn.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -15,16 +15,16 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 
 pub struct Amibe {
     pub name: Arc<str>,
-    /// Vrai si l'amibe a été rechargée depuis la base.
+    /// True if the amibe was reloaded from the database.
     pub resumed: bool,
-    /// Dernier pas de temps vécu.
+    /// Last time step lived.
     pub clock: u64,
     compounds: Vec<(CompoundId, ActorRef<CompoundMsg>)>,
     store: Store,
 }
 
 impl Amibe {
-    /// Réveille l'amibe `name` si elle existe dans la base (`size` est alors ignoré), sinon la crée.
+    /// Wakes the amibe `name` if the database has it (`size` is then ignored), otherwise creates it.
     pub async fn awaken(
         name: &str,
         size: usize,
@@ -65,7 +65,7 @@ impl Amibe {
         })
     }
 
-    /// Composés neufs, chacun relié à ses deux voisins de membrane.
+    /// New compounds, each linked to its two membrane neighbours.
     pub fn ring(first_id: u64, size: usize, physiology: &Physiology) -> Vec<Body> {
         let id = |i: usize| CompoundId(first_id + (i % size) as u64);
         (0..size)
@@ -85,30 +85,30 @@ impl Amibe {
             .collect()
     }
 
-    /// Copie de l'état de chaque composé, dans l'ordre de l'anneau.
+    /// A copy of each compound's state, in ring order.
     pub async fn inspect(&self) -> Result<Vec<Body>, Error> {
         let mut bodies = Vec::with_capacity(self.compounds.len());
         for (id, actor) in &self.compounds {
             let body = call_t!(actor, CompoundMsg::Inspect, TIMEOUT.as_millis() as u64)
-                .map_err(|e| format!("composé {} injoignable : {e}", id.0))?;
+                .map_err(|e| format!("compound {} unreachable: {e}", id.0))?;
             bodies.push(body);
         }
         Ok(bodies)
     }
 
-    /// Endort l'amibe : chaque composé finit ses messages, s'enregistre et s'arrête.
+    /// Puts the amibe to sleep: each compound finishes its messages, saves itself and stops.
     pub async fn sleep(self) -> Result<(), Error> {
         for (id, actor) in &self.compounds {
             actor
                 .drain_and_wait(Some(TIMEOUT))
                 .await
-                .map_err(|e| format!("arrêt du composé {} : {e}", id.0))?;
+                .map_err(|e| format!("stopping compound {}: {e}", id.0))?;
         }
         self.store.flush().await
     }
 }
 
-/// Une amibe vit tant que l'énergie totale de ses composés est positive.
+/// An amibe lives as long as the total energy of its compounds is positive.
 pub fn is_alive(bodies: &[Body]) -> bool {
     bodies.iter().map(|b| b.energy).sum::<f32>() > 0.0
 }

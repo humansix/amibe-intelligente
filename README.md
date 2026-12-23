@@ -1,34 +1,37 @@
 # Amibe intelligente
 
-Une vie artificielle faite d'acteurs : pas de tenseurs, pas de rétropropagation. Chaque composé a sa
-mémoire, son énergie et ses connexions, et n'apprend que de ce qu'il perçoit lui-même.
+Artificial life made of actors: no tensors, no backpropagation. Each compound has its own memory, energy and
+connections, and learns only from what it perceives itself. *Amibe* is French for amoeba.
 
-Vision et étapes : [PROJECT.md](PROJECT.md).
-Décisions : [architecture](docs/architecture.md), [biologie](docs/biological-inspiration.md), [passage à l'échelle](docs/scaling.md), [expériences](docs/experiences.md).
+Vision and steps: [PROJECT.md](PROJECT.md).
+Details: [architecture](docs/architecture.md), [biology](docs/biological-inspiration.md), [scaling](docs/scaling.md), [experiments](docs/experiments.md).
 
-## Lancer
+## Run
 
-Rust installé par Homebrew (`brew install rustup`) n'est pas dans le `PATH` par défaut :
+Rust installed with Homebrew (`brew install rustup`) is not in the `PATH` by default:
 
 ```sh
 export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
 ```
 
 ```sh
-cargo run --release                         # fait vivre l'amibe 1000 pas ; relancer poursuit sa vie
-cargo run --release -- autre.db 5000        # autre base, autre durée
-cargo run --release --example simple_amibe  # expérience d'apprentissage hebbien
-cargo run --release --example survie        # apprendre aide-t-il à survivre ? (15 s)
-cargo run --release --example survie_acteurs  # la même chose avec les vrais acteurs
-cargo run --release --example throughput    # mesure du débit
+cargo run --release                            # runs the amibe for 1000 steps; run again to continue its life
+cargo run --release -- other.db 5000           # another database, another duration
+cargo run --release --example simple_amibe     # Hebbian learning experiment
+cargo run --release --example survival         # does learning help survival? (15 s)
+cargo run --release --example survival_actors  # the same with real actors
+cargo run --release --example evolution        # evolves 3 lineages (about 1 min each)
+cargo run --release --example throughput       # throughput measurement
 cargo test
 ```
 
-## Résultats
+## Results
 
-- **Survie** : dans un monde où une odeur annonce la nourriture et l'autre le poison, l'amibe qui apprend
-  vit plus longtemps que la même qui n'apprend pas dans 561 mondes sur 600, et sa part de nourriture passe
-  de 50 à 73 %. Si les odeurs ne veulent rien dire, l'avantage disparaît. Isolés les uns des autres, les
-  composés n'y arrivent pas non plus. Protocole, limites et essais ratés : [expériences](docs/experiences.md).
-- **Association** : deux composés nourris au même instant se lient (0,81), deux témoins nourris à des
-  instants différents ne se lient pas (0,00). Voir `examples/simple_amibe.rs`.
+- **Survival**: in a world where one scent announces food and the other poison, the amibe that learns outlives
+  the same one that does not in 561 worlds out of 600, and its share of food rises from 50 to 73%. If the
+  scents mean nothing, the advantage disappears. Isolated from each other, the compounds do not manage it
+  either. Protocol, limits and failed attempts: [experiments](docs/experiments.md).
+- **Evolution**: starting from an ancestor that does not learn, selection finds settings as good as the
+  hand-tuned ones in 5 lineages out of 5. The problem is easy: chance gets there 2 times out of 3.
+- **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments
+  do not (0.00). See `examples/simple_amibe.rs`.

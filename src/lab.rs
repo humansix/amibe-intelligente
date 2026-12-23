@@ -1,10 +1,10 @@
-//! Le laboratoire : fait vivre une amibe dans un monde, sans acteurs, pas à pas.
+//! The lab: runs an amibe in a world step by step, without actors.
 //!
-//! Les règles sont exactement celles des acteurs ([`Body`]), mais l'ordre des messages est fixe : la
-//! même graine donne toujours la même vie, ce qui permet de comparer des amibes à monde égal.
+//! The rules are exactly those of the actors ([`Body`]), but the message order is fixed: the
+//! same seed always gives the same life, so amibes can be compared in the same worlds.
 
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::amibe::{Amibe, is_alive};
 use crate::body::{Effect, Physiology, Trace};
@@ -14,9 +14,9 @@ use crate::world::{Scents, World};
 
 pub const SIZE: usize = 12;
 
-/// Physiologie d'une amibe qui doit trouver elle-même sa nourriture.
+/// Physiology of an amibe that has to find its own food.
 ///
-/// Réglée sans jamais regarder l'amibe qui apprend (voir `docs/experiences.md`).
+/// How it was tuned: see `docs/experiments.md`.
 pub fn free_living() -> Physiology {
     Physiology {
         basal_cost: 0.05,
@@ -29,25 +29,25 @@ pub fn free_living() -> Physiology {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Life {
-    /// Pas vécus.
+    /// Steps lived.
     pub age: u64,
     pub died: bool,
     pub eaten: Vec<bool>,
 }
 
-/// Une expérience : quel monde, quelle amibe, combien de temps.
+/// One trial: which world, which amibe, for how long.
 #[derive(Debug, Clone, Copy)]
 pub struct Trial {
     pub scents: Scents,
     pub physiology: Physiology,
-    /// Oracle : l'amibe naît en connaissant le sens des odeurs. Mesure ce que le corps permet.
+    /// Oracle: the amibe is born knowing what the scents mean. Measures what the body allows.
     pub innate_knowledge: bool,
     pub limit: u64,
-    /// La mort est constatée à cet intervalle. À 1, toute amibe épuisée meurt aussitôt.
+    /// Death is checked at this interval. At 1, an exhausted amibe dies at once.
     pub check_every: u64,
 }
 
-/// Fait vivre une amibe jusqu'à sa mort ou jusqu'à `limit`.
+/// Runs an amibe until it dies or reaches `limit`.
 pub fn live(seed: u64, trial: &Trial) -> Life {
     let Trial {
         scents,
@@ -130,28 +130,34 @@ fn deliver(
     }
 }
 
-/// Une vie par graine, réparties sur les cœurs de la machine, dans l'ordre des graines.
+/// One life per seed, in seed order.
 pub fn live_many(seeds: std::ops::Range<u64>, trial: &Trial) -> Vec<Life> {
-    let next = AtomicU64::new(seeds.start);
+    let jobs: Vec<_> = seeds.map(|seed| (seed, *trial)).collect();
+    live_all(&jobs)
+}
+
+/// Spreads lives over the machine's cores and returns them in the requested order.
+pub fn live_all(jobs: &[(u64, Trial)]) -> Vec<Life> {
+    let next = AtomicUsize::new(0);
     let workers = std::thread::available_parallelism().map_or(4, |n| n.get());
-    let mut lives: Vec<(u64, Life)> = std::thread::scope(|scope| {
+    let mut lives: Vec<(usize, Life)> = std::thread::scope(|scope| {
         let work = || {
             let mut mine = Vec::new();
             loop {
-                let seed = next.fetch_add(1, Ordering::Relaxed);
-                if seed >= seeds.end {
+                let index = next.fetch_add(1, Ordering::Relaxed);
+                let Some((seed, trial)) = jobs.get(index) else {
                     return mine;
-                }
-                mine.push((seed, live(seed, trial)));
+                };
+                mine.push((index, live(*seed, trial)));
             }
         };
         let threads: Vec<_> = (0..workers).map(|_| scope.spawn(work)).collect();
         threads
             .into_iter()
-            .flat_map(|t| t.join().expect("une vie a paniqué"))
+            .flat_map(|t| t.join().expect("a life panicked"))
             .collect()
     });
-    lives.sort_by_key(|(seed, _)| *seed);
+    lives.sort_by_key(|(index, _)| *index);
     lives.into_iter().map(|(_, life)| life).collect()
 }
 

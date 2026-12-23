@@ -1,17 +1,17 @@
-//! Ce qui circule entre les composés.
+//! What travels between compounds.
 
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-/// Identité stable d'un composé. Elle survit aux redémarrages, contrairement à l'`ActorId` de Ractor.
+/// Stable identity of a compound. It survives restarts, unlike Ractor's `ActorId`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct CompoundId(pub u64);
 
-/// Nature d'un signal : « food », « danger », « light »…
+/// Kind of a signal: "food", "danger", "light"...
 pub type Kind = Arc<str>;
 
-/// Identifie une cascade : le composé qui l'a déclenchée et son numéro d'émission.
+/// Identifies a cascade: the compound that started it and its emission number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CascadeId {
     pub origin: CompoundId,
@@ -20,23 +20,23 @@ pub struct CascadeId {
 
 #[derive(Debug, Clone)]
 pub enum Signal {
-    /// Vient de l'environnement.
+    /// Comes from the environment.
     External {
         kind: Kind,
         step: u64,
-        /// De 0 à 1. Un contact vaut 1, une odeur faiblit avec la distance.
+        /// From 0 to 1. A contact is 1; a scent fades with distance.
         intensity: f32,
     },
-    /// Énergie cédée par un voisin de membrane.
+    /// Energy given by a membrane neighbour.
     Nutrient { amount: f32 },
-    /// Relayé par un autre composé.
+    /// Relayed by another compound.
     Internal {
         kind: Kind,
         step: u64,
         cascade: CascadeId,
         from: CompoundId,
         strength: f32,
-        /// Nombre de sauts restants, celui-ci compris.
+        /// Number of hops left, including this one.
         ttl: u8,
     },
 }

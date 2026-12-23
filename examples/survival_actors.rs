@@ -1,7 +1,7 @@
-//! La même comparaison que `survie`, avec de vrais acteurs Ractor vivant en parallèle, et le
-//! simulateur du laboratoire à côté, sur les mêmes mondes, pour vérifier qu'ils s'accordent.
+//! The same comparison as `survival`, with real Ractor actors living in parallel, next to the
+//! lab simulator on the same worlds, to check that they agree.
 //!
-//!     cargo run --release --example survie_acteurs
+//!     cargo run --release --example survival_actors
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -14,7 +14,7 @@ use amibe_intelligente::persistence::{Error, Store};
 use amibe_intelligente::world::{Scents, World};
 
 const WORLDS: u64 = 30;
-/// L'état est relevé à cet intervalle : les âges sont arrondis au relevé suivant.
+/// State is sampled at this interval: ages are rounded up to the next sample.
 const SEASON: u64 = 100;
 const LIMIT: u64 = 3_000;
 
@@ -26,7 +26,7 @@ async fn main() -> Result<(), Error> {
         ..learner
     };
     let store = Store::open(":memory:")?;
-    for (name, p) in [("n'apprend pas", naive), ("apprend", learner)] {
+    for (name, p) in [("does not learn", naive), ("learns", learner)] {
         let lives: Vec<_> = (0..WORLDS)
             .map(|seed| tokio::spawn(life(name, seed, p, store.clone())))
             .collect();
@@ -34,7 +34,7 @@ async fn main() -> Result<(), Error> {
         for life in lives {
             with_actors.push(life.await??);
         }
-        report(name, "acteurs", with_actors);
+        report(name, "actors", with_actors);
 
         let trial = Trial {
             scents: Scents::Informative,
@@ -46,7 +46,7 @@ async fn main() -> Result<(), Error> {
         let in_lab = live_many(0..WORLDS, &trial);
         report(
             name,
-            "labo",
+            "lab",
             in_lab.into_iter().map(|l| (l.age, l.eaten)).collect(),
         );
     }
@@ -59,7 +59,7 @@ fn report(name: &str, place: &str, mut lives: Vec<(u64, Vec<bool>)>) {
     let meals: Vec<_> = lives.iter().flat_map(|(_, eaten)| eaten).collect();
     let food = meals.iter().filter(|&&&food| food).count();
     println!(
-        "{name:<14} {place:<8} médiane {:>4}, vivantes à {LIMIT} pas : {alive:>2}/{WORLDS}, nourriture : {:.0}%",
+        "{name:<14} {place:<8} median {:>4}, alive at {LIMIT} steps: {alive:>2}/{WORLDS}, food: {:.0}%",
         lives[lives.len() / 2].0,
         100.0 * food as f64 / meals.len() as f64
     );

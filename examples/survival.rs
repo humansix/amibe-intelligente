@@ -1,8 +1,8 @@
-//! Expérience : une amibe qui apprend survit-elle plus longtemps que la même qui n'apprend pas ?
+//! Experiment: does an amibe that learns outlive the same one that does not?
 //!
-//!     cargo run --release --example survie -- [première graine]
+//!     cargo run --release --example survival -- [first seed]
 //!
-//! Protocole et résultats : `docs/experiences.md`.
+//! Protocol and results: `docs/experiments.md`.
 
 use amibe_intelligente::body::Physiology;
 use amibe_intelligente::lab::{Life, Trial, free_living, live_many};
@@ -14,7 +14,7 @@ const LIMIT: u64 = 5_000;
 fn main() {
     let first: u64 = std::env::args()
         .nth(1)
-        .map_or(2000, |s| s.parse().expect("graine invalide"));
+        .map_or(2000, |s| s.parse().expect("invalid seed"));
     let learner = Trial {
         scents: Scents::Informative,
         physiology: free_living(),
@@ -39,7 +39,7 @@ fn main() {
         max_learned_links: 0,
         ..p
     });
-    // Seuil impossible à atteindre : aucun signal de voisin n'est perçu.
+    // Unreachable threshold: no signal from a neighbour is perceived.
     let isolated = with(Physiology {
         threshold: 2.0,
         ..p
@@ -49,42 +49,40 @@ fn main() {
         ..trial
     };
 
-    println!(
-        "{WORLDS} mondes par ligne (graines {first} et suivantes), vie limitée à {LIMIT} pas\n"
-    );
+    println!("{WORLDS} worlds per row (seeds from {first}), lives capped at {LIMIT} steps\n");
     println!(
         "{:<34} {:>7} {:>9} {:>8} {:>8}",
-        "", "médiane", "survivent", "début", "ensuite"
+        "", "median", "alive", "early", "later"
     );
     let run = |name: &str, trial: Trial| {
         let lives = live_many(first..first + WORLDS, &trial);
         report(name, &lives);
         lives
     };
-    let naive_lives = run("n'apprend pas", naive);
-    let learner_lives = run("apprend", learner);
-    run("sait de naissance (oracle)", oracle);
-    let no_links_lives = run("apprend, sans liens hebbiens", no_links);
-    let isolated_lives = run("apprend, composés isolés", isolated);
-    let naive_blind = run("odeurs sans sens, n'apprend pas", blind(naive));
-    let learner_blind = run("odeurs sans sens, apprend", blind(learner));
+    let naive_lives = run("does not learn", naive);
+    let learner_lives = run("learns", learner);
+    run("knows from birth (oracle)", oracle);
+    let no_links_lives = run("learns, no Hebbian links", no_links);
+    let isolated_lives = run("learns, isolated compounds", isolated);
+    let naive_blind = run("meaningless scents, does not learn", blind(naive));
+    let learner_blind = run("meaningless scents, learns", blind(learner));
 
-    println!("\nÀ monde égal, qui vit le plus longtemps ?");
-    duel("apprend / n'apprend pas", &learner_lives, &naive_lives);
+    println!("\nIn the same world, who lives longer?");
+    duel("learns / does not learn", &learner_lives, &naive_lives);
     duel(
-        "avec / sans liens hebbiens",
+        "with / without Hebbian links",
         &learner_lives,
         &no_links_lives,
     );
-    duel("reliés / isolés", &learner_lives, &isolated_lives);
+    duel("connected / isolated", &learner_lives, &isolated_lives);
     duel(
-        "odeurs sans sens : apprend / non",
+        "meaningless scents: learns / not",
         &learner_blind,
         &naive_blind,
     );
 }
 
-/// « début » et « ensuite » : part de nourriture dans les 5 premières absorptions, puis les autres.
+/// "early" and "later": share of food in the first 5 items absorbed, then in the rest.
 fn report(name: &str, lives: &[Life]) {
     let mut ages: Vec<_> = lives.iter().map(|l| l.age).collect();
     ages.sort_unstable();
@@ -106,7 +104,7 @@ fn duel(name: &str, a: &[Life], b: &[Life]) {
         |f: fn(&u64, &u64) -> bool| a.iter().zip(b).filter(|(a, b)| f(&a.age, &b.age)).count();
     let (first, second) = (count(|a, b| a > b), count(|a, b| a < b));
     println!(
-        "{name:<34} {first:>4} contre {second:<4} (égalité : {})",
+        "{name:<34} {first:>4} to {second:<4} (ties: {})",
         a.len() - first - second
     );
 }

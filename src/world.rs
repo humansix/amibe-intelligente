@@ -1,7 +1,7 @@
-//! Un monde plat et sans bord, où l'amibe se déplace parmi de la nourriture et du poison.
+//! A flat world without edges, where the amibe moves among food and poison.
 //!
-//! Chaque chose a une odeur. Laquelle annonce la nourriture ? C'est tiré au sort dans chaque
-//! monde : aucune réponse innée ne peut convenir, il faut l'apprendre.
+//! Everything has a scent. Which one announces food is drawn at random in each
+//! world: no innate answer can work, it has to be learned.
 
 use std::f32::consts::TAU;
 
@@ -13,15 +13,15 @@ use crate::signals::Kind;
 const SIDE: f32 = 60.0;
 const ITEMS: usize = 8;
 const RADIUS: f32 = 3.0;
-/// Distance entre le centre de l'amibe et une chose qu'elle absorbe.
+/// Distance from the amibe's centre at which it absorbs an item.
 const REACH: f32 = 4.0;
 const SPEED: f32 = 1.0;
-/// Distance à laquelle une odeur perd les deux tiers de son intensité.
+/// Distance over which a scent loses about two thirds of its intensity.
 const SCENT_RANGE: f32 = 5.0;
 const FAINTEST: f32 = 0.05;
-/// Poids des poussées face à l'élan de l'amibe.
+/// Weight of the pushes against the amibe's momentum.
 const STEERING: f32 = 0.1;
-/// Irrégularité de la marche spontanée, en radians par pas.
+/// Irregularity of the spontaneous walk, in radians per step.
 const WANDER: f32 = 0.3;
 
 struct Item {
@@ -30,29 +30,29 @@ struct Item {
     scent: usize,
 }
 
-/// Ce que l'odeur dit de la chose.
+/// What a scent says about an item.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Scents {
-    /// Toujours la même odeur pour la nourriture, l'autre pour le poison.
+    /// Always the same scent for food, and the other one for poison.
     Informative,
-    /// Odeur au hasard : il n'y a rien à apprendre.
+    /// Random scent: there is nothing to learn.
     Meaningless,
 }
 
 pub struct World {
     rng: StdRng,
     scents: Scents,
-    /// Odeur de la nourriture dans ce monde.
+    /// Scent of food in this world.
     food_scent: usize,
     items: Vec<Item>,
     names: [Kind; 2],
     pub at: (f32, f32),
     heading: f32,
-    /// Ce que l'amibe a absorbé, dans l'ordre : `true` pour la nourriture.
+    /// What the amibe absorbed, in order: `true` for food.
     pub eaten: Vec<bool>,
 }
 
-/// Plus court déplacement de `a` vers `b` dans un monde sans bord.
+/// Shortest move from `a` to `b` in a world without edges.
 fn toward(a: (f32, f32), b: (f32, f32)) -> (f32, f32) {
     let wrap = |d: f32| (d + SIDE / 2.0).rem_euclid(SIDE) - SIDE / 2.0;
     (wrap(b.0 - a.0), wrap(b.1 - a.1))
@@ -68,7 +68,7 @@ impl World {
             scents,
             food_scent,
             items: Vec::new(),
-            names: ["odeur A".into(), "odeur B".into()],
+            names: ["scent A".into(), "scent B".into()],
             at: (SIDE / 2.0, SIDE / 2.0),
             eaten: Vec::new(),
         };
@@ -79,12 +79,12 @@ impl World {
         world
     }
 
-    /// Odeur de la nourriture et odeur du poison (sans objet si les odeurs n'ont pas de sens).
+    /// Scent of food and scent of poison (not applicable when scents are meaningless).
     pub fn answer(&self) -> [Kind; 2] {
         [self.food_scent, 1 - self.food_scent].map(|scent| self.names[scent].clone())
     }
 
-    /// Fait pousser une chose quelque part, hors de portée immédiate de l'amibe.
+    /// Grows an item somewhere, out of the amibe's immediate reach.
     fn grow(&mut self, food: bool) -> Item {
         let at = loop {
             let at = (
@@ -105,9 +105,9 @@ impl World {
         Item { at, food, scent }
     }
 
-    /// Déplace l'amibe selon les poussées de ses composés, puis renvoie ce que chacun perçoit.
+    /// Moves the amibe according to its compounds' pushes, then returns what each one perceives.
     ///
-    /// La vitesse est constante : apprendre change la direction, jamais l'allure.
+    /// Speed is constant: learning changes the direction, never the pace.
     pub fn step(&mut self, pushes: &[f32]) -> Vec<Stimulus> {
         let places = pushes.len();
         let angle = |place: usize| TAU * place as f32 / places as f32;
@@ -134,7 +134,7 @@ impl World {
             for (scent, intensity) in smell.into_iter().enumerate() {
                 if intensity >= FAINTEST {
                     let kind = self.names[scent].clone();
-                    // Compressée et non écrêtée : une odeur forte garde un sens de la pente.
+                    // Compressed, not clipped: a strong scent still has a gradient.
                     let intensity = intensity / (1.0 + intensity);
                     stimuli.push(Stimulus {
                         target: place,

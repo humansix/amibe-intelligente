@@ -1,74 +1,79 @@
-# Décisions d'architecture
+# Architecture decisions
 
-| Module | Rôle |
+| Module | Role |
 |---|---|
-| `signals.rs` | Types qui circulent : `Signal`, `CompoundId`, `CascadeId` |
-| `body.rs` | Biologie d'un composé : calcul pur, sans acteur |
-| `compound.rs` | Acteur Ractor autour d'un `Body` |
-| `amibe.rs` | Naissance, réveil et sommeil d'un groupe de composés |
-| `environment.rs` | Acteur qui fait avancer le temps, envoie les stimuli et reçoit les poussées |
-| `world.rs` | Monde 2D : odeurs, nourriture, poison, déplacement |
-| `lab.rs` | Simulateur sans acteurs, reproductible, pour les expériences |
-| `persistence.rs` | Thread SQLite |
+| `signals.rs` | Types that travel: `Signal`, `CompoundId`, `CascadeId` |
+| `body.rs` | Biology of a compound: pure computation, no actor |
+| `compound.rs` | Ractor actor around a `Body` |
+| `amibe.rs` | Birth, waking and sleep of a group of compounds |
+| `environment.rs` | Actor that moves time forward, sends stimuli and receives pushes |
+| `world.rs` | 2D world: scents, food, poison, movement |
+| `lab.rs` | Reproducible simulator without actors, for experiments |
+| `evolution.rs` | Genome, mutation and selection |
+| `persistence.rs` | SQLite thread |
 
-## 1. La biologie est séparée de l'acteur
+## 1. Biology is separate from the actor
 
-`Body` reçoit un signal et renvoie des effets. Il ne connaît ni Ractor, ni SQLite, ni l'horloge
-murale. Ses règles se testent donc de façon déterministe, ce que l'ordonnancement des acteurs interdit.
+`Body` receives a signal and returns effects. It knows nothing about Ractor, SQLite or the wall clock.
+Its rules can therefore be tested deterministically, which actor scheduling would prevent.
 
-## 2. Le temps est logique
+## 2. Time is logical
 
-L'environnement numérote les pas de temps et chaque signal porte le sien. « S'activer ensemble »
-veut dire « au même pas », quel que soit l'ordre d'arrivée des messages, y compris entre machines.
+The environment numbers the time steps and every signal carries its own. "Firing together" means "at the
+same step", whatever order the messages arrive in, including across machines.
 
-## 3. La règle hebbienne est locale
+## 3. The Hebbian rule is local
 
-Un composé stimulé au pas `t` qui perçoit la cascade d'un autre composé née au même pas `t` renforce
-son propre lien vers lui. Personne ne coordonne. Un lien non entretenu faiblit puis disparaît.
-Limite : on ne se lie qu'à un composé dont la cascade nous parvient (TTL de 6 sauts).
+A compound stimulated at step `t` that perceives another compound's cascade born at the same step `t`
+strengthens its own link to it. Nobody coordinates. A link that is not maintained fades, then disappears.
+Limit: a compound only links to one whose cascade reaches it (TTL of 6 hops).
 
-## 4. Quatre freins contre les tempêtes de signaux
+## 4. Four brakes against signal storms
 
-Un anneau avec des raccourcis boucle à l'infini si rien ne l'arrête :
+A ring with shortcuts loops forever if nothing stops it:
 
-- atténuation à chaque saut, avec un seuil de perception ;
-- TTL ;
-- un composé garde au plus 8 connexions apprises (`max_learned_links`) : une nouvelle ne prend une
-  place que si une ancienne est devenue plus faible qu'elle. Sans cette limite, des composés stimulés
-  tous ensemble se lient tous entre eux et chaque signal se démultiplie ;
-- chaque cascade n'est perçue qu'une fois par composé. Une fenêtre de 64 cascades par émetteur le
-  garantit : au-delà, un signal est refusé. Une première version gardait les 32 dernières cascades
-  tous émetteurs confondus ; sous charge elle oubliait et laissait repartir les signaux.
+- attenuation at each hop, with a perception threshold;
+- a TTL;
+- a compound keeps at most 8 learned connections (`max_learned_links`): a new one only takes a slot if an
+  old one has become weaker than it. Without this limit, compounds stimulated all together all link to
+  each other and every signal multiplies;
+- each compound perceives a cascade only once. A window of 64 cascades per emitter guarantees it: a signal
+  older than that is refused. A first version kept the last 32 cascades from all emitters together; under
+  load it forgot some and let signals start again.
 
-## 5. Les identités sont stables
+## 5. Identities are stable
 
-Les connexions sont enregistrées avec des `CompoundId` attribués par la base, pas avec l'`ActorId`
-de Ractor, qui change à chaque lancement. Un annuaire (`Directory`) retrouve l'acteur vivant.
+Connections are stored with `CompoundId`s assigned by the database, not with Ractor's `ActorId`, which
+changes at every launch. A `Directory` finds the living actor.
 
-## 6. Un seul thread écrit dans SQLite
+## 6. A single thread writes to SQLite
 
-`rusqlite` est bloquant. Les composés déposent une copie de leur état ; le thread regroupe tout ce
-qui attend en une transaction. Sauvegarde toutes les 2 secondes, à chaque nouvelle connexion, à
-l'épuisement et à l'arrêt.
+`rusqlite` is blocking. Compounds hand over a copy of their state; the thread groups everything waiting
+into one transaction. State is saved every 2 seconds, at each new connection, on exhaustion and on stop.
 
-Après un arrêt brutal, on perd au plus les dernières secondes, et les composés peuvent se réveiller à
-des pas légèrement différents. La mémoire à très court terme n'est jamais enregistrée.
+After an abrupt stop, at most the last few seconds are lost, and compounds may wake up at slightly
+different steps. Very short-term memory is never saved.
 
-## 7. Les expériences tournent hors des acteurs
+## 7. Experiments run outside the actors
 
-L'ordre des messages entre acteurs change à chaque lancement. Pour comparer deux amibes à monde égal, le
-laboratoire fait vivre les mêmes `Body` dans une simple boucle : la même graine donne la même vie.
-`survie_acteurs` vérifie que les vrais acteurs donnent un résultat semblable.
+The order of messages between actors changes at every launch. To compare two amibes in the same world, the
+lab runs the same `Body` values in a plain loop: the same seed gives the same life. `survival_actors`
+checks that the real actors give a similar result.
 
-## 8. L'énergie circule et peut devenir une dette
+## 8. Energy flows and can become a debt
 
-À chaque pas, un composé cède 10 % de son énergie à chacun de ses deux voisins : rien n'est créé. Une dette
-fait taire le composé jusqu'à ce que ses voisins ou de la nourriture la comblent. Voir
-[expériences](experiences.md) pour la raison.
+At each step, a compound gives 10% of its energy to each of its two neighbours: none is created. A debt
+silences the compound until its neighbours or some food pay it off. See [experiments](experiments.md) for
+the reason.
 
-## À traiter avec le superviseur
+## 9. Evolution happens in the lab, not yet between actors
 
-- Un composé relancé seul reprendrait une numérotation de cascades en retard, et ses voisins restés
-  vivants refuseraient ses premiers signaux. Il faudra avancer son compteur `fired`.
-- L'annuaire est figé au réveil : une naissance devra le rediffuser.
-- Un composé à zéro d'énergie se tait mais ne meurt pas encore.
+`evolution.rs` evolves whole amibes by generations, outside the actors. The supervisor, which will let
+persistent actors be born and die, is still to be written.
+
+## To handle with the supervisor
+
+- A compound restarted alone would resume with cascade numbers that lag behind, and its living neighbours
+  would refuse its first signals. Its `fired` counter will have to be moved forward.
+- The directory is fixed at waking: a birth will have to broadcast it again.
+- In the actor version, an exhausted amibe falls silent but does not die yet.

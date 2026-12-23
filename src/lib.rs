@@ -1,9 +1,10 @@
-//! Amibe intelligente : une vie artificielle faite d'acteurs, sans tenseurs ni rétropropagation.
+//! Amibe intelligente: artificial life made of actors, without tensors or backpropagation.
 
 pub mod amibe;
 pub mod body;
 pub mod compound;
 pub mod environment;
+pub mod evolution;
 pub mod lab;
 pub mod persistence;
 pub mod signals;

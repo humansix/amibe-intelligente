@@ -1,0 +1,130 @@
+# Experiments
+
+## 1. Does learning help survival? (23 December 2026)
+
+**Question.** Does an amibe that learns outlive the same one that does not?
+
+**World.** A plane without edges, 8 food items and 8 poison items, two scents. In each world, a random draw
+decides which scent announces food: no innate answer can work. Food and poison have the same effect in
+opposite directions (+30, −30). Speed is constant.
+
+**Difficulty.** Metabolism was chosen so that an amibe searching at random always ends up dying. The 0%
+survival of non-learners is therefore by design: the numbers to remember are the duels in the same world and
+the share of food.
+
+**Amibe.** 12 compounds form the membrane. Each one smells the scent at its own place and pushes in its own
+direction, according to what it expects from that scent. Movement is the sum of the pushes: no compound
+decides alone.
+
+**Learning.** When "food" or "danger" arrives, by contact or through a neighbour's message, the compound ties
+that effect to the scents it has just sensed (`Body::associate`).
+
+### Result
+
+200 worlds per series, lives capped at 5,000 steps. Three independent series (seeds 2000, 3000, 4000):
+
+| Amibe | Median age | Alive at 5,000 steps | Share of food after the first 5 items |
+|---|---|---|---|
+| Does not learn | 940 / 955 / 1,000 | 0% | 50 / 50 / 51% |
+| **Learns** | **5,000** (cap) | **88 / 86 / 90%** | **73 / 73 / 73%** |
+| Knows from birth (oracle) | 5,000 (cap) | 100% | 97 / 97 / 97% |
+| Learns, no Hebbian links | 5,000 (cap) | 74 / 72 / 76% | 72 / 72 / 72% |
+| Learns, isolated compounds | 1,158 / 1,195 / 1,151 | 0% | 55 / 57 / 56% |
+| Meaningless scents, does not learn | 940 / 955 / 1,000 | 0% | 50 / 50 / 51% |
+| Meaningless scents, learns | 881 / 866 / 876 | 0% | 50 / 48 / 49% |
+
+Duels in the same world, over all 600 worlds:
+
+| Duel | Wins | Ties |
+|---|---|---|
+| Learns / does not learn | 561 to 39 | 0 |
+| Connected / isolated compounds | 555 to 45 | 0 |
+| With / without Hebbian links | 142 to 63 | 395 |
+| Meaningless scents: learns / does not learn | 247 to 352 | 1 |
+
+### What this shows
+
+- Learning helps, and only when there is something to learn. Otherwise it is even a slight handicap.
+- Communication between compounds is decisive. Isolated, a compound learns only from what it touches
+  itself, and the amibe dies almost as fast as one that does not learn.
+- Links beyond the ring help, more modestly. **But their Hebbian choice is of no use here**: with the same
+  links redistributed at random at every step, 539 amibes out of 600 are alive at 5,000 steps, against 519
+  with Hebbian links and 425 with none (seeds 5000 to 5599, throwaway program). Almost all compounds smell
+  something at the same time, so everyone links with everyone.
+- These numbers come from the simulator. The real actors agree with it on 30 worlds (`survival_actors`, cap
+  of 3,000 steps): 26 alive with learning against 25 in the lab, 73% food against 72%; none alive without
+  learning on either side.
+
+### What this does not show
+
+- This is simple conditioning: two scents, one rule that never changes. It is not general intelligence.
+- The effect of a scent on movement (expect good: move forward) is written in the code, not discovered.
+- 73% is far from the oracle's 97%: one possible reason is that nearby scents get mixed up while learning.
+- It has not been compared with other methods, such as standard reinforcement learning.
+
+### Two failed attempts before this one
+
+They matter: the rules were corrected twice after seeing a result, each time followed by a test on new
+worlds. The initial protocol (tune everything on the amibe that does not learn) was therefore not kept to
+the end.
+
+1. **Seeds 0 to 199: learning killed** (median age 871 against 1,611). Scents saturated and had no direction
+   left; even the oracle died sooner than the ignorant amibe. The diagnosis also looked at the learning
+   amibe, on calibration worlds. The range, the scent compression and the weight of the pushes were tuned on
+   the oracle, without looking at the learning amibe.
+2. **Seeds 1000 to 1199: a misleading win.** The learner also won when scents had no meaning. Energy stopped
+   at zero: poison cost a starving compound almost nothing, and eating everything paid off. Since then,
+   energy can become a debt, and the amibe dies when its total energy runs out. This is a rule of the body,
+   the same for every amibe.
+
+### Run it again
+
+```sh
+cargo run --release --example survival         # about 15 s; first seed as an argument
+cargo run --release --example survival_actors
+```
+
+## 2. Does selection find learning and how to use it? (23 December 2026)
+
+**Start.** An ancestor with a learning rate of zero, whose expectations do not move it (zero drive). Each of
+the two genes is useless without the other.
+
+**Evolution.** 40 amibes, 40 generations, 4 new worlds per generation, lives capped at 2,000 steps. The
+quarter that lives longest reproduces, with mutation of all 6 genes. The energy rules do not mutate.
+
+**Judging.** The final mean genome, in 200 informative worlds never seen before (seeds 6000 to 6199), lives
+capped at 5,000 steps.
+
+| Lineage | Learning | Drive | Alive / 200 | Food |
+|---|---|---|---|---|
+| Ancestor | 0.00 | 0.00 | 0 | 50% |
+| Hand-tuned | 0.30 | 1.00 | 173 | 73% |
+| Selection 1 to 5 | 0.23 / 0.20 / 0.26 / 0.17 / 0.20 | 1.34 / 1.25 / 1.30 / 1.44 / 1.44 | 182 / 176 / 171 / 181 / 179 | 73% for all |
+| Random parents 1 to 3 | 0.26 / 0.41 / 0.45 | −1.62 / 1.85 / 0.37 | 0 / 131 / 168 | 41 / 73 / 70% |
+| Meaningless scents 1 to 3 | 0.28 / 0.16 / 0.13 | −0.63 / −0.03 / −0.92 | 0 / 0 / 0 | 40 / 49 / 40% |
+
+### What this shows
+
+- Selection is reliable: 5 lineages out of 5 reach the same place, and most of the gain comes within
+  5 generations. At random, genes scatter and one lineage out of three ends up fleeing food.
+- In a world with nothing to learn, no lineage moves towards what it believes is good.
+- Evolution matches the hand-tuned settings without clearly beating them.
+
+### What this does not show
+
+- **The problem was easy**: 2 lineages out of 3 find a viable solution by plain drift. All it takes is a
+  non-zero learning rate and a drive with the right sign.
+- The link between expectation and movement exists in the code. Evolution finds its sign and strength; it
+  invents neither that link nor any new mechanism.
+- The share of food levels off at 73%: these 6 genes are not enough to get close to the oracle (97%).
+- Three lineages per control is few.
+
+### Run it again
+
+About one minute per lineage, on 18 cores:
+
+```sh
+cargo run --release --example evolution -- selection 5 1
+cargo run --release --example evolution -- random 3 1
+cargo run --release --example evolution -- meaningless 3 1
+```

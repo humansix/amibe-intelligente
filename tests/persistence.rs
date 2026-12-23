@@ -35,7 +35,7 @@ fn json(bodies: &[Body]) -> Vec<serde_json::Value> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_amibe_wakes_up_as_it_fell_asleep() {
-    let db = TempDb::new("reveil");
+    let db = TempDb::new("wake");
     let p = Physiology::default();
 
     let amibe = Amibe::awaken("a", 6, p, Store::open(&db.0).unwrap())
@@ -53,7 +53,7 @@ async fn an_amibe_wakes_up_as_it_fell_asleep() {
     let before = amibe.inspect().await.unwrap();
     assert!(
         before[0].links.contains_key(&before[3].id),
-        "0 et 3 auraient dû se lier"
+        "0 and 3 should have linked"
     );
     amibe.sleep().await.unwrap();
 
