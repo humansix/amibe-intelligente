@@ -21,7 +21,7 @@ fn main() {
             .map_or(default, |s| s.parse().expect("a number"))
     };
     let first = number(60_000);
-    let worlds: Vec<u64> = (first..first + number(100)).collect();
+    let worlds: Vec<u64> = (first..first + number(60)).collect();
     let (regions, pairs) = (number(4) as usize, number(4) as u8);
     let size = NATIVES * regions;
     let scents = Scents::Regions {

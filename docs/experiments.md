@@ -484,3 +484,53 @@ another region is true by construction; what is measured is how much it costs, a
 5. The traveller of the whole colony chooses at once as well as those who never left, within 3 points or better, and
    a delay of 500 steps costs it less than 3 points.
 6. At least 99% of forewarned travellers survive the trip, against about 90% of those of the neighbours.
+
+| Travellers | Food, items 1-10 after the trip | Items 11-30 | Survived the trip |
+|---|---|---|---|
+| Alone | 61 / 60 / 61% | 74 / 75 / 73% | 96.4 / 94.3 / 94.2% |
+| 8 neighbours | 59 / 61 / 60% | 74 / 74 / 73% | 92.2 / 95.0 / 93.0% |
+| 8 neighbours, each hears as much as in 32 | 60 / 60 / 60% | 74 / 74 / 73% | 91.5 / 92.2 / 94.2% |
+| Joins those of the same region | 71 / 73 / 72% | 79 / 80 / 79% | 100 / 100 / 100% |
+| 4 scattered, one per region | 91 / 91 / 90% | 89 / 88 / 89% | 100 / 100 / 100% |
+| 8 scattered, two per region | 94 / 94 / 94% | 92 / 92 / 92% | 100 / 100 / 100% |
+| 8 scattered, each hears as much as in 32 | 96 / 96 / 95% | 95 / 94 / 94% | 99.5 / 98.2 / 99.2% |
+| 32, each hears as much as in 8 | 93 / 93 / 93% | 91 / 92 / 91% | 100 / 100 / 100% |
+| **All 32** | **95 / 96 / 96%** | 94 / 94 / 94% | 99.7 / 98.8 / 99.8% |
+| All 32, delay 500 | 95 / 95 / 95% | 94 / 94 / 94% | 99.8 / 100 / 100% |
+| All 32, delay 2,000 | 96 / 97 / 96% | 95 / 96 / 95% | 100 / 100 / 99.7% |
+
+"Survived" counts the travellers alive at the trip. Nearly all are, except those of the lines alone, one per region
+and delay 2,000, where 9 to 12% died before leaving. Over the same period, those who never left choose food 94% of
+the time, both in the whole colony and among neighbours.
+
+### What this shows
+
+- **Predictions 1 to 5 hold in the three series.** The sixth misses once: 98.8% of the travellers of the whole colony
+  survive in the second series, not 99%. Those of the neighbours do a little better than expected, 92 to 95%.
+- **Repeating does not replace being elsewhere.** The traveller of the neighbours starts again from nothing, like a
+  lone amibe, however much they repeat. The whole colony does better in 300 worlds out of 300, by 35 points.
+- **Coverage counts, not size.** A single amibe in each region is enough for 90 to 91% of good choices on arrival, and
+  8 scattered amibes who repeat their lessons do as well as 32.
+- Joining the locals on arrival helps, and every such traveller survives, but knowing before is far better: about 72%
+  of good choices against 95%.
+- A traveller that was forewarned chooses at once as well as those who never left.
+- Knowing the other regions costs nothing at home here: natives choose equally well in both cases.
+- Lessons can be very late, as long as they arrive before the trip.
+
+### What this does not show
+
+- That large colonies are needed. It shows that members must live in different places. For a cluster: machines that
+  live the same thing add little to each other, machines that live different things add a lot, even if few and slow.
+- What happens when a scent means different things in different regions. Experiments 6 and 8 suggest that sharing
+  everything would then harm.
+- What happens when memory is limited. Here an amibe has room for every scent of the world.
+- What repeated trips would do. Nomads could carry knowledge from region to region without any link.
+- Lines where some die before the trip only show the travellers that remain.
+- Lab only, with a single trip at a fixed step.
+
+### Run it again
+
+```sh
+cargo run --release --example regions                  # about a minute, 60 worlds
+cargo run --release --example regions -- 60000 100     # the first series above
+```
