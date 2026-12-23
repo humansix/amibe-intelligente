@@ -172,3 +172,58 @@ of the current rule, to tell better learning from harder pushing.
 ```sh
 cargo run --release --example surprise   # about 30 s; first seed as an argument
 ```
+
+## 4. Can the amibe unlearn? (23 December 2026)
+
+**Question.** What happens when the scents swap meanings during its life?
+
+**World.** `Scents::Reversing`: every 1,000 steps, the scent of food becomes the scent of poison and the other
+way round, including for items already on the map.
+
+**Protocol, set in advance.** No tuning, three series of 200 new worlds (seeds 10000, 11000, 12000), lives
+capped at 5,000 steps, so up to four swaps. One control is born knowing the first answer and cannot change it.
+
+| Amibe | Median age | Alive / 200 |
+|---|---|---|
+| Does not learn | 950 / 1,000 / 967 | 0 / 0 / 0 |
+| Knows the first answer | 1,408 / 1,416 / 1,412 | 0 / 0 / 0 |
+| **Current rule** | 4,106 / 4,194 / 4,074 | **80 / 85 / 75** |
+| Surprise | 2,003 / 1,989 / 2,001 | 16 / 14 / 16 |
+| Surprise, stable world | 5,000 (cap) | 183 / 187 / 181 |
+
+Share of food, by steps since the last swap:
+
+| Amibe | Before the first swap | 0-249 | 250-499 | 500-749 | 750-999 |
+|---|---|---|---|---|---|
+| Current rule | 73 / 73 / 72% | 50 / 50 / 50% | 71 / 71 / 70% | 73 / 73 / 73% | 73 / 73 / 72% |
+| Surprise | 85 / 85 / 86% | 28 / 27 / 30% | 68 / 68 / 71% | 84 / 81 / 83% | 86 / 84 / 86% |
+
+Duels in the same world, over all 600 worlds:
+
+| Duel | Wins |
+|---|---|
+| Surprise / does not learn | 559 to 41 |
+| Surprise / knows the first answer | 522 to 78 |
+| Surprise / current rule | **143 to 439** |
+
+### What this shows
+
+- Both rules can unlearn: within 500 steps, the survivors choose food again as well as before.
+- A fixed answer, even a perfect one, does not survive the change.
+- **The better rule in a stable world is the worse one here.** Surprise chooses better between swaps, but right
+  after a swap it eats about 70% poison, against 50% for the current rule, and many amibes die of it. Being
+  less sure of itself protects the amibe.
+
+### What this does not show
+
+- Why surprise falls so low. A likely reason, not tested: it builds stronger expectations, which take longer to
+  undo and keep pushing towards poison meanwhile.
+- That surprise is always worse in a changing world: only one period and one learning rate were tested.
+- Shares after a swap count only the amibes still alive, so later columns describe the survivors.
+- Tested in the lab only, not with the real actors.
+
+### Run it again
+
+```sh
+cargo run --release --example reversal   # about 10 s; first seed as an argument
+```
