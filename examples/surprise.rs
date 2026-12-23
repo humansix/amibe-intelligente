@@ -26,10 +26,7 @@ fn main() {
         physiology,
         ..current
     };
-    let surprise = with(Physiology {
-        surprise: true,
-        ..p
-    });
+    let surprise = with(Physiology { surprise: 1.0, ..p });
     // Surprise can build stronger expectations: tells better learning from harder pushing.
     let harder = with(Physiology {
         drive: 2.0 * p.drive,

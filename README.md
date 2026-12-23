@@ -18,11 +18,13 @@ export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
 cargo run --release                            # runs the amibe for 1000 steps; run again to continue its life
 cargo run --release -- other.db 5000           # another database, another duration
 cargo run --release --example simple_amibe     # Hebbian learning experiment
-cargo run --release --example survival         # does learning help survival? (15 s)
+cargo run --release --example survival         # does learning help survival? (1 s)
 cargo run --release --example survival_actors  # the same with real actors
-cargo run --release --example evolution        # evolves 3 lineages (about 1 min each)
-cargo run --release --example surprise         # does learning from surprise help? (30 s)
-cargo run --release --example reversal         # can the amibe unlearn? (10 s)
+cargo run --release --example evolution        # evolves 3 lineages (a few seconds each)
+cargo run --release --example surprise         # does learning from surprise help? (1 s)
+cargo run --release --example reversal         # can the amibe unlearn? (1 s)
+cargo run --release --example exchange         # do lineages adapt to their world? (25 s)
+cargo run --release --example engine_speed     # numeric engine against the reference
 cargo run --release --example throughput       # throughput measurement
 cargo test
 ```
@@ -39,5 +41,10 @@ cargo test
   survival gain is small.
 - **Reversal**: when the scents swap meanings every 1,000 steps, the amibe can unlearn, but surprise becomes the
   worse rule: 46 amibes out of 600 reach 5,000 steps, against 240 without it.
+- **Adaptation**: evolved in a stable world, lineages come to rely on surprise; evolved in a reversing world, they
+  drop it, and survive there 10 times more often. In the stable world, the home lineages eat better but do not
+  survive better.
+- **Speed**: the numeric engine plays the same lives, bit for bit, 12 times faster: 3 million amibe steps per
+  second on 18 cores.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments
   do not (0.00). See `examples/simple_amibe.rs`.

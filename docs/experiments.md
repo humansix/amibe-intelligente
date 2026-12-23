@@ -80,7 +80,7 @@ the end.
 ### Run it again
 
 ```sh
-cargo run --release --example survival         # about 15 s; first seed as an argument
+cargo run --release --example survival         # about 1 s; first seed as an argument
 cargo run --release --example survival_actors
 ```
 
@@ -121,7 +121,7 @@ capped at 5,000 steps.
 
 ### Run it again
 
-About one minute per lineage, on 18 cores:
+A few seconds per lineage, on 18 cores:
 
 ```sh
 cargo run --release --example evolution -- selection 5 1
@@ -170,7 +170,7 @@ of the current rule, to tell better learning from harder pushing.
 ### Run it again
 
 ```sh
-cargo run --release --example surprise   # about 30 s; first seed as an argument
+cargo run --release --example surprise   # about 1 s; first seed as an argument
 ```
 
 ## 4. Can the amibe unlearn? (23 December 2026)
@@ -225,5 +225,44 @@ Duels in the same world, over all 600 worlds:
 ### Run it again
 
 ```sh
-cargo run --release --example reversal   # about 10 s; first seed as an argument
+cargo run --release --example reversal   # about 1 s; first seed as an argument
+```
+
+## 5. Do lineages adapt to their own world? (23 December 2026)
+
+**Question.** Surprise wins in a stable world and loses in a reversing one. Does evolution find that out?
+
+**Protocol, set in advance.** `surprise` becomes a gene from 0 to 1. All lineages start from the hand-tuned
+settings with surprise at 0.5. Four evolve in the stable world, four in the reversing one, four with parents
+drawn at random. 40 amibes, 25 generations, 4 new worlds per generation, lives capped at 4,000 steps. Selection
+is on age, then, with equal ages, on food minus poison. Each final mean genome is judged in both worlds, on 200
+new worlds each (seeds 20000 to 20199, cap of 5,000 steps). **Prediction: each group beats the other at home.**
+
+| Lineages | Surprise gene | Stable world: alive / 200 | Food | Reversing world: alive / 200 |
+|---|---|---|---|---|
+| Ancestor | 0.50 | 184 | 77% | 29 |
+| Evolved in the stable world | **0.97 / 0.93 / 0.93 / 0.95** | 173 / 167 / 173 / 180 | **88 / 86 / 86 / 87%** | 16 / 5 / 5 / 3 |
+| Evolved in the reversing world | **0.13 / 0.20 / 0.22 / 0.08** | 176 / 170 / 168 / 180 | 74 / 74 / 74 / 73% | **86 / 61 / 54 / 93** |
+| Random parents | 0.91 / 0.73 / 0.35 / 0.59 | 148 / 189 / 0 / 120 | 86 / 79 / 42 / 78% | 14 / 0 / 0 / 19 |
+
+### What this shows
+
+- Selection moves the surprise gene in opposite directions in the two worlds, in 8 lineages out of 8. With
+  random parents it scatters.
+- In the reversing world, the prediction holds clearly: 294 amibes alive out of 800 for the lineages evolved
+  there, against 29 for the others.
+- **In the stable world, it holds only halfway.** The home lineages eat better (86 to 88% food against 73 to
+  74%) but do not survive better: 693 alive out of 800 against 694.
+
+### What this does not show
+
+- The stable result rests on the food balance, which was part of the selection. On survival alone, there is no
+  home advantage in the stable world.
+- No lineage beats its ancestor's survival in the stable world (184 / 200).
+- Evolution tunes a rule that was written by hand. It does not invent one.
+
+### Run it again
+
+```sh
+cargo run --release --example exchange -- stable 4 1      # then reversing, then random; about 25 s each
 ```

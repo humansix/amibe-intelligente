@@ -20,6 +20,9 @@ fn main() {
     let number = |i: usize, default| args.get(i).map_or(default, |s: &String| s.parse().unwrap());
     let (lineages, first) = (number(1, 3), number(2, 1));
     let evolution = Evolution {
+        ancestor: Genome::ancestor(),
+        // The `surprise` gene came later: this experiment leaves it at 0.
+        genes: 6,
         population: 40,
         generations: 40,
         worlds: 4,

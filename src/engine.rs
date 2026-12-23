@@ -1,0 +1,307 @@
+//! The numeric engine: the rules of [`Body`](crate::body::Body) for a whole amibe, on flat arrays.
+//!
+//! Every rule stays local, as in `Body`; only the representation changes. Kinds are small integers,
+//! memory and links are arrays of `f32`, and a signal its receiver would refuse as a duplicate is not
+//! sent at all. Lives are identical to those of `Body` bit for bit: see the tests.
+
+use crate::body::Physiology;
+
+/// Compounds per amibe.
+pub const SIZE: usize = 12;
+pub const SCENTS: usize = 2;
+const NEIGHBOURS: [[usize; 2]; SIZE] = neighbours();
+
+/// The two ring neighbours of each compound, in ascending order.
+const fn neighbours() -> [[usize; 2]; SIZE] {
+    let mut all = [[0; 2]; SIZE];
+    let mut i = 0;
+    while i < SIZE {
+        let (a, b) = ((i + SIZE - 1) % SIZE, (i + 1) % SIZE);
+        all[i] = if a < b { [a, b] } else { [b, a] };
+        i += 1;
+    }
+    all
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum What {
+    Scent(usize),
+    Food,
+    Danger,
+}
+
+/// What one compound senses during a step.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Sense {
+    pub place: usize,
+    pub what: What,
+    pub intensity: f32,
+}
+
+/// A wave started by one compound. It reaches each compound once.
+struct Cascade {
+    origin: usize,
+    what: What,
+    /// Bit `i` is set once compound `i` has been sent this cascade.
+    reached: u16,
+}
+
+#[derive(Clone, Copy)]
+struct Message {
+    to: u8,
+    ttl: u8,
+    cascade: u32,
+    strength: f32,
+}
+
+pub struct Engine {
+    p: Physiology,
+    step: u64,
+    pub energy: [f32; SIZE],
+    // Memory of scents: `[scent][compound]`.
+    meaning: [[f32; SIZE]; SCENTS],
+    habituation: [[f32; SIZE]; SCENTS],
+    intensity: [[f32; SIZE]; SCENTS],
+    sensed_at: [[u64; SIZE]; SCENTS],
+    last_seen: [[u64; SIZE]; SCENTS],
+    /// `weight[from][to]`: 1 for ring links, 0 where there is no link.
+    weight: [[f32; SIZE]; SIZE],
+    /// Compounds that fired during this step.
+    active: u16,
+    pub pushes: [f32; SIZE],
+    // Reused from one step to the next, so that a step allocates nothing.
+    cascades: Vec<Cascade>,
+    queue: Vec<Message>,
+}
+
+impl Engine {
+    pub fn new(p: Physiology) -> Self {
+        let mut weight = [[0.0; SIZE]; SIZE];
+        for (from, near) in NEIGHBOURS.iter().enumerate() {
+            for &to in near {
+                weight[from][to] = 1.0;
+            }
+        }
+        Self {
+            p,
+            step: 0,
+            energy: [p.initial_energy; SIZE],
+            meaning: [[0.0; SIZE]; SCENTS],
+            habituation: [[0.0; SIZE]; SCENTS],
+            intensity: [[0.0; SIZE]; SCENTS],
+            sensed_at: [[0; SIZE]; SCENTS],
+            last_seen: [[0; SIZE]; SCENTS],
+            weight,
+            active: 0,
+            pushes: [0.0; SIZE],
+            cascades: Vec::new(),
+            queue: Vec::new(),
+        }
+    }
+
+    /// Gives every compound the same innate expectation of a scent.
+    pub fn teach(&mut self, scent: usize, meaning: f32) {
+        self.meaning[scent] = [meaning; SIZE];
+    }
+
+    /// Lives as long as its total energy is positive.
+    pub fn is_alive(&self) -> bool {
+        self.energy.iter().sum::<f32>() > 0.0
+    }
+
+    /// One time step: metabolism, then what is sensed, then the messages it causes.
+    pub fn step(&mut self, senses: &[Sense]) {
+        self.step += 1;
+        self.active = 0;
+        self.pushes = [0.0; SIZE];
+        self.cascades.clear();
+        self.queue.clear();
+        self.metabolism();
+        for sense in senses {
+            self.sense(*sense);
+        }
+        let mut next = 0;
+        while let Some(&message) = self.queue.get(next) {
+            next += 1;
+            self.hear(message);
+        }
+    }
+
+    fn metabolism(&mut self) {
+        let p = &self.p;
+        let mut given = [0.0; SIZE];
+        for (i, given) in given.iter_mut().enumerate() {
+            let energy = (self.energy[i] - p.basal_cost).max(-p.max_energy);
+            let amount = energy * p.diffusion;
+            if amount > 0.0 {
+                *given = amount;
+                self.energy[i] = energy - amount - amount;
+            } else {
+                self.energy[i] = energy;
+            }
+        }
+        for (i, &amount) in given.iter().enumerate() {
+            if amount > 0.0 {
+                for to in NEIGHBOURS[i] {
+                    self.energy[to] = (self.energy[to] + amount).min(p.max_energy);
+                }
+            }
+        }
+        for (from, row) in self.weight.iter_mut().enumerate() {
+            for (to, weight) in row.iter_mut().enumerate() {
+                if !NEIGHBOURS[from].contains(&to) {
+                    *weight *= p.link_retention;
+                    if *weight < p.link_prune {
+                        *weight = 0.0;
+                    }
+                }
+            }
+        }
+    }
+
+    fn valence(&self, what: What) -> f32 {
+        match what {
+            What::Food => self.p.food_gain,
+            What::Danger => -self.p.danger_loss,
+            What::Scent(_) => 0.0,
+        }
+    }
+
+    fn sense(&mut self, sense: Sense) {
+        let Sense {
+            place: i,
+            what,
+            intensity,
+        } = sense;
+        let max = self.p.max_energy;
+        let valence = self.valence(what) * intensity;
+        self.energy[i] = (self.energy[i] + valence).clamp(-max, max);
+        let mut ignored = false;
+        if let What::Scent(scent) = what {
+            self.intensity[scent][i] = intensity;
+            self.sensed_at[scent][i] = self.step;
+            ignored = self.expose(i, scent);
+        }
+        if self.energy[i] <= 0.0 {
+            return;
+        }
+        self.associate(i, valence, 1.0);
+        if let What::Scent(scent) = what {
+            self.pushes[i] += self.p.drive * self.meaning[scent][i] * intensity;
+        }
+        if ignored || intensity < self.p.threshold {
+            return;
+        }
+        self.active |= 1 << i;
+        let cascade = self.cascades.len() as u32;
+        self.cascades.push(Cascade {
+            origin: i,
+            what,
+            reached: 1 << i,
+        });
+        self.emit(i, cascade, intensity, self.p.ttl);
+    }
+
+    fn hear(&mut self, message: Message) {
+        let i = message.to as usize;
+        let Cascade { origin, what, .. } = self.cascades[message.cascade as usize];
+        if self.energy[i] <= 0.0 {
+            return;
+        }
+        self.associate(i, self.valence(what), message.strength);
+        if let What::Scent(scent) = what
+            && self.expose(i, scent)
+        {
+            return;
+        }
+        if self.active & (1 << i) != 0 {
+            self.strengthen(i, origin);
+        }
+        if message.ttl > 1 {
+            self.emit(i, message.cascade, message.strength, message.ttl - 1);
+        }
+    }
+
+    /// Returns `true` if the scent must be ignored (habituation).
+    fn expose(&mut self, i: usize, scent: usize) -> bool {
+        let p = &self.p;
+        let elapsed = self.step - self.last_seen[scent][i];
+        self.last_seen[scent][i] = self.step;
+        if self.meaning[scent][i].abs() > p.meaning {
+            return false;
+        }
+        let level = &mut self.habituation[scent][i];
+        *level *= power(p.habituation_retention, elapsed);
+        let ignored = *level > p.habituation_limit;
+        *level += p.habituation_rate * (1.0 - *level);
+        ignored
+    }
+
+    fn associate(&mut self, i: usize, outcome: f32, strength: f32) {
+        let p = &self.p;
+        if outcome == 0.0 || p.association_rate == 0.0 {
+            return;
+        }
+        let mut presence = [0.0; SCENTS];
+        let mut announced = 0.0;
+        for (scent, presence) in presence.iter_mut().enumerate() {
+            let elapsed = self.step - self.sensed_at[scent][i];
+            *presence = self.intensity[scent][i] * power(p.scent_retention, elapsed);
+            announced += *presence * self.meaning[scent][i];
+        }
+        for (scent, presence) in presence.into_iter().enumerate() {
+            let meaning = &mut self.meaning[scent][i];
+            let expected = p.surprise * announced + (1.0 - p.surprise) * *meaning;
+            *meaning += p.association_rate * strength * presence * (outcome - expected);
+        }
+    }
+
+    fn strengthen(&mut self, i: usize, with: usize) {
+        if NEIGHBOURS[i].contains(&with) {
+            return;
+        }
+        let rate = self.p.hebbian_rate;
+        let row = &mut self.weight[i];
+        if row[with] > 0.0 {
+            row[with] += rate * (1.0 - row[with]);
+            return;
+        }
+        let learned = || (0..SIZE).filter(|to| !NEIGHBOURS[i].contains(to) && row[*to] > 0.0);
+        if learned().count() >= self.p.max_learned_links {
+            let weakest = learned()
+                .filter(|&to| row[to] < rate)
+                .min_by(|&a, &b| row[a].total_cmp(&row[b]));
+            let Some(weakest) = weakest else { return };
+            row[weakest] = 0.0;
+        }
+        row[with] = rate;
+    }
+
+    fn emit(&mut self, i: usize, cascade: u32, strength: f32, ttl: u8) {
+        let p = &self.p;
+        self.energy[i] = (self.energy[i] - p.fire_cost * strength).max(-p.max_energy);
+        let reached = &mut self.cascades[cascade as usize].reached;
+        for (to, weight) in self.weight[i].iter().enumerate() {
+            let strength = strength * weight * p.attenuation;
+            // Messages are handled in the order they are sent: the first one sent to a compound is the
+            // one it would perceive, and it would refuse all the others.
+            if *weight > 0.0 && strength >= p.threshold && *reached & (1 << to) == 0 {
+                *reached |= 1 << to;
+                self.queue.push(Message {
+                    to: to as u8,
+                    ttl,
+                    cascade,
+                    strength,
+                });
+            }
+        }
+    }
+}
+
+fn power(base: f32, exponent: u64) -> f32 {
+    match exponent {
+        0 => 1.0,
+        1 => base,
+        _ => base.powf(exponent as f32),
+    }
+}

@@ -33,10 +33,7 @@ fn main() {
         association_rate: 0.0,
         ..p
     });
-    let surprise = with(Physiology {
-        surprise: true,
-        ..p
-    });
+    let surprise = with(Physiology { surprise: 1.0, ..p });
     // Born knowing the first answer, and unable to change it.
     let fixed = Trial {
         innate_knowledge: true,

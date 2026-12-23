@@ -42,9 +42,9 @@ pub struct Physiology {
     pub max_learned_links: usize,
     /// How fast a neutral signal takes the meaning of what follows it. At 0, nothing is associated.
     pub association_rate: f32,
-    /// Learn only from the gap between what happens and what all present scents together announced.
-    /// Otherwise, each scent is credited on its own with everything that happens.
-    pub surprise: bool,
+    /// What a compound compares events with: at 0, what each scent announced on its own; at 1, what all
+    /// the present scents announced together, so that only surprises teach. In between, a mix.
+    pub surprise: f32,
     /// Share of a scent still in mind one step later.
     pub scent_retention: f32,
     /// Above this strength, a neutral signal has a meaning and is no longer habituated to.
@@ -75,7 +75,7 @@ impl Default for Physiology {
             link_prune: 0.05,
             max_learned_links: 8,
             association_rate: 0.3,
-            surprise: false,
+            surprise: 0.0,
             scent_retention: 0.5,
             meaning: 0.2,
             drive: 1.0,
@@ -404,11 +404,7 @@ impl Body {
             .map(|(_, trace)| presence(trace) * trace.strength)
             .sum();
         for (_, trace) in self.memory.iter_mut().filter(|(kind, _)| scents(kind)) {
-            let expected = if p.surprise {
-                announced
-            } else {
-                trace.strength
-            };
+            let expected = p.surprise * announced + (1.0 - p.surprise) * trace.strength;
             trace.strength +=
                 p.association_rate * strength * presence(trace) * (outcome - expected);
         }
@@ -633,8 +629,8 @@ mod tests {
             }
             b.memory["B"].strength / b.memory["A"].strength
         };
-        assert!(redundant(false) > 0.9);
-        assert!(redundant(true) < 0.1);
+        assert!(redundant(0.0) > 0.9);
+        assert!(redundant(1.0) < 0.1);
     }
 
     #[test]
