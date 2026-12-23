@@ -128,6 +128,10 @@ impl Engine {
         self.meaning[scent] = [meaning; SIZE];
     }
 
+    pub fn scent_count(&self) -> usize {
+        self.meaning.len()
+    }
+
     /// What each compound expects from a scent.
     pub fn meaning(&self, scent: usize) -> &[f32; SIZE] {
         &self.meaning[scent]

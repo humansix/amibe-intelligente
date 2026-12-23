@@ -103,7 +103,11 @@ fn main() {
         rumination: 63,
         ..base
     };
-    let ruminating = run("alone, repeats its own like 64", ruminating);
+    let ruminating = run("alone, repeats its own 63x", ruminating);
+    for rumination in [1, 7] {
+        let name = format!("alone, repeats its own {rumination}x");
+        run(&name, Colony { rumination, ..base });
+    }
     for size in [8, 64] {
         let soup = Soup::WithoutScents;
         let vague = Colony { size, soup, ..base };

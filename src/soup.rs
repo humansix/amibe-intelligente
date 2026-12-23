@@ -309,14 +309,17 @@ mod tests {
         assert!(first_meaning(Some(4)) == first_meaning(None), "same size");
         assert!(first_meaning(Some(7)) != first_meaning(None), "heard twice");
         let silent = colony(Soup::Silent, 1).run(3, 0).remove(0).engine;
-        let own = |soup| Colony {
+        let own = |soup, rumination| Colony {
             size: 1,
-            rumination: 5,
+            rumination,
             ..colony(soup, 1)
         };
-        let alone = |soup| own(soup).run(3, 0).remove(0).engine;
-        assert!(alone(Soup::WithScents) != silent, "it hears itself");
-        assert!(alone(Soup::Silent) == silent);
+        let alone = |soup, times| own(soup, times).run(3, 0).remove(0).engine;
+        assert!(alone(Soup::WithScents, 1) != silent, "it hears itself");
+        assert!(alone(Soup::WithScents, 5) != alone(Soup::WithScents, 1));
+        assert!(alone(Soup::Silent, 5) == silent);
         assert!(first_meaning(Some(1)) == silent, "nothing heard");
+        assert!(first_meaning(Some(2)) != silent, "one lesson out of three");
+        assert!(first_meaning(Some(2)) != first_meaning(None));
     }
 }

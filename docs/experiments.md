@@ -422,13 +422,32 @@ then set, before the official seeds:
 - **Most of the gain from 8 to 64 is volume.** Of the 10 points on early choices, 8 are recovered by a colony of 8
   that hears each lesson 9 times. The other 2 points need 64 amibes, in 90 worlds out of 90. Conversely, 64 amibes
   that hear no more than 8 do no better than 8.
-- **Others are irreplaceable.** Repeating its own few lessons makes an amibe choose better than a lone one, but
-  only 15% survive, against 66%.
+- Repeating its own lessons 63 times makes an amibe choose better than a lone one, but only 15% survive, against
+  66%. The dose matters, see below.
 - Lessons must say which scents were there. Without them, a larger colony does much worse.
+
+### Why repeating kills (explored afterwards)
+
+These were not planned in advance.
+
+| Alone, first series (seeds 50000) | Alive at 5,000 steps | Food, items 1-30 |
+|---|---|---|
+| No repetition | 66.6% | 60% |
+| Repeats its own lessons once | 83.9% | 65% |
+| 7 times | 67.5% | 70% |
+| 63 times | 14.5% | 71% |
+
+A little repetition helps, too much kills. One more lesson from another amibe is worth more than one more of its
+own: 97.8% survive in a colony of 2.
+
+Too much repetition kills by hunger. On 10 worlds, amibes that repeat 63 times touch 27 foods per 1,000 steps,
+against 63 without repetition. If they repeat only their lessons about food, 81% survive; only those about poison,
+none do. The likely reason, not isolated: after 63 repetitions, a single contact with poison makes every scent
+present then repulsive, and an amibe that avoids a scent never finds out that it was wrong.
 
 ### What this does not show
 
-- Why repeating its own lessons kills, or why the largest colonies lose a little survival. Not investigated.
+- Why the largest colonies lose a little survival. Not investigated.
 - The amibe born knowing is not a ceiling: it is only taught the value of food and poison, and goes on learning.
 - Later choices are those of the survivors, so lines with few survivors look better than they are.
 - That a cluster is needed: 64 amibes fit easily on one machine, and 8 that repeat their lessons come close.

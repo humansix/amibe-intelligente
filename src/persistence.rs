@@ -249,7 +249,12 @@ fn load_life(conn: &Connection, name: &str) -> Result<Option<Life>, Error> {
     let Some(state) = states.next() else {
         return Ok(None);
     };
-    Ok(Some(serde_json::from_str(&state?)?))
+    let life: Life = serde_json::from_str(&state?)?;
+    let (known, around) = (life.engine.scent_count(), life.world.scent_count());
+    if known != around {
+        return Err(format!("{name} knows {known} scents and its world has {around}").into());
+    }
+    Ok(Some(life))
 }
 
 fn reserve(conn: &Connection, count: u64) -> Result<u64, Error> {

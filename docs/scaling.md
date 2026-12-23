@@ -30,14 +30,15 @@ them refused duplicates. The useful number to track is *stimulus* throughput.
 
 ### Numeric engine
 
-`cargo run --release --example engine_speed`, same machine, a single run on 23 December 2026:
+`cargo run --release --example engine_speed`, same machine, on 23 December 2026, after the engine learned to handle more than two
+scents (it was about 6% faster before):
 
 | | Time per step, one amibe and its world, one core |
 |---|---|
-| `Body`, one message at a time | 41.5 µs |
-| `Engine`, flat arrays | 3.5 µs (12 times faster), of which about 1.2 µs for the world |
+| `Body`, one message at a time | 37 to 38 µs |
+| `Engine`, flat arrays | 3.7 to 3.8 µs (10 times faster), of which about 1.3 µs for the world |
 
-On all cores: 3.0 million amibe steps per second. The lives are identical bit for bit.
+On all cores: 3.2 to 3.5 million amibe steps per second. The lives are identical bit for bit.
 
 ### One actor per amibe
 
@@ -57,7 +58,7 @@ That is about the speed of the lab, which has no actors (3.0 million): their cos
 
 The first part is built: two programs share a colony's soup over TCP. The numbers above set the design:
 
-- An amibe takes one step in about 3.5 µs. A round trip between two machines of the same data centre typically
+- An amibe takes one step in about 3.7 µs. A round trip between two machines of the same data centre typically
   takes tens to hundreds of µs, so tens of steps. **An amibe must never wait for the network.**
 - One actor per amibe (done). Inside, the numeric engine; between actors, messages. The network then carries only what amibes tell each other.
 - Signals already carry their step. A signal from another machine can arrive a few steps late and be taken as a

@@ -51,7 +51,11 @@ pub enum Scents {
 impl Scents {
     pub fn count(self) -> usize {
         match self {
-            Scents::Rich { pairs, .. } => 2 * usize::from(pairs),
+            Scents::Rich { pairs, .. } => {
+                let count = 2 * usize::from(pairs);
+                assert!((1..=MAX_SCENTS).contains(&count), "{pairs} pairs of scents");
+                count
+            }
             _ => 2,
         }
     }
@@ -114,6 +118,10 @@ pub struct WorldState {
 }
 
 impl WorldState {
+    pub fn scent_count(&self) -> usize {
+        self.scents.count()
+    }
+
     /// Scent of food and scent of poison, as scent numbers.
     pub fn answer_index(&self) -> [usize; 2] {
         [self.food_scent, 1 - self.food_scent]
@@ -214,6 +222,7 @@ impl World {
 
     /// Exchanges the meanings of the two scents, in a world with two scents.
     pub fn swap_scents(&mut self) {
+        assert_eq!(self.scent_count(), 2, "a rich world has no scents to swap");
         self.food_scent = 1 - self.food_scent;
         for item in &mut self.items {
             item.scent = 1 - item.scent;
@@ -412,5 +421,23 @@ mod tests {
         let mine: Vec<_> = (0..32).map(|s| world.is_food(s)).collect();
         assert_eq!(kinds(scents), mine, "another territory, same code");
         assert_ne!(kinds(Scents::Rich { pairs: 16, code: 6 }), mine);
+    }
+
+    #[test]
+    fn the_scent_recorded_is_that_of_the_item_absorbed() {
+        let mut world = World::new(1, Scents::Rich { pairs: 16, code: 5 });
+        let mut checked = 0;
+        for _ in 0..20_000 {
+            let (before, eaten) = (world.items.clone(), world.eaten_scents.len());
+            world.step(&[0.0; 12]);
+            let gone = before
+                .iter()
+                .zip(&world.items)
+                .filter(|(a, b)| a.at != b.at);
+            let gone: Vec<_> = gone.map(|(item, _)| item.scent).collect();
+            assert_eq!(world.eaten_scents[eaten..], gone);
+            checked += gone.len();
+        }
+        assert!(checked > 100);
     }
 }

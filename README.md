@@ -55,7 +55,7 @@ cargo test
 - **Colony size**: in a world of 32 scents, each doubling up to 64 amibes improves early choices (60% food alone, 88%
   at 64). Survival stops improving at 4, and most of the gain beyond 8 comes from hearing more lessons, not from
   being more numerous.
-- **Speed**: the numeric engine plays the same lives, bit for bit, 12 times faster: 3 million amibe steps per
+- **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments
   do not (0.00). See `examples/simple_amibe.rs`.
