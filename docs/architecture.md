@@ -10,7 +10,9 @@
 | `world.rs` | 2D world: scents, food, poison, movement |
 | `engine.rs` | The same biology for a whole amibe, on flat arrays of numbers |
 | `organism.rs` | Ractor actor holding a whole amibe and its world, on the numeric engine |
-| `soup.rs` | Colony of amibes that share lessons, with a delay (lab only for now) |
+| `soup.rs` | Colony of amibes that share lessons, with a delay in the lab |
+| `tank.rs` | Actor that passes lessons between the organisms of a machine and to the other machines |
+| `link.rs` | Binary frames over TCP between two machines, without authentication or encryption |
 | `lab.rs` | Reproducible simulator without actors, for experiments |
 | `evolution.rs` | Genome, mutation and selection |
 | `persistence.rs` | SQLite thread |
@@ -101,6 +103,18 @@ then meets other chances than if it had not stopped: 300 steps then 300 more is 
 
 Databases from version 1 still open: the `organisms` table is added to them. Compounds saved there are kept but
 `cargo run` no longer reads them.
+
+## 12. The soup between actors
+
+Organisms join a `Tank`, one per colony and per machine. After each burst (32 steps in a tank instead of 256), an
+organism hands its lessons to the tank, which passes them to the other local organisms and to the other machines.
+A lesson that arrives from the network is not sent further, so every machine must link to all others. Nobody
+waits: a broken link or a stopped organism only means lessons not heard.
+
+An organism yields to Tokio after each burst. Without this, it can keep its core for thousands of steps while the
+tank waits behind it.
+
+Posting to a link never waits and has no limit: if a machine reads too slowly, what is waiting grows in memory.
 
 ## To handle with the supervisor
 

@@ -1,7 +1,7 @@
 //! An organism: a whole amibe and its world in a single Ractor actor, on the numeric engine.
 //!
 //! Between actors go messages; inside one, only arrays. This is the unit to spread over a cluster: an
-//! organism never waits for anyone while it lives.
+//! organism never waits for anyone while it lives. In a [`Tank`](crate::tank::Tank), it shares lessons.
 
 use std::sync::Arc;
 
@@ -9,12 +9,17 @@ use ractor::{Actor, ActorProcessingErr, ActorRef, RpcReplyPort};
 use serde::{Deserialize, Serialize};
 
 use crate::body::Physiology;
-use crate::engine::{Engine, Sense};
+use crate::engine::{Engine, Lesson, Sense};
 use crate::persistence::{Error, Store};
+use crate::tank::TankMsg;
 use crate::world::{Scents, World, WorldState};
 
 /// Steps lived in one go, about a millisecond: between two bursts, the actor reads its messages.
 const BURST: u64 = 256;
+/// Shorter bursts in a tank, to hear the others sooner.
+const SOCIAL_BURST: u64 = 32;
+/// Strength of a lesson received, against 1 for one's own experience.
+const LISTENING: f32 = 0.5;
 /// Steps between two saves. Counted in steps, not in seconds, so that saving is part of a
 /// reproducible life.
 pub const SAVE_EVERY: u64 = 10_000;
@@ -35,6 +40,23 @@ pub struct Birth {
     pub seed: u64,
     pub scents: Scents,
     pub physiology: Physiology,
+    /// Exchanges the meanings of the scents drawn with the seed.
+    pub swapped: bool,
+}
+
+/// A lesson on its way, with the age of its sender.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LateLesson {
+    pub sent_at: u64,
+    pub lesson: Lesson,
+}
+
+/// How late the lessons heard were, in steps, going by the ages of both amibes.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Heard {
+    pub lessons: u64,
+    pub total_delay: u64,
+    pub max_delay: u64,
 }
 
 /// An organism while it lives.
@@ -46,18 +68,28 @@ struct Living {
     engine: Engine,
     world: World,
     senses: Vec<Sense>,
+    /// Lessons to release, when others can hear them.
+    released: Option<Vec<LateLesson>>,
+    /// Heard from this machine, and from the others.
+    heard: [Heard; 2],
 }
 
 impl Living {
     fn born(birth: Birth) -> Self {
+        let mut world = World::new(birth.seed, birth.scents);
+        if birth.swapped {
+            world.swap_scents();
+        }
         Self {
             age: 0,
             died: false,
             food: 0,
             poison: 0,
             engine: Engine::new(birth.physiology),
-            world: World::new(birth.seed, birth.scents),
+            world,
             senses: Vec::new(),
+            released: None,
+            heard: Default::default(),
         }
     }
 
@@ -70,6 +102,8 @@ impl Living {
             engine: life.engine,
             world: life.world.into(),
             senses: Vec::new(),
+            released: None,
+            heard: Default::default(),
         }
     }
 
@@ -93,6 +127,11 @@ impl Living {
             self.age += 1;
             self.world.sense(&self.engine.pushes, &mut self.senses);
             self.engine.step(&self.senses);
+            if let Some(released) = &mut self.released {
+                let sent_at = self.age;
+                let lessons = self.engine.lessons.iter();
+                released.extend(lessons.map(|&lesson| LateLesson { sent_at, lesson }));
+            }
             self.died = !self.engine.is_alive();
         }
         for food in self.world.digest() {
@@ -101,6 +140,22 @@ impl Living {
             } else {
                 &mut self.poison
             }) += 1;
+        }
+    }
+}
+
+impl Living {
+    fn hear(&mut self, lessons: &[LateLesson], far: bool) {
+        if self.died {
+            return;
+        }
+        for LateLesson { sent_at, lesson } in lessons {
+            let delay = self.age.saturating_sub(*sent_at);
+            let heard = &mut self.heard[usize::from(far)];
+            heard.lessons += 1;
+            heard.total_delay += delay;
+            heard.max_delay = heard.max_delay.max(delay);
+            self.engine.listen(*lesson, LISTENING);
         }
     }
 }
@@ -114,6 +169,18 @@ pub enum OrganismMsg {
     },
     Burst,
     Inspect(RpcReplyPort<Life>),
+    /// Starts sharing lessons with the others in this tank.
+    Enter {
+        tank: ActorRef<TankMsg>,
+        place: usize,
+    },
+    Hear {
+        lessons: Vec<LateLesson>,
+        /// Do they come from another machine?
+        far: bool,
+    },
+    /// How late were the lessons heard so far, from this machine and from the others?
+    Delays(RpcReplyPort<[Heard; 2]>),
 }
 
 pub struct Organism;
@@ -130,9 +197,23 @@ pub struct OrganismState {
     life: Living,
     store: Store,
     run: Option<(u64, RpcReplyPort<Life>)>,
+    tank: Option<(ActorRef<TankMsg>, usize)>,
 }
 
 impl OrganismState {
+    /// Hands the lessons of the last burst to the tank.
+    fn release(&mut self) {
+        let (Some((tank, from)), Some(released)) = (&self.tank, &mut self.life.released) else {
+            return;
+        };
+        if !released.is_empty() {
+            let from = *from;
+            let lessons = std::mem::take(released);
+            // If the tank has stopped, the amibe goes on alone.
+            let _ = tank.send_message(TankMsg::Release { from, lessons });
+        }
+    }
+
     fn save(&mut self) -> Result<(), Error> {
         self.life.world.reseed();
         self.store.save_life(&self.name, self.life.state())
@@ -183,6 +264,7 @@ impl Actor for Organism {
             life: start.map_or_else(Living::born, Living::resumed),
             store,
             run: None,
+            tank: None,
         })
     }
 
@@ -207,8 +289,14 @@ impl Actor for Organism {
                     return Ok(());
                 };
                 let until_save = SAVE_EVERY - state.life.age % SAVE_EVERY;
-                let steps = left.min(BURST).min(until_save);
+                let burst = if state.tank.is_some() {
+                    SOCIAL_BURST
+                } else {
+                    BURST
+                };
+                let steps = left.min(burst).min(until_save);
                 state.life.live(steps);
+                state.release();
                 if !state.life.died && steps == until_save {
                     state.save()?;
                 }
@@ -217,7 +305,18 @@ impl Actor for Organism {
                 } else {
                     state.run = Some((left - steps, done));
                     myself.send_message(OrganismMsg::Burst)?;
+                    // Without this, the actors woken by this one can wait behind it for thousands of
+                    // steps, on the same core: Tokio only interrupts a task that lets it.
+                    tokio::task::yield_now().await;
                 }
+            }
+            OrganismMsg::Enter { tank, place } => {
+                state.tank = Some((tank, place));
+                state.life.released = Some(Vec::new());
+            }
+            OrganismMsg::Hear { lessons, far } => state.life.hear(&lessons, far),
+            OrganismMsg::Delays(reply) => {
+                let _ = reply.send(state.life.heard);
             }
             OrganismMsg::Inspect(reply) => {
                 let _ = reply.send(state.life.state());

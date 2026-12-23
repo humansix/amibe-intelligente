@@ -16,6 +16,7 @@ async fn main() -> Result<(), Error> {
 
     let store = Store::open(&path)?;
     let birth = Birth {
+        swapped: false,
         seed: 42,
         scents: Scents::Informative,
         physiology: Physiology {

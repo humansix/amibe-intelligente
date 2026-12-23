@@ -28,6 +28,7 @@ async fn main() -> Result<(), Error> {
         let mut actors = Vec::new();
         for seed in 0..count {
             let birth = Birth {
+                swapped: false,
                 seed,
                 scents: Scents::Informative,
                 physiology,

@@ -26,6 +26,7 @@ async fn an_organism_lives_exactly_like_in_the_lab() {
         };
         let expected = lab::live(seed, &trial);
         let birth = Birth {
+            swapped: false,
             seed,
             scents: trial.scents,
             physiology: trial.physiology,
@@ -49,6 +50,7 @@ async fn an_organism_lives_exactly_like_in_the_lab() {
 async fn a_life_interrupted_goes_on_as_if_it_never_stopped() {
     let path = std::env::temp_dir().join(format!("amibe-organism-{}.db", std::process::id()));
     let birth = Birth {
+        swapped: false,
         seed: 7,
         scents: Scents::Informative,
         physiology: physiology(),
@@ -85,6 +87,7 @@ async fn a_second_request_is_refused_without_harm() {
         seed: 7,
         scents: Scents::Informative,
         physiology: physiology(),
+        swapped: false,
     };
     let store = Store::open(":memory:").unwrap();
     let (actor, _) = Organism::awaken("a", store, birth).await.unwrap();
@@ -102,6 +105,7 @@ async fn an_organism_does_not_wake_up_from_a_failed_save() {
         seed: 7,
         scents: Scents::Informative,
         physiology: physiology(),
+        swapped: false,
     };
     let store = Store::open(&path).unwrap();
     let (actor, _) = Organism::awaken("a", store.clone(), birth).await.unwrap();

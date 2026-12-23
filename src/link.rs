@@ -1,0 +1,175 @@
+//! The link between two machines: small binary frames over TCP.
+//!
+//! There is no authentication or encryption: use it on this machine or on a trusted private network.
+
+use std::io::{Error, ErrorKind, Result};
+
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader, BufWriter};
+use tokio::net::TcpStream;
+use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
+
+use crate::engine::{Lesson, SCENTS};
+use crate::organism::LateLesson;
+
+/// Refuses absurd sizes before reserving memory for them.
+const MAX_ITEMS: u32 = 65_536;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Frame {
+    Lessons {
+        colony: u32,
+        lessons: Vec<LateLesson>,
+    },
+    /// Free use by the programs at both ends: a tag and numbers.
+    Note { tag: u8, numbers: Vec<u64> },
+}
+
+/// Starts sending frames on a stream. Returns where to post them, and the other half to read from.
+///
+/// Posting never waits. What is posted while a write is in progress leaves together in the next one.
+pub fn open(stream: TcpStream) -> Result<(UnboundedSender<Frame>, BufReader<OwnedReadHalf>)> {
+    stream.set_nodelay(true)?;
+    let (read, write) = stream.into_split();
+    let (sender, frames) = unbounded_channel();
+    tokio::spawn(async move {
+        if let Err(error) = send_all(frames, write).await {
+            eprintln!("link closed: {error}");
+        }
+    });
+    Ok((sender, BufReader::new(read)))
+}
+
+async fn send_all(mut frames: UnboundedReceiver<Frame>, stream: OwnedWriteHalf) -> Result<()> {
+    let mut stream = BufWriter::new(stream);
+    while let Some(frame) = frames.recv().await {
+        write_frame(&mut stream, &frame).await?;
+        while let Ok(frame) = frames.try_recv() {
+            write_frame(&mut stream, &frame).await?;
+        }
+        stream.flush().await?;
+    }
+    Ok(())
+}
+
+pub async fn write_frame(to: &mut (impl AsyncWrite + Unpin), frame: &Frame) -> Result<()> {
+    match frame {
+        Frame::Lessons { colony, lessons } => {
+            to.write_u8(0).await?;
+            to.write_u32(*colony).await?;
+            to.write_u32(lessons.len() as u32).await?;
+            for LateLesson { sent_at, lesson } in lessons {
+                to.write_u64(*sent_at).await?;
+                to.write_f32(lesson.outcome).await?;
+                to.write_u8(lesson.scents.is_some().into()).await?;
+                for scent in lesson.scents.unwrap_or_default() {
+                    to.write_f32(scent).await?;
+                }
+            }
+        }
+        Frame::Note { tag, numbers } => {
+            to.write_u8(1).await?;
+            to.write_u8(*tag).await?;
+            to.write_u32(numbers.len() as u32).await?;
+            for number in numbers {
+                to.write_u64(*number).await?;
+            }
+        }
+    }
+    Ok(())
+}
+
+pub async fn read_frame(from: &mut (impl AsyncRead + Unpin)) -> Result<Frame> {
+    match from.read_u8().await? {
+        0 => {
+            let colony = from.read_u32().await?;
+            let mut lessons = Vec::new();
+            for _ in 0..read_count(from).await? {
+                let sent_at = from.read_u64().await?;
+                let outcome = read_number(from).await?;
+                let with_scents = from.read_u8().await? != 0;
+                let mut scents = [0.0; SCENTS];
+                for scent in &mut scents {
+                    *scent = read_number(from).await?;
+                }
+                let scents = with_scents.then_some(scents);
+                let lesson = Lesson { outcome, scents };
+                lessons.push(LateLesson { sent_at, lesson });
+            }
+            Ok(Frame::Lessons { colony, lessons })
+        }
+        1 => {
+            let tag = from.read_u8().await?;
+            let mut numbers = Vec::new();
+            for _ in 0..read_count(from).await? {
+                numbers.push(from.read_u64().await?);
+            }
+            Ok(Frame::Note { tag, numbers })
+        }
+        other => Err(invalid(format!("unknown frame {other}"))),
+    }
+}
+
+async fn read_count(from: &mut (impl AsyncRead + Unpin)) -> Result<u32> {
+    let count = from.read_u32().await?;
+    if count > MAX_ITEMS {
+        return Err(invalid(format!("frame of {count} items")));
+    }
+    Ok(count)
+}
+
+/// One infinite or undefined number would spoil the memory of every amibe that hears it.
+async fn read_number(from: &mut (impl AsyncRead + Unpin)) -> Result<f32> {
+    let number = from.read_f32().await?;
+    if !number.is_finite() {
+        return Err(invalid(format!("number {number}")));
+    }
+    Ok(number)
+}
+
+fn invalid(what: String) -> Error {
+    Error::new(ErrorKind::InvalidData, what)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn lessons(outcome: f32) -> Frame {
+        let lesson = |scents| LateLesson {
+            sent_at: 1 << 40,
+            lesson: Lesson { outcome, scents },
+        };
+        Frame::Lessons {
+            colony: 7,
+            lessons: vec![lesson(None), lesson(Some([0.25, 0.5]))],
+        }
+    }
+
+    #[tokio::test]
+    async fn frames_arrive_as_they_were_sent() {
+        let note = Frame::Note {
+            tag: 3,
+            numbers: vec![0, u64::MAX],
+        };
+        let mut bytes = Vec::new();
+        write_frame(&mut bytes, &lessons(-30.0)).await.unwrap();
+        write_frame(&mut bytes, &note).await.unwrap();
+        let mut from = bytes.as_slice();
+        assert_eq!(read_frame(&mut from).await.unwrap(), lessons(-30.0));
+        assert_eq!(read_frame(&mut from).await.unwrap(), note);
+        assert!(read_frame(&mut from).await.is_err(), "nothing is left");
+    }
+
+    #[tokio::test]
+    async fn bad_frames_are_refused() {
+        let mut undefined = Vec::new();
+        write_frame(&mut undefined, &lessons(f32::NAN))
+            .await
+            .unwrap();
+        assert!(read_frame(&mut undefined.as_slice()).await.is_err());
+        let huge = [0, 0, 0, 0, 7, 255, 255, 255, 255];
+        assert!(read_frame(&mut huge.as_slice()).await.is_err());
+        assert!(read_frame(&mut [9u8].as_slice()).await.is_err());
+    }
+}
