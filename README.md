@@ -32,6 +32,7 @@ cargo run --release --example regions          # who protects a traveller? (1 mi
 cargo run --release --example trust            # can an amibe learn whom to listen to? (1 min)
 cargo run --release --example signals          # can a colony invent its own signals? (1 min)
 cargo run --release --example culture          # does its code outlive those who made it? (1 min)
+cargo run --release --example bodies           # does a body bring more than a group? (1 min)
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test
@@ -71,6 +72,9 @@ cargo test
 - **Culture**: an invented code can outlive those who made it. With a slower memory, 16 amibes instead of 8 and newborns
   that stay silent at first, 84% of it is kept nearly four lifetimes later, against 32% without and about 25% by
   chance. Newborns do not live longer for it yet.
+- **Bodies**: amibes that stick together catch prey too big for one (85% alive, against 29% on their own), without
+  seeing each other. A herd that sees where its members are and go does as well, and where food is small and scattered,
+  a body is a handicap (58% against 95%).
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments
