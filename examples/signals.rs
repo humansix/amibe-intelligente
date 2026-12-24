@@ -4,7 +4,7 @@
 //!
 //! Protocol and results: `docs/experiments.md`.
 
-use amibe_intelligente::commons::{Commons, Land, Speaker, Speech, sociable};
+use amibe_intelligente::commons::{Commons, Land, Restraint, Speaker, Speech, sociable};
 use amibe_intelligente::lab::in_parallel;
 use amibe_intelligente::language::{WINDOW, alike, habit, left, same};
 
@@ -34,7 +34,7 @@ fn main() {
         cost: 0.02,
         limit: LIMIT,
         turnover: None,
-        patience: 0,
+        restraint: Restraint::Never,
         land: Land::default(),
     };
     let run = |colony: Commons| in_parallel(&seeds, |&seed| colony.live(seed));

@@ -855,3 +855,22 @@ Colony by colony, 120 pairs, mean difference in points, then by series:
 ```sh
 cargo run --release --example culture   # about a minute; first seed as an argument
 ```
+
+### Second test: silencing the young for good (planned after the review)
+
+The review showed that patience hardly silences anybody: before 1,000 steps, newborns still leave a signal after 86 to
+90% of what they touch. It therefore could not tell whether newborns blur the code. On its own seeds, the review
+silenced them for good, and the code lasted longer. The test is done again here, with two precautions:
+
+- Codes are read from adults only, over 1,000 steps old, in every condition. Otherwise, silencing the young would also
+  remove them from what is measured. Figures cannot be compared with those of the first part.
+- Silence itself may matter. In one more condition, amibes of any age keep silent after a third of what they touch,
+  which is as much silence as the mute young make.
+
+Five series of 30 colonies (seeds 140000 to 144000), taken together: 150 colonies per condition. Practice seeds: 99400
+and 99500. Predictions, set before the official seeds, on what is kept at step 20,000:
+
+1. With slower memory, muting the young keeps at least 8 points more than letting them speak, for 8 amibes.
+2. So does it for 16 amibes, by at least 5 points.
+3. It is not a matter of quantity: it keeps at least 8 points more than the same silence shared by all ages.
+4. It has a price: with slower memory and 8 amibes, at least 2 foods fewer per 1,000 steps.

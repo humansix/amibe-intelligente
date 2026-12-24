@@ -33,6 +33,18 @@ pub enum Speech {
     Invented,
 }
 
+/// When an amibe keeps silent although it touched something.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Restraint {
+    Never,
+    /// Before this age, when no signal announces to it what it touched. For invented signals only.
+    Patient(u64),
+    /// Always before this age.
+    Mute(u64),
+    /// At any age, with this probability.
+    Quiet(f64),
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Commons {
     /// Amibes in the colony.
@@ -46,9 +58,7 @@ pub struct Commons {
     pub limit: u64,
     /// One amibe is replaced by a newborn at this interval, each in turn. The dead are then replaced too.
     pub turnover: Option<u64>,
-    /// Age before which an amibe that invents stays silent when no signal announces to it what it touched. At
-    /// 0, it leaves any signal at once.
-    pub patience: u64,
+    pub restraint: Restraint,
     pub land: Land,
 }
 
@@ -212,6 +222,16 @@ impl Amibe {
     /// The signal it leaves on touching food or poison.
     fn choose(&mut self, colony: &Commons, food: bool) -> Option<usize> {
         let signals = colony.signals;
+        let age = self.speaker.life.age;
+        let (patience, silent) = match colony.restraint {
+            Restraint::Never => (0, false),
+            Restraint::Patient(until) => (until, false),
+            Restraint::Mute(until) => (0, age < until),
+            Restraint::Quiet(chance) => (0, self.rng.random_bool(chance)),
+        };
+        if silent {
+            return None;
+        }
         match colony.speech {
             Speech::Silent => None,
             Speech::Random => Some(self.rng.random_range(0..signals)),
@@ -222,7 +242,7 @@ impl Amibe {
                     false => -self.meaning(signal),
                 };
                 let best = (0..signals).map(fit).fold(f32::MIN, f32::max);
-                if best <= 0.0 && self.speaker.life.age < colony.patience {
+                if best <= 0.0 && age < patience {
                     return None;
                 }
                 let equals: Vec<_> = (0..signals).filter(|&s| fit(s) == best).collect();
@@ -410,7 +430,7 @@ mod tests {
             cost: 0.02,
             limit: 2_000,
             turnover: None,
-            patience: 0,
+            restraint: Restraint::Never,
             land: Land::default(),
         }
     }
@@ -457,7 +477,7 @@ mod tests {
     #[test]
     fn it_listens_before_it_speaks() {
         let patient = Commons {
-            patience: 1_000,
+            restraint: Restraint::Patient(1_000),
             ..colony(Speech::Invented)
         };
         let mut amibe = amibe(Speech::Invented);
@@ -467,6 +487,24 @@ mod tests {
         assert_eq!(amibe.choose(&patient, false), None, "not for poison yet");
         amibe.speaker.life.age = 1_000;
         assert!(amibe.choose(&patient, false).is_some(), "it waited enough");
+    }
+
+    #[test]
+    fn the_young_can_be_mute_and_anyone_quiet() {
+        let restrained = |restraint| Commons {
+            restraint,
+            ..colony(Speech::Invented)
+        };
+        let mut amibe = amibe(Speech::Invented);
+        amibe.engine.teach(2, 10.0);
+        let mute = restrained(Restraint::Mute(1_000));
+        amibe.speaker.life.age = 999;
+        assert_eq!(amibe.choose(&mute, true), None, "even if it understands");
+        amibe.speaker.life.age = 1_000;
+        assert_eq!(amibe.choose(&mute, true), Some(2));
+        let quiet = restrained(Restraint::Quiet(0.25));
+        let spoke = (0..4_000).filter(|_| amibe.choose(&quiet, true).is_some());
+        assert!((2_850..3_150).contains(&spoke.count()));
     }
 
     #[test]

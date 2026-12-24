@@ -1,17 +1,19 @@
 //! Experiment: what makes a colony lose the code it invented?
 //!
-//!     cargo run --release --example culture -- [first seed] [colonies]
+//!     cargo run --release --example culture -- [first seed] [colonies] [part: 1 or 2]
 //!
 //! Protocol and results: `docs/experiments.md`.
 
 use amibe_intelligente::body::Physiology;
-use amibe_intelligente::commons::{Commons, Land, Speaker, Speech, sociable};
+use amibe_intelligente::commons::{Commons, Land, Restraint, Speaker, Speech, sociable};
 use amibe_intelligente::lab::in_parallel;
 use amibe_intelligente::language::{WINDOW, alike, habit, same};
 
 const SIGNALS: usize = 4;
 /// Steps an amibe lives if nothing kills it.
 const LIFESPAN: u64 = 4_000;
+/// Until this age, an amibe is patient in the first part, mute in the second.
+const YOUNG: u64 = 1_000;
 /// The code is first read here: no founder is left.
 const START: u64 = 5_000;
 const ENDS: [u64; 4] = [START, 10_000, 15_000, 20_000];
@@ -26,6 +28,7 @@ fn main() {
     };
     let first = number(120_000);
     let seeds: Vec<u64> = (first..first + number(30)).collect();
+    let part = number(1);
     println!(
         "{} colonies, {SIGNALS} signals, {} steps (seeds from {first})",
         seeds.len(),
@@ -33,15 +36,17 @@ fn main() {
     );
     println!("\nfood: chance of the same signal, %");
     println!(
-        "{:<34}{:^20}{:^28}{:^28}{:>10}{:>10}",
+        "{:<34}{:^20}{:^28}{:^28}{:>10}{:>10}{:>11}{:>8}",
         "",
         "two amibes together",
         "colony now and at 5000",
         "now and another at 5000",
         "food/1k",
-        "newborns"
+        "newborns",
+        "same main",
+        "silent"
     );
-    let run = |name: &str, size: usize, memory: f32, patience: u64| {
+    let run = |name: &str, size: usize, memory: f32, restraint: Restraint| {
         let colony = Commons {
             size,
             physiology: Physiology {
@@ -53,10 +58,18 @@ fn main() {
             cost: 0.02,
             limit: ENDS[3],
             turnover: Some(LIFESPAN / size as u64),
-            patience,
+            restraint,
             land: Land::default(),
         };
-        let colonies = in_parallel(&seeds, |&seed| colony.live(seed));
+        let mut colonies = in_parallel(&seeds, |&seed| colony.live(seed));
+        let silent = silent(&colonies);
+        if part != 1 {
+            // Codes are read from adults only: otherwise, silencing the young would also remove them from
+            // what is measured.
+            for speaker in colonies.iter_mut().flatten() {
+                speaker.said.retain(|(age, ..)| *age > YOUNG);
+            }
+        }
         print!("{name:<34}");
         for end in [ENDS[0], ENDS[1], ENDS[3]] {
             let together = colonies.iter().filter_map(|c| alike(c, true, true, end));
@@ -76,33 +89,55 @@ fn main() {
             );
         }
         println!(
-            "{:>10.1}{:>9.0}%",
+            "{:>10.1}{:>9.0}%{:>10.0}%{:>7.0}%",
             mean(feeding(&colonies).into_iter()),
-            newborns(&colonies, &colony)
+            newborns(&colonies, &colony),
+            100.0 * mean(faithful(&colonies).into_iter().flatten()),
+            100.0 * silent
         );
         colonies
     };
-    let base = run("as before (8, memory 0.3)", 8, 0.3, 0);
-    let listening = run("listens first", 8, 0.3, 1_000);
-    let slow = run("slower memory (0.1)", 8, 0.1, 0);
-    let both = run("slower memory, listens first", 8, 0.1, 1_000);
-    let crowd = run("16 amibes", 16, 0.3, 0);
-    let slow_crowd = run("16, slower memory", 16, 0.1, 0);
-    let all = run("16, slower memory, listens first", 16, 0.1, 1_000);
-    let conditions = [
-        ("as before", &base),
-        ("listens first", &listening),
-        ("slower memory", &slow),
-        ("slower, listens first", &both),
-        ("16 amibes", &crowd),
-        ("16, slower memory", &slow_crowd),
-        ("16, slower, listens first", &all),
-    ];
+    // As much silence as the mute young, whatever the age. Chosen on practice seeds.
+    const QUIET: Restraint = Restraint::Quiet(0.33);
+    let (never, patient, mute) = (
+        Restraint::Never,
+        Restraint::Patient(YOUNG),
+        Restraint::Mute(YOUNG),
+    );
+    let plan = match part {
+        1 => vec![
+            ("as before (8, memory 0.3)", 8, 0.3, never),
+            ("listens first", 8, 0.3, patient),
+            ("slower memory (0.1)", 8, 0.1, never),
+            ("slower memory, listens first", 8, 0.1, patient),
+            ("16 amibes", 16, 0.3, never),
+            ("16, slower memory", 16, 0.1, never),
+            ("16, slower memory, listens first", 16, 0.1, patient),
+        ],
+        _ => vec![
+            ("as before (8, memory 0.3)", 8, 0.3, never),
+            ("mute young", 8, 0.3, mute),
+            ("slower memory (0.1)", 8, 0.1, never),
+            ("slower memory, mute young", 8, 0.1, mute),
+            ("slower memory, all quieter", 8, 0.1, QUIET),
+            ("16, slower memory", 16, 0.1, never),
+            ("16, slower memory, mute young", 16, 0.1, mute),
+        ],
+    };
+    // Pairs to compare, by rank in the plan.
+    let pairs = match part {
+        1 => vec![(1, 0), (2, 0), (3, 2), (4, 0), (5, 2), (6, 5)],
+        _ => vec![(1, 0), (2, 0), (3, 2), (4, 2), (3, 4), (5, 2), (6, 5)],
+    };
+    let conditions: Vec<(&str, Colonies)> = plan
+        .into_iter()
+        .map(|(name, size, memory, restraint)| (name, run(name, size, memory, restraint)))
+        .collect();
 
     println!(
         "\npoison: two together at 5000, 20000; colony now and at 5000; now and another; at 20000"
     );
-    for (name, colonies) in conditions {
+    for (name, colonies) in &conditions {
         let together = |end| mean(colonies.iter().filter_map(|c| alike(c, false, false, end)));
         println!(
             "  {name:<30}{:>6.0}{:>6.0}{:>10.0}{:>6.0}",
@@ -112,31 +147,32 @@ fn main() {
             mean(others(colonies, false, ENDS[3]).into_iter().flatten())
         );
     }
-    println!(
-        "\nfood signals that are the main one of the colony at that time, by age of the speaker"
-    );
-    println!(
-        "  {:<30}{:>8}{:>10}{:>10}{:>8}",
-        "", "1-300", "301-1000", "1001-2000", "2001 on"
-    );
-    for (name, colonies) in conditions {
-        print!("  {name:<30}");
-        for (from, to) in [(1, 300), (301, 1_000), (1_001, 2_000), (2_001, LIFESPAN)] {
-            print!("{:>7.0}% ", 100.0 * conform(colonies, from, to));
+    if part == 1 {
+        println!(
+            "\nfood signals that are the main one of the colony at that time, by age of the speaker"
+        );
+        println!(
+            "  {:<30}{:>8}{:>10}{:>10}{:>8}",
+            "", "1-300", "301-1000", "1001-2000", "2001 on"
+        );
+        for (name, colonies) in &conditions {
+            print!("  {name:<30}");
+            for (from, to) in [(1, 300), (301, 1_000), (1_001, 2_000), (2_001, LIFESPAN)] {
+                print!("{:>7.0}% ", 100.0 * conform(colonies, from, to));
+            }
+            println!();
         }
-        println!();
     }
-    println!("\ncolonies where the first does better, mean difference:");
+    println!("\ncolonies where the first does better, mean difference and its 95% margin:");
     println!(
-        "  {:<34}{:>18}{:>18}{:>18}{:>18}",
+        "  {:<34}{:>22}{:>22}{:>22}{:>22}",
         "", "together, 20000", "kept at 10000", "kept at 20000", "food/1k"
     );
-    duel("listens first / before", &listening, &base);
-    duel("slower memory / before", &slow, &base);
-    duel("slower: listens first / not", &both, &slow);
-    duel("16 / 8", &crowd, &base);
-    duel("slower memory: 16 / 8", &slow_crowd, &slow);
-    duel("16, slower: listens first / not", &all, &slow_crowd);
+    for (a, b) in pairs {
+        let ((a_name, a), (b_name, b)) = (&conditions[a], &conditions[b]);
+        println!("  {a_name} / {b_name}");
+        duel(a, b);
+    }
 }
 
 /// Chance that a signal of the colony at step `end` is one of its own at the start.
@@ -152,6 +188,29 @@ fn others(colonies: &Colonies, food: bool, end: u64) -> Vec<Option<f64>> {
     pairs
         .map(|(c, other)| Some(same(&habit(other, food, START)?, &habit(c, food, end)?)))
         .collect()
+}
+
+/// The signal a colony leaves most for food.
+fn main_signal(colony: &[Speaker], end: u64) -> Option<usize> {
+    let habit = habit(colony, true, end)?;
+    (0..SIGNALS).max_by(|&a, &b| habit[a].total_cmp(&habit[b]))
+}
+
+/// Colonies whose main signal for food is the same at the end as at the start: 1 or 0.
+fn faithful(colonies: &Colonies) -> Vec<Option<f64>> {
+    let same = |c: &Vec<Speaker>| {
+        let same = main_signal(c, START)? == main_signal(c, ENDS[3])?;
+        Some(f64::from(u8::from(same)))
+    };
+    colonies.iter().map(same).collect()
+}
+
+/// Share of touches after which nothing was left.
+fn silent(colonies: &Colonies) -> f64 {
+    let all = || colonies.iter().flatten();
+    let said: usize = all().map(|s| s.said.len()).sum();
+    let touched: usize = all().map(|s| s.life.eaten.len()).sum();
+    1.0 - said as f64 / touched as f64
 }
 
 /// Food touched per 1,000 steps by each colony, all lives together.
@@ -178,10 +237,7 @@ fn conform(colonies: &Colonies, from: u64, to: u64) -> f64 {
     let mut each = Vec::new();
     for end in ENDS {
         for colony in colonies {
-            let Some(habit) = habit(colony, true, end) else {
-                continue;
-            };
-            let main = (0..SIGNALS).max_by(|&a, &b| habit[a].total_cmp(&habit[b]));
+            let main = main_signal(colony, end);
             for speaker in colony {
                 let window = (end - WINDOW + 1).saturating_sub(speaker.born)
                     ..=end.saturating_sub(speaker.born);
@@ -201,8 +257,8 @@ fn mean(all: impl Iterator<Item = f64>) -> f64 {
     sum / count
 }
 
-fn duel(name: &str, a: &Colonies, b: &Colonies) {
-    print!("  {name:<34}");
+fn duel(a: &Colonies, b: &Colonies) {
+    print!("  {:<34}", "");
     let together = |all: &Colonies| -> Vec<Option<f64>> {
         all.iter().map(|c| alike(c, true, true, ENDS[3])).collect()
     };
@@ -221,9 +277,12 @@ fn duel(name: &str, a: &Colonies, b: &Colonies) {
             .collect();
         let wins = gaps.iter().filter(|gap| **gap > 0.0).count();
         let losses = gaps.iter().filter(|gap| **gap < 0.0).count();
+        let average = mean(gaps.iter().copied());
+        let spread = mean(gaps.iter().map(|gap| (gap - average).powi(2)));
+        let margin = 1.96 * (spread / (gaps.len() as f64 - 1.0)).sqrt();
         print!(
-            "{:>18}",
-            format!("{wins}-{losses} ({:+.1})", mean(gaps.into_iter()))
+            "{:>22}",
+            format!("{wins}-{losses} ({average:+.1} ±{margin:.1})")
         );
     }
     println!();
