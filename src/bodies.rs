@@ -1273,6 +1273,18 @@ mod tests {
     }
 
     #[test]
+    fn what_an_amibe_devoted_itself_to_adds_up_over_its_life() {
+        let (members, _) = trading(TRADES).live(1);
+        for (member, shares) in members.iter().zip([S, M, D, D]) {
+            assert!(member.age > 100);
+            assert_eq!(
+                member.devoted,
+                shares.map(|share| share * member.age as f32)
+            );
+        }
+    }
+
+    #[test]
     fn a_body_goes_where_its_nose_pushes() {
         let world = trading(TRADES);
         let mut cells = row(&world);

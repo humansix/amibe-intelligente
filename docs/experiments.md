@@ -1078,7 +1078,8 @@ mix it found (sensing, moving, digesting: 15, 25, 60% and 10, 35, 55%), and the 
 first version compared bodies only with generalists at 33, 33, 33%, which are far from the best.
 
 Lean land, gain 1.5, 200 worlds per condition. "Three trades" is the part of bodies in which, at the end, each trade
-takes more than half of somebody. Shares are means over the steps lived.
+takes more than half of somebody. Shares are means over the steps lived, so
+those who live longer count more: without sharing, noses and movers keep their trades but die first.
 
 | | Alive | Steps lived | Three trades | Sensing, moving, digesting |
 |---|---|---|---|---|
@@ -1134,8 +1135,8 @@ a body whose cells all have the same good mix does as well (-0.9 ±3.2).
 - **The brake must reach the whole body.** Felt by touch only, it lets most bodies miss a trade.
 - **The division follows the land.** Over a life, the rule devotes 46% to digesting on the lean land and 20% on the rich
   one. It also follows the seasons: on the rich land, the review read 14% at the end of plenty and 25% at the end of
-  famine. But this brings no measured gain in survival: a constant leaning is never worse,
-  on these two lands or, in the review, on the middle one.
+  famine. But this brings no measured gain in survival: a constant leaning is never worse, on these two
+  lands or, in the review, on the middle one.
 - **On the lean land, trades need nerves to survive.** On the rich one, bodies live without them. That trades need
   shared energy is so by construction: noses and movers digest nothing.
 

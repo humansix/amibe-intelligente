@@ -77,8 +77,8 @@ cargo test
   seeing each other. A herd that sees where its members are and go does as well, and where food is small and scattered,
   a body is a handicap (58% against 95%).
 - **Trades**: the cells of a body, alike at birth, share out sensing, moving and digesting by a local rule. Where food is
-  scarcest, 64% of them live (89% if trades are given at birth), against 47% of the best loners and no undivided body.
-  Where food is less scarce, dividing labour brings little.
+  scarcest, 64% of them live (89% if trades are given at birth), against 47% of the best loners tried and none of the
+  undivided bodies tried. Where food is less scarce, dividing labour brings little, or costs.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments
