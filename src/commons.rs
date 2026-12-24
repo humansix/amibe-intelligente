@@ -493,6 +493,9 @@ mod tests {
         assert_eq!(senses.len(), marks.len());
         assert_eq!(patches[0].items.len(), colony.land.items);
         assert_eq!(amibe.speaker.said.len(), amibe.speaker.life.eaten.len());
+        let spent = sociable().initial_energy - amibe.engine.energy[0];
+        let expected = colony.cost * marks.len() as f32;
+        assert!((spent - expected).abs() < 1e-3, "each signal costs energy");
         for item in &patches[0].items {
             let (x, y) = colony.land.toward(patches[0].centre, *item);
             assert!(x.hypot(y) <= colony.land.patch_radius + 1e-3);
