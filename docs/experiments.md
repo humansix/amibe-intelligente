@@ -1024,3 +1024,135 @@ version of this text said that a body needs no pilot, after a test with sharing 
 ```sh
 cargo run --release --example bodies   # about a minute; first seed and number of worlds as arguments
 ```
+
+## 14. Can cells that start alike divide labour within a body?
+
+**Trades.** Each amibe devotes itself to sensing, moving and digesting, in shares that add up to 1. A share gives a
+capacity of `(3 × share)^gain`: 1 for a generalist, 0 for one that does nothing of it, and with a gain of 1.5, 5.2 for
+one that does nothing else.
+
+- Sensing: the area in which it smells.
+- Moving: how fast it pulls. A body moves at the mean of what its members pull, and carries those that do not.
+- Digesting: the energy drawn from a meal.
+
+**What crosses a body.** Energy, as in experiment 13; meals, digested by all, each its part; and through nerves, the
+pushes of all the compounds and the news of a meal. At this news, each links the meal to what itself has just smelled:
+so a nose that never eats can learn what food smells like. Bodies of generalists have the same exchanges.
+
+**The rule.** All start as generalists, but for a random 5%. At each step, an amibe devotes itself a little less to what
+the others do (the brake, which spreads through the whole body like a chemical), and a little more to digesting when it
+has less energy than at birth, less when it has more (hunger). Nobody is told its trade, but the rule is ours.
+
+**Conditions**, on small food only, 200 worlds of 16 amibes in 4 groups, 6,000 steps:
+
+- Each on its own; body of generalists.
+- Trades given: one senses, one moves, two digest. It is, with a near variant, the best of 15 divisions tried. Also
+  without nerves, without sharing, and in a herd, which exchanges the same at any distance but cannot carry anybody.
+- The rule; with a brake felt by touch only; without hunger; without brake; with habit alone (each does more of what
+  it does most, blind to the others); with a constant leaning to digestion instead of hunger; in a herd.
+
+**Lands.** Lean, with 25 places for food; rich, with 80. A middle one, with 50, serves to vary the gain.
+
+**Settled on practice seeds** (169000 to 169139). A first rule, with a brake felt by touch only and a taste for habit,
+gave all three trades to 40 to 65% of the bodies: two amibes that do not touch cannot know that they do the same.
+
+**Predictions**, set before the official seeds (170000 to 170199). Predictions 5 to 8 bear on conditions never run
+before. In points of survival, on the lean land unless stated otherwise:
+
+1. At most 5% of the generalists in bodies live. Trades given do at least 50 points better than each on its own.
+2. The rule gives all three trades to at least 95% of the bodies. It does at least 40 points better than generalists,
+   but at least 5 points worse than trades given.
+3. With a brake felt by touch only, less than 35% of the bodies have the three trades, and it does at least 10 points
+   worse than the rule.
+4. Without hunger, the rule does at least 20 points worse.
+5. Trades given are worth at least 40 points less without nerves, without sharing, or in a herd.
+6. A constant leaning to digestion does as well as hunger, within 10 points.
+7. On the rich land, the rule devotes at least 5 points less to digesting than on the lean one.
+8. On the middle land, trades given do at least 40 points better than generalists even with a gain of 1, when devoting
+   oneself brings nothing by itself.
+
+### Results
+
+An independent review added three conditions, with no prediction: loners and bodies whose cells all have the best single
+mix it found (sensing, moving, digesting: 15, 25, 60% and 10, 35, 55%), and the rule started from the trades given. The
+first version compared bodies only with generalists at 33, 33, 33%, which are far from the best.
+
+Lean land, gain 1.5, 200 worlds per condition. "Three trades" is the part of bodies in which, at the end, each trade
+takes more than half of somebody. Shares are means over the steps lived, so
+those who live longer count more: without sharing, noses and movers keep their trades but die first.
+
+| | Alive | Steps lived | Three trades | Sensing, moving, digesting |
+|---|---|---|---|---|
+| Each on its own, generalist | 9% | 3,111 | 0% | 33, 33, 33% |
+| Each on its own, best mix | 47% | 4,592 | 0% | 15, 25, 60% |
+| Body of generalists | 0% | 2,508 | 0% | 33, 33, 33% |
+| Body, best single mix | 0% | 3,218 | 0% | 10, 35, 55% |
+| **Trades given** | **89%** | 5,919 | 100% | 25, 25, 50% |
+| Trades given, no nerves | 0% | 3,507 | 100% | 25, 25, 50% |
+| Trades given, no sharing | 0% | 2,786 | 100% | 15, 15, 70% |
+| Trades given, herd | 12% | 4,355 | 100% | 25, 25, 50% |
+| **The rule** | **64%** | 5,500 | 100% | 27, 27, 46% |
+| The rule, from trades given | 78% | 5,837 | 100% | 27, 27, 46% |
+| Brake by touch only | 32% | 3,854 | 4% | 20, 35, 45% |
+| No hunger | 20% | 4,011 | 100% | 32, 34, 34% |
+| No brake | 0% | 2,007 | 0% | 7, 7, 87% |
+| Habit alone | 28% | 3,529 | 43% | 30, 34, 36% |
+| Leaning instead of hunger | 77% | 5,763 | 100% | 25, 25, 49% |
+| The rule, herd | 6% | 3,910 | 100% | 26, 27, 47% |
+
+Differences in points of survival, with 95% margins:
+
+| Lean land | Trades given | The rule |
+|---|---|---|
+| Against loners with the best mix | **+41.8 ±2.0** | **+17.3 ±2.3** |
+| Against bodies of generalists, or with the best single mix | +88.9 ±1.9 | +64.4 ±2.1 |
+
+Against the rule, a brake by touch does -32.9 ±3.2, no hunger -44.6 ±3.0, a leaning +12.9 ±2.9.
+
+On the middle land, survival by gain:
+
+| | 1 | 1.25 | 1.5 | 2 |
+|---|---|---|---|---|
+| Each on its own, best mix | **96%** | 97% | 98% | 98% |
+| Body, best single mix | 63% | 83% | 95% | 98% |
+| Trades given | 62% | 99% | 100% | 100% |
+| The rule | 32% | 97% | 100% | 100% |
+
+Generalists live there at 54% on their own and 3% in bodies. On the rich land, nearly all live in most conditions.
+
+Seven predictions hold. **The sixth fails:** on the lean land, a constant leaning to digestion does 12.9 points better
+than hunger, not within 10. The eighth holds as a number, but does not show that dividing labour pays with a gain of 1:
+a body whose cells all have the same good mix does as well (-0.9 ±3.2).
+
+### What this shows
+
+- **Amibes that start alike divide labour by a local rule**, with nobody to give them their trade. On the lean land they
+  come close to the division found by hand: one senses, one moves, two digest.
+- **Where food is scarcest and devoting oneself pays, divided bodies live better than the best loners tried**, and
+  undivided bodies do not live at all. In experiment 13, food small and scattered was where bodies did worst.
+- **Elsewhere, division brings little or costs.** On the middle land, loners with a good mix do as well or nearly, and
+  much better when devoting oneself does not pay (gain of 1).
+- **The brake must reach the whole body.** Felt by touch only, it lets most bodies miss a trade.
+- **The division follows the land.** Over a life, the rule devotes 46% to digesting on the lean land and 20% on the rich
+  one. It also follows the seasons: on the rich land, the review read 14% at the end of plenty and 25% at the end of
+  famine. But this brings no measured gain in survival: a constant leaning is never worse, on these two
+  lands or, in the review, on the middle one.
+- **On the lean land, trades need nerves to survive.** On the rich one, bodies live without them. That trades need
+  shared energy is so by construction: noses and movers digest nothing.
+
+### What this does not show
+
+- That amibes invented this rule: it is ours, and so are the three trades, the exchanges and what each of them brings.
+  Nothing here evolves.
+- That trades are better than a herd in general. A herd fails here because it cannot carry those that do not move, which
+  is so by construction.
+- That the mixes and the rule are the best possible. The rule does worse than trades given at birth; about half of the
+  gap goes when it starts from them, so the time it takes to divide labour is only a part.
+- That a body repairs itself when a cell dies: it was not tested.
+- Anything about prey, other sizes of bodies or more trades.
+
+### Run it again
+
+```sh
+cargo run --release --example trades   # about 75 s; first seed and number of worlds as arguments
+```

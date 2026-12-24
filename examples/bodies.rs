@@ -55,6 +55,7 @@ fn main() {
             physiology: sociable(),
             limit: 6_000,
             pasture,
+            trades: None,
         };
         let tied = |tie, sharing| Bodies {
             tie,

@@ -8,7 +8,7 @@ use std::f32::consts::TAU;
 use rand::prelude::*;
 
 use crate::body::Physiology;
-use crate::engine::{Engine, MAX_SCENTS, SIZE, Sense, What};
+use crate::engine::{Engine, Lesson, MAX_SCENTS, SIZE, Sense, What};
 
 /// Scents of small food and of prey.
 const FOOD: usize = 0;
@@ -63,6 +63,43 @@ pub struct Bodies {
     pub physiology: Physiology,
     pub limit: u64,
     pub pasture: Pasture,
+    /// Without trades, all amibes do everything alike.
+    pub trades: Option<Trades>,
+}
+
+/// What an amibe devotes itself to: sensing, moving and digesting, in shares that add up to 1.
+pub type Shares = [f32; 3];
+pub const SENSING: usize = 0;
+pub const MOVING: usize = 1;
+pub const DIGESTING: usize = 2;
+const GENERALIST: Shares = [1.0 / 3.0; 3];
+
+/// How amibes divide labour, and what crosses from one member of a group to another.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Trades {
+    /// A share gives the capacity `(3 * share)^gain`: 1 for a generalist. Above 1, devoting oneself pays.
+    pub gain: f32,
+    /// Shares at birth, by rank in the group. Generalists if empty.
+    pub born: &'static [Shares],
+    pub calling: Option<Calling>,
+    /// Do pushes and the news of meals cross? With `sharing`, meals are digested together too.
+    pub nerves: bool,
+}
+
+/// A local rule by which an amibe changes its shares.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Calling {
+    pub rate: f32,
+    /// Taste for what it already does.
+    pub habit: f32,
+    /// Distaste for what others do.
+    pub brake: f32,
+    /// Does the brake spread to the whole circle, or only to those it is stuck to?
+    pub spreads: bool,
+    /// Taste for digesting when hungry, and distaste when well fed.
+    pub hunger: f32,
+    /// Taste for digesting, hungry or not.
+    pub leaning: f32,
 }
 
 /// What does not depend on the amibes.
@@ -104,6 +141,10 @@ pub struct Member {
     pub accompanied: u64,
     /// Energy received from the others.
     pub received: f32,
+    /// What it devoted itself to when it died, or at the end.
+    pub shares: Shares,
+    /// Sum of its shares over the steps it lived.
+    pub devoted: Shares,
 }
 
 struct Cell {
@@ -114,6 +155,7 @@ struct Cell {
     bonds: Vec<usize>,
     /// Displacement since the last stretch of 50 steps.
     stretch: (f32, f32),
+    shares: Shares,
     member: Member,
 }
 
@@ -209,6 +251,9 @@ impl Bodies {
             }
             self.eat(&mut cells, &mut foods, step, &mut senses);
             caught += self.hunt(&mut cells, &mut preys, &mut senses);
+            if self.trades.is_some() {
+                self.digest(&mut cells, &mut senses);
+            }
             for (cell, senses) in cells.iter_mut().zip(&senses) {
                 if !cell.member.died {
                     cell.engine.step(senses);
@@ -217,6 +262,7 @@ impl Bodies {
             if self.sharing {
                 self.share(&mut cells);
             }
+            self.follow_callings(&mut cells);
             self.count(&mut cells, step);
             if cells.iter().all(|cell| cell.member.died) {
                 break;
@@ -254,6 +300,7 @@ impl Bodies {
                     rng,
                     bonds: Vec::new(),
                     stretch: (0.0, 0.0),
+                    shares: self.shares_at_birth(seed, i),
                     member: Member::default(),
                 }
             })
@@ -272,6 +319,7 @@ impl Bodies {
     /// Where each amibe pulls, then where bonds and collisions let it go, and whom it sticks to there.
     fn walk(&self, cells: &mut [Cell]) {
         let land = &self.pasture;
+        let nerves = self.nerves(cells);
         let mut pulls = Vec::with_capacity(cells.len());
         for i in 0..cells.len() {
             let mut pull = (0.0, 0.0);
@@ -300,7 +348,7 @@ impl Bodies {
             let wander = cell.rng.random_range(-WANDER..WANDER);
             let (sin, cos) = (cell.heading + wander).sin_cos();
             pull = (pull.0 + cos, pull.1 + sin);
-            for (place, force) in cell.engine.pushes.iter().enumerate() {
+            for (place, force) in nerves[i].iter().enumerate() {
                 let (sin, cos) = angle(place).sin_cos();
                 pull.0 += STEERING * force * cos;
                 pull.1 += STEERING * force * sin;
@@ -324,7 +372,20 @@ impl Bodies {
             .collect();
         for &i in &alive {
             let (sin, cos) = pulls[i].1.atan2(pulls[i].0).sin_cos();
-            moved[i] = (SPEED * cos, SPEED * sin);
+            let speed = SPEED * self.capacity(&cells[i], MOVING);
+            moved[i] = (speed * cos, speed * sin);
+        }
+        if self.trades.is_some() && self.tie == Tie::Bond {
+            // Those who do not move are carried: a body goes at the mean of what its members do.
+            for body in bodies(cells) {
+                let count = body.len() as f32;
+                let mean = body.iter().fold((0.0, 0.0), |mean, &i| {
+                    (mean.0 + moved[i].0 / count, mean.1 + moved[i].1 / count)
+                });
+                for i in body {
+                    moved[i] = mean;
+                }
+            }
         }
         for _ in 0..SETTLING {
             for (rank, &i) in alive.iter().enumerate() {
@@ -381,6 +442,11 @@ impl Bodies {
             (FOOD, foods, land.food_range),
             (PREY, preys, land.prey_range),
         ] {
+            // Its capacity is the area it can smell.
+            let range = range * self.capacity(cell, SENSING).sqrt();
+            if range == 0.0 {
+                continue;
+            }
             for item in items.iter().filter(|item| item.here) {
                 let (x, y) = land.toward(cell.at, item.at);
                 // Beyond, it is too faint to matter.
@@ -455,19 +521,7 @@ impl Bodies {
     /// Those who have more give to those who have less, a little at each step.
     fn share(&self, cells: &mut [Cell]) {
         const RATE: f32 = 0.05;
-        let groups = match self.tie {
-            Tie::Bond => bodies(cells),
-            _ => {
-                let all: Vec<usize> = (0..cells.len()).collect();
-                let groups = all.chunks(self.group);
-                groups
-                    .map(|group| {
-                        let alive = group.iter().copied();
-                        alive.filter(|&i| !cells[i].member.died).collect()
-                    })
-                    .collect()
-            }
-        };
+        let groups = self.circles(cells);
         for group in groups.iter().filter(|group| group.len() > 1) {
             let energy = |i: usize| cells[i].engine.energy.iter().sum::<f32>();
             let each: Vec<f32> = group.iter().map(|&i| energy(i)).collect();
@@ -479,6 +533,128 @@ impl Bodies {
                 }
                 cells[i].member.received += received.max(0.0);
             }
+        }
+    }
+
+    fn shares_at_birth(&self, seed: u64, i: usize) -> Shares {
+        let Some(trades) = self.trades else {
+            return GENERALIST;
+        };
+        let mut shares = match trades.born {
+            [] => GENERALIST,
+            born => born[i % self.group % born.len()],
+        };
+        if trades.calling.is_some() {
+            // Nobody is born quite like another. A generator of its own leaves all the rest unchanged.
+            let mut rng = StdRng::seed_from_u64(seed * 10_000 + 5_000 + i as u64);
+            for share in &mut shares {
+                *share *= rng.random_range(0.95..1.05);
+            }
+            let sum: f32 = shares.iter().sum();
+            shares = shares.map(|share| share / sum);
+        }
+        shares
+    }
+
+    fn capacity(&self, cell: &Cell, trade: usize) -> f32 {
+        self.trades
+            .map_or(1.0, |trades| (3.0 * cell.shares[trade]).powf(trades.gain))
+    }
+
+    /// Who exchanges with whom: the living, body by body, or group by group without bonds.
+    fn circles(&self, cells: &[Cell]) -> Vec<Vec<usize>> {
+        if self.tie == Tie::Bond {
+            return bodies(cells);
+        }
+        let all: Vec<usize> = (0..cells.len()).collect();
+        let alive = |group: &[usize]| {
+            let alive = group.iter().copied();
+            alive.filter(|&i| !cells[i].member.died).collect()
+        };
+        all.chunks(self.group).map(alive).collect()
+    }
+
+    /// What pushes each amibe: its own compounds, and with nerves those of its whole circle.
+    fn nerves(&self, cells: &[Cell]) -> Vec<[f32; SIZE]> {
+        let mut pushes: Vec<_> = cells.iter().map(|cell| cell.engine.pushes).collect();
+        if self.trades.is_some_and(|trades| trades.nerves) {
+            for circle in self.circles(cells) {
+                let sum = std::array::from_fn(|place| {
+                    circle.iter().map(|&i| cells[i].engine.pushes[place]).sum()
+                });
+                for i in circle {
+                    pushes[i] = sum;
+                }
+            }
+        }
+        pushes
+    }
+
+    /// Meals are digested by all those who share, each its part, or else by the one that touched them. The
+    /// news crosses with nerves: each links it to what itself has just smelled.
+    fn digest(&self, cells: &mut [Cell], senses: &mut [Vec<Sense>]) {
+        const NEWS: f32 = 0.5;
+        let gain = self.physiology.food_gain;
+        for circle in self.circles(cells) {
+            for &eater in &circle {
+                let all = senses[eater].len();
+                senses[eater].retain(|sense| sense.what != What::Food);
+                for _ in senses[eater].len()..all {
+                    let one = [eater];
+                    let guests: &[usize] = if self.sharing { &circle } else { &one };
+                    for &i in guests {
+                        let part = gain * self.capacity(&cells[i], DIGESTING) / guests.len() as f32;
+                        for compound in &mut cells[i].engine.energy {
+                            let more = *compound + part / SIZE as f32;
+                            *compound = more.min(self.physiology.max_energy);
+                        }
+                    }
+                    let nerves = self.trades.is_some_and(|trades| trades.nerves);
+                    let told: &[usize] = if nerves { &circle } else { &one };
+                    for &i in told {
+                        let news = Lesson {
+                            outcome: gain,
+                            scents: None,
+                        };
+                        cells[i].engine.listen(news, NEWS);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Each strengthens what it does most, what the others do least, and digestion when hungry.
+    fn follow_callings(&self, cells: &mut [Cell]) {
+        let Some(calling) = self.trades.and_then(|trades| trades.calling) else {
+            return;
+        };
+        let before: Vec<Shares> = cells.iter().map(|cell| cell.shares).collect();
+        let mut others: Vec<Vec<usize>> = cells.iter().map(|cell| cell.bonds.clone()).collect();
+        if calling.spreads {
+            for circle in self.circles(cells) {
+                for &i in &circle {
+                    others[i] = circle.iter().copied().filter(|&j| j != i).collect();
+                }
+            }
+        }
+        let born_with = self.physiology.initial_energy * SIZE as f32;
+        for (cell, others) in cells.iter_mut().zip(others) {
+            if cell.member.died {
+                continue;
+            }
+            let around = others.len().max(1) as f32;
+            let mut taste: Shares = std::array::from_fn(|trade| {
+                let theirs: f32 = others.iter().map(|&j| before[j][trade]).sum();
+                calling.habit * cell.shares[trade] - calling.brake * theirs / around
+            });
+            let energy: f32 = cell.engine.energy.iter().sum();
+            taste[DIGESTING] += calling.leaning + calling.hunger * (1.0 - energy / born_with);
+            let mean: f32 = taste.iter().zip(cell.shares).map(|(t, s)| t * s).sum();
+            for (share, taste) in cell.shares.iter_mut().zip(taste) {
+                *share = (*share * (1.0 + calling.rate * (taste - mean))).max(1e-3);
+            }
+            let sum: f32 = cell.shares.iter().sum();
+            cell.shares = cell.shares.map(|share| share / sum);
         }
     }
 
@@ -498,6 +674,10 @@ impl Bodies {
                 cell.member.accompanied += 1;
             }
             cell.member.age += 1;
+            cell.member.shares = cell.shares;
+            for (devoted, share) in cell.member.devoted.iter_mut().zip(cell.shares) {
+                *devoted += share;
+            }
             cell.member.bonded += u64::from(!cell.bonds.is_empty());
             if step.is_multiple_of(50) {
                 cell.member.crossed += cell.stretch.0.hypot(cell.stretch.1);
@@ -575,6 +755,7 @@ mod tests {
             physiology: sociable(),
             limit: 500,
             pasture: Pasture::default(),
+            trades: None,
         }
     }
 
@@ -882,5 +1063,356 @@ mod tests {
         assert!(total(true, false, |m| m.received) > 100.0);
         let fed = |m: &Member| (m.foods + m.meals) as f32;
         assert!(total(false, true, fed) > 1.05 * total(false, false, fed));
+    }
+
+    const S: Shares = [1.0, 0.0, 0.0];
+    const M: Shares = [0.0, 1.0, 0.0];
+    const D: Shares = [0.0, 0.0, 1.0];
+    const TRADES: Trades = Trades {
+        gain: 1.0,
+        born: &[S, M, D, D],
+        calling: None,
+        nerves: true,
+    };
+
+    fn trading(trades: Trades) -> Bodies {
+        Bodies {
+            sharing: true,
+            trades: Some(trades),
+            ..four(Tie::Bond)
+        }
+    }
+
+    /// Four stuck in a row, by rank: one senses, one moves, two digest.
+    fn row(world: &Bodies) -> Vec<Cell> {
+        let mut cells = world.births(1);
+        for (i, cell) in cells.iter_mut().enumerate() {
+            cell.at = (20.0 + 6.0 * i as f32, 20.0);
+        }
+        world.stick(&mut cells);
+        cells
+    }
+
+    #[test]
+    fn a_generalist_can_do_what_an_amibe_without_trades_can() {
+        for gain in [1.0, 1.5, 2.0] {
+            let world = trading(Trades {
+                gain,
+                born: &[],
+                ..TRADES
+            });
+            let cells = world.births(1);
+            for trade in [SENSING, MOVING, DIGESTING] {
+                assert!((world.capacity(&cells[0], trade) - 1.0).abs() < 1e-5);
+            }
+        }
+        let world = trading(Trades {
+            gain: 2.0,
+            ..TRADES
+        });
+        let cells = world.births(1);
+        let of = |trade| world.capacity(&cells[0], trade);
+        assert_eq!([of(SENSING), of(MOVING), of(DIGESTING)], [9.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn those_who_do_not_move_are_carried_only_if_stuck() {
+        let world = trading(TRADES);
+        let mut cells = row(&world);
+        world.walk(&mut cells);
+        for cell in &cells {
+            // One moves three times as fast as a generalist, for four.
+            assert!((cell.member.walked - 0.75).abs() < 0.01);
+        }
+        let loose = Bodies {
+            tie: Tie::Nothing,
+            ..world
+        };
+        let mut cells = row(&loose);
+        for (i, cell) in cells.iter_mut().enumerate() {
+            cell.at = (20.0 + 30.0 * i as f32, 20.0);
+            cell.bonds.clear();
+        }
+        loose.walk(&mut cells);
+        assert!(cells[1].member.walked > 2.0);
+        assert!(cells[3].member.walked < 0.01);
+        // Nor does a herd carry anybody.
+        let still = Herd {
+            pull: 0.0,
+            follow: 0.0,
+            ..HERD
+        };
+        let herd = Bodies {
+            tie: Tie::Herd(still),
+            ..world
+        };
+        cells[3].member.walked = 0.0;
+        herd.walk(&mut cells);
+        assert!(cells[3].member.walked < 0.01);
+    }
+
+    #[test]
+    fn a_nose_smells_further_and_the_others_nothing() {
+        let world = trading(TRADES);
+        let cells = row(&world);
+        let smells = |i: usize, far: f32| {
+            let food = [Item {
+                at: (cells[i].at.0, cells[i].at.1 + far),
+                here: true,
+            }];
+            let mut senses = Vec::new();
+            world.smell(&cells[i], &food, &[], &mut senses);
+            !senses.is_empty()
+        };
+        assert!(smells(0, 25.0));
+        assert!(!smells(0, 40.0), "three times the area, not the distance");
+        assert!(!smells(1, 1.0) && !smells(2, 1.0));
+        let plain = four(Tie::Bond);
+        let mut senses = Vec::new();
+        let food = [Item {
+            at: (20.0, 45.0),
+            here: true,
+        }];
+        plain.smell(&cells[0], &food, &[], &mut senses);
+        assert!(senses.is_empty(), "too far for a generalist");
+    }
+
+    #[test]
+    fn a_meal_feeds_those_who_share_and_its_news_teaches_the_nose() {
+        let scent = Sense {
+            place: 0,
+            what: What::Scent(FOOD),
+            intensity: 0.8,
+        };
+        // Who eats is the one that moves, and neither smells nor digests.
+        let gained = |sharing, nerves| {
+            let world = Bodies {
+                sharing,
+                ..trading(Trades { nerves, ..TRADES })
+            };
+            let mut cells = row(&world);
+            cells[0].engine.step(&[scent]);
+            let before: Vec<f32> = cells.iter().map(energy).collect();
+            let mut senses = vec![Vec::new(); 4];
+            senses[1].push(meal(1.0, 0.0, 0));
+            world.digest(&mut cells, &mut senses);
+            assert!(senses[1].is_empty(), "eaten once");
+            let gains: Vec<f32> = cells
+                .iter()
+                .zip(before)
+                .map(|(c, b)| energy(c) - b)
+                .collect();
+            (gains, cells[0].engine.meaning(FOOD)[0])
+        };
+        let food = sociable().food_gain;
+        let (gains, meaning) = gained(true, true);
+        for (gain, share) in gains.iter().zip([0.0, 0.0, 0.75, 0.75]) {
+            assert!((gain - share * food).abs() < 0.01, "{gains:?}");
+        }
+        assert!(meaning > 1.0);
+        let (gains, meaning) = gained(false, false);
+        assert_eq!(gains, [0.0; 4], "nobody digests for the one that ate");
+        assert_eq!(meaning, 0.0);
+    }
+
+    #[test]
+    fn nerves_carry_pushes_through_a_body_and_no_further() {
+        let world = trading(TRADES);
+        let mut cells = row(&world);
+        cells[0].engine.pushes[2] = 5.0;
+        cells[1].engine.pushes[2] = 1.0;
+        for bond in std::mem::take(&mut cells[3].bonds) {
+            cells[bond].bonds.retain(|&i| i != 3);
+        }
+        let felt = |world: &Bodies| -> Vec<f32> {
+            let pushes = world.nerves(&cells);
+            pushes.iter().map(|pushes| pushes[2]).collect()
+        };
+        assert_eq!(felt(&world), [6.0, 6.0, 6.0, 0.0]);
+        let numb = trading(Trades {
+            nerves: false,
+            ..TRADES
+        });
+        assert_eq!(felt(&numb), [5.0, 1.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn a_meal_is_capped_and_the_dead_take_no_part() {
+        let world = Bodies {
+            tie: Tie::Herd(HERD),
+            ..trading(TRADES)
+        };
+        let mut cells = row(&world);
+        let full = sociable().max_energy;
+        cells[2].engine.energy = [full; SIZE];
+        cells[3].member.died = true;
+        let before = energy(&cells[3]);
+        let mut senses = vec![Vec::new(); 4];
+        senses[1].push(meal(1.0, 0.0, 0));
+        world.digest(&mut cells, &mut senses);
+        assert_eq!(cells[2].engine.energy, [full; SIZE]);
+        assert_eq!(energy(&cells[3]), before);
+        assert_eq!(world.circles(&cells), [[0, 1, 2]]);
+    }
+
+    #[test]
+    fn a_trade_given_up_can_be_taken_up_again() {
+        let world = trading(Trades {
+            calling: Some(CALLING),
+            ..TRADES
+        });
+        let mut cells = row(&world);
+        for cell in &mut cells {
+            cell.shares = D;
+            cell.engine.energy = [sociable().initial_energy; SIZE];
+        }
+        for _ in 0..500 {
+            world.follow_callings(&mut cells);
+        }
+        assert!(cells.iter().any(|cell| cell.shares[DIGESTING] < 0.5));
+    }
+
+    #[test]
+    fn what_an_amibe_devoted_itself_to_adds_up_over_its_life() {
+        let (members, _) = trading(TRADES).live(1);
+        for (member, shares) in members.iter().zip([S, M, D, D]) {
+            assert!(member.age > 100);
+            assert_eq!(
+                member.devoted,
+                shares.map(|share| share * member.age as f32)
+            );
+        }
+    }
+
+    #[test]
+    fn a_body_goes_where_its_nose_pushes() {
+        let world = trading(TRADES);
+        let mut cells = row(&world);
+        for cell in &mut cells {
+            cell.heading = 0.0;
+        }
+        cells[0].engine.pushes[SIZE / 4] = 1_000.0;
+        let before = cells[1].at;
+        world.walk(&mut cells);
+        let (x, y) = world.pasture.toward(before, cells[1].at);
+        assert!(y > 0.7 && x.abs() < 0.1);
+    }
+
+    #[test]
+    fn meals_count_only_for_what_is_digested_along_a_life() {
+        let lived = |born| {
+            let world = Bodies {
+                size: 16,
+                knowing: true,
+                limit: 4_000,
+                ..trading(Trades { born, ..TRADES })
+            };
+            let one = |seed| world.live(seed).0.iter().map(|m| m.age).sum::<u64>();
+            (0..5).map(one).sum::<u64>()
+        };
+        // Without anybody to digest, a body eats for nothing.
+        assert!(lived(&[S, M, D, D]) as f32 > 1.1 * lived(&[S, M, M, M]) as f32);
+    }
+
+    const CALLING: Calling = Calling {
+        rate: 0.2,
+        habit: 0.0,
+        brake: 1.0,
+        spreads: true,
+        hunger: 0.5,
+        leaning: 0.0,
+    };
+
+    #[test]
+    fn a_calling_depends_on_the_others_and_on_hunger() {
+        // The digestive share of the first after one step, with energy and shares given.
+        let digests = |calling: Calling, energy: f32, others: [Shares; 3]| {
+            let world = trading(Trades {
+                calling: Some(calling),
+                ..TRADES
+            });
+            let mut cells = row(&world);
+            cells[0].shares = GENERALIST;
+            cells[0].engine.energy = [energy; SIZE];
+            for (cell, shares) in cells[1..].iter_mut().zip(others) {
+                cell.shares = shares;
+            }
+            world.follow_callings(&mut cells);
+            let sum: f32 = cells[0].shares.iter().sum();
+            assert!((sum - 1.0).abs() < 1e-5);
+            cells[0].shares[DIGESTING]
+        };
+        let born_with = sociable().initial_energy;
+        let same = GENERALIST[DIGESTING];
+        let even = [GENERALIST; 3];
+        assert!((digests(CALLING, born_with, even) - same).abs() < 1e-5);
+        assert!(digests(CALLING, 1.0, even) > same + 0.01);
+        assert!(digests(CALLING, 2.0 * born_with, even) < same - 0.01);
+        // The mean of the others brakes, however many they are.
+        let braked = same * (1.0 - CALLING.rate * 2.0 / 3.0);
+        assert!((digests(CALLING, born_with, [D; 3]) - braked).abs() < 1e-4);
+        // The first only touches the second.
+        let far = [GENERALIST, D, D];
+        assert!(digests(CALLING, born_with, far) < same - 0.01);
+        let near = Calling {
+            spreads: false,
+            ..CALLING
+        };
+        assert!((digests(near, born_with, far) - same).abs() < 1e-5);
+        let leaning = Calling {
+            leaning: 0.1,
+            ..CALLING
+        };
+        assert!(digests(leaning, born_with, even) > same + 0.001);
+        // Who does more of something does more still.
+        let habit = Calling {
+            habit: 1.0,
+            brake: 0.0,
+            hunger: 0.0,
+            ..CALLING
+        };
+        let world = trading(Trades {
+            calling: Some(habit),
+            ..TRADES
+        });
+        let mut cells = row(&world);
+        cells[0].shares = [0.4, 0.3, 0.3];
+        world.follow_callings(&mut cells);
+        assert!(cells[0].shares[SENSING] > 0.401);
+    }
+
+    #[test]
+    fn alike_at_birth_a_body_ends_up_with_every_trade() {
+        let covered = |calling: Calling| {
+            let world = Bodies {
+                size: 16,
+                limit: 2_000,
+                pasture: Pasture {
+                    foods: 50,
+                    preys: 0,
+                    ..Pasture::default()
+                },
+                ..trading(Trades {
+                    gain: 1.5,
+                    born: &[],
+                    calling: Some(calling),
+                    nerves: true,
+                })
+            };
+            let bodies: Vec<Vec<Member>> = (0..5).map(|seed| world.live(seed).0).collect();
+            let all = bodies.iter().flat_map(|members| members.chunks(4));
+            all.filter(|body| {
+                let done = |trade: usize| body.iter().any(|member| member.shares[trade] > 0.5);
+                (0..3).all(done)
+            })
+            .count()
+        };
+        let count = covered(CALLING);
+        assert!(count >= 18, "{count} out of 20");
+        let still = Calling {
+            rate: 0.0,
+            ..CALLING
+        };
+        assert_eq!(covered(still), 0);
     }
 }
