@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amibe viewer</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f5f5f3; --surface: #ffffff; --ink: #191919; --soft: #666666; --line: #dddddb;
+  --sense: #257de0; --move: #f47230; --digest: #00b894; --famine: #ece6da; --membrane: #e4e8ec;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #101010; --surface: #191919; --ink: #efefef; --soft: #9c9c9c; --line: #333333;
+    --sense: #338ced; --move: #e76624; --digest: #00a888; --famine: #2a261e; --membrane: #2b3036;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 14px; margin: 0 0 8px; }
+p { margin: 0; }
+.soft { color: var(--soft); }
+header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+button, select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; min-height: 36px; cursor: pointer; }
+button[aria-pressed=true] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+:focus-visible { outline: 2px solid var(--sense); outline-offset: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#about { max-width: 75ch; margin: 8px 0 12px; }
+.grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 12px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; min-width: 0; }
+canvas { display: block; width: 100%; }
+#world { aspect-ratio: 1; cursor: pointer; border-radius: 4px; }
+#ring { width: min(100%, 270px); aspect-ratio: 1; margin: 0 auto; }
+#side { display: flex; flex-direction: column; gap: 12px; }
+#status { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 13px; color: var(--soft); }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+.bar { display: flex; gap: 2px; height: 14px; margin: 4px 0; }
+.bar i { border-radius: 2px; min-width: 0; }
+.names { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 13px; font-variant-numeric: tabular-nums; }
+#flow { list-style: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 18px; margin: 0; padding: 0; }
+#flow li { position: relative; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+#flow li + li::before { content: "→"; position: absolute; left: -16px; top: 8px; color: var(--soft); }
+#flow b { display: block; font-size: 14px; }
+#flow .now { display: block; margin-top: 4px; min-height: 2.8em; font-variant-numeric: tabular-nums; }
+#flow li.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+#flow li:not(.on) .now { color: var(--soft); }
+.wide { margin-top: 12px; }
+#time { height: 130px; cursor: crosshair; }
+input[type=range] { display: block; width: calc(100% - 36px); margin: 6px 0 0 36px; accent-color: var(--ink); }
+@media (max-width: 860px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  #flow { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  #flow li + li::before { content: "↓"; left: 12px; top: -20px; }
+  #flow .now { min-height: 0; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 data-t="title"></h1>
+    <div class="row">
+      <div class="row" id="lives" role="group"></div>
+      <button id="language"></button>
+    </div>
+  </header>
+  <p id="about"></p>
+  <div class="grid">
+    <section class="card">
+      <div class="row" style="margin-bottom: 8px"><button id="play"></button><div class="row" id="speeds" role="group"></div></div>
+      <div id="status"></div>
+      <canvas id="world" role="img"></canvas>
+      <div class="legend" id="legend"></div>
+    </section>
+    <div id="side">
+      <section class="card">
+        <div class="row" style="justify-content: space-between">
+          <h2 data-t="inside" style="margin: 0"></h2>
+          <select id="which"></select>
+        </div>
+        <canvas id="ring" role="img"></canvas>
+        <p class="soft" data-t="ringHelp" style="font-size: 13px"></p>
+      </section>
+      <section class="card">
+        <h2 data-t="work"></h2>
+        <div class="bar" id="shares"></div>
+        <div class="names" id="shareNames"></div>
+        <h2 data-t="knows" style="margin-top: 12px"></h2>
+        <p id="knows"></p>
+      </section>
+    </div>
+  </div>
+  <section class="card wide">
+    <h2 data-t="how"></h2>
+    <ol id="flow"></ol>
+  </section>
+  <section class="card wide">
+    <div class="row" style="justify-content: space-between; margin-bottom: 8px">
+      <h2 data-t="chartTitle" style="margin: 0"></h2>
+      <span id="reading" style="font-variant-numeric: tabular-nums"></span>
+    </div>
+    <canvas id="time" role="img"></canvas>
+    <input id="slider" type="range" min="0" step="1">
+  </section>
+</main>
+<script>
+const DATA = /*DATA*/null;
+const TEXT = {
+  en: {
+    title: "Inside the amibes", other: "Français", play: "Play", pause: "Pause", amibe: "Amibe",
+    lives: { trades: "Body that divides labour", alone: "Each on its own", hunt: "Bodies that hunt" },
+    about: {
+      trades: "Food is scarce. Groups of four stick together. All start alike, then each finds a trade: smelling, moving or digesting.",
+      alone: "The same land and the same amibes, but nobody sticks to anybody and each does a little of everything.",
+      hunt: "Large prey can only be caught by three amibes at once. Bodies of four share their energy."
+    },
+    one: "This is one recorded life, not an average.",
+    alive: "Alive", step: "Step", plenty: "Plenty: food grows", famine: "Famine: nothing grows",
+    sense: "Smelling", move: "Moving", digest: "Digesting", food: "Food", prey: "Large prey", bond: "Bond",
+    inside: "One amibe up close", work: "What it does", knows: "What it has learned",
+    ringHelp: "Its 12 compounds, in a ring. The fuller the disc, the more energy. A thick rim: it has just fired. The arrow is where they push.",
+    scents: ["The smell of food", "The smell of large prey"],
+    learned: (scent, n) => n ? `${scent} announces ${n > 0 ? "something good" : "something bad"} (${n > 0 ? "+" : ""}${n}).` : `${scent} means nothing to it yet.`, dead: "It is dead.",
+    how: "From a smell to a meal, for this amibe",
+    flow: [["Smell", "compounds sense food nearby"], ["Talk", "those that fire warn their neighbours"], ["Push", "what a smell means pulls it closer or away"], ["Move", "the pushes add up; a body moves as one"], ["Eat", "a meal gives energy, and teaches"], ["Share", "stuck together, they share meals and energy"]],
+    smells: n => n ? `${n}% at the strongest` : "smells nothing", fires: n => n ? `${n} of 12 fire` : "quiet",
+    pushes: n => n ? `strength ${n}` : "no push: it wanders", moves: n => `${n} per 4 steps`,
+    eats: (now, all) => now ? `just ate (${all} in all)` : `${all} meals so far`,
+    gets: (now, all) => now ? `just got energy (${all} in all)` : `${all} received so far`, noShare: "it shares with nobody",
+    energy: "Energy: ", chartTitle: "Its energy over its life", chart: "Energy of this amibe over its life, in % of the most it can hold. Shaded: famine.",
+    worldLabel: "The land seen from above, with its amibes and its food", slider: "Position in the recording"
+  },
+  fr: {
+    title: "À l'intérieur des amibes", other: "English", play: "Lecture", pause: "Pause", amibe: "Amibe",
+    lives: { trades: "Corps qui se répartit le travail", alone: "Chacune pour soi", hunt: "Corps qui chassent" },
+    about: {
+      trades: "La nourriture est rare. Les amibes sont collées par quatre. Toutes sont pareilles au départ, puis chacune trouve son métier : sentir, avancer ou digérer.",
+      alone: "La même terre et les mêmes amibes, mais personne ne se colle et chacune fait un peu de tout.",
+      hunt: "Les grosses proies ne s'attrapent qu'à trois en même temps. Les corps de quatre partagent leur énergie."
+    },
+    one: "C'est une seule vie enregistrée, pas une moyenne.",
+    alive: "En vie", step: "Pas", plenty: "Abondance : la nourriture pousse", famine: "Famine : rien ne pousse",
+    sense: "Sentir", move: "Avancer", digest: "Digérer", food: "Nourriture", prey: "Grosse proie", bond: "Lien",
+    inside: "Une amibe de près", work: "Ce qu'elle fait", knows: "Ce qu'elle a appris",
+    ringHelp: "Ses 12 composés, en anneau. Plus le disque est plein, plus il a d'énergie. Bord épais : il vient de s'activer. La flèche montre où ils poussent.",
+    scents: ["L'odeur de la nourriture", "L'odeur des grosses proies"],
+    learned: (scent, n) => n ? `${scent} annonce ${n > 0 ? "du bon" : "du mauvais"} (${n > 0 ? "+" : ""}${n}).` : `${scent} ne veut encore rien dire pour elle.`, dead: "Elle est morte.",
+    how: "D'une odeur à un repas, pour cette amibe",
+    flow: [["Sentir", "des composés captent la nourriture proche"], ["Se parler", "ceux qui s'activent préviennent leurs voisins"], ["Pousser", "le sens d'une odeur l'attire ou l'éloigne"], ["Avancer", "les poussées s'ajoutent ; un corps bouge d'un bloc"], ["Manger", "un repas donne de l'énergie, et apprend"], ["Partager", "collées, elles partagent repas et énergie"]],
+    smells: n => n ? `${n} % au plus fort` : "ne sent rien", fires: n => n ? `${n} sur 12 s'activent` : "au calme",
+    pushes: n => n ? `force ${n}` : "aucune : elle erre", moves: n => `${n} en 4 pas`,
+    eats: (now, all) => now ? `vient de manger (${all} en tout)` : `${all} repas jusqu'ici`,
+    gets: (now, all) => now ? `vient d'en recevoir (${all} en tout)` : `${all} reçus jusqu'ici`, noShare: "elle ne partage avec personne",
+    energy: "Énergie : ", chartTitle: "Son énergie au fil de sa vie", chart: "Énergie de cette amibe au fil de sa vie, en % du maximum qu'elle peut contenir. Zone teintée : famine.",
+    worldLabel: "La terre vue de dessus, avec ses amibes et sa nourriture", slider: "Position dans l'enregistrement"
+  }
+};
+// Fields of an amibe in a frame.
+const X = 0, Y = 1, ENERGY = 2, ACTIVE = 3, SMELLS = 4, PUSHES = 5, EXPECTS = 6, SHARES = 7, STUCK = 8, EATEN = 9, RECEIVED = 10;
+const RADIUS = 3, STEPS_PER_SECOND = 40;
+const $ = id => document.getElementById(id);
+let language = navigator.language.startsWith("fr") ? "fr" : "en", T = TEXT[language];
+let life = DATA.lives[0], time = 0, playing = !matchMedia("(prefers-reduced-motion: reduce)").matches, speed = 1, chosen = 0, hover = null;
+let colors = {};
+const readColors = () => {
+  const style = getComputedStyle(document.documentElement);
+  for (const name of ["surface", "ink", "soft", "line", "sense", "move", "digest", "famine", "membrane"]) colors[name] = style.getPropertyValue("--" + name).trim();
+};
+const last = () => life.frames.length - 1;
+const at = i => life.frames[Math.max(0, Math.min(last(), i))];
+const amibe = (i, who) => at(i)[2][who];
+const total = a => a ? Math.max(0, a[ENERGY].reduce((sum, e) => sum + e, 0)) / (12 * life.full) * 100 : 0;
+const stepOf = i => Math.floor(i) * DATA.every + 1;
+const isFamine = step => step % (life.plenty + life.famine) >= life.plenty;
+
+/// Sizes a canvas for the screen, and returns its context with its size in CSS pixels.
+function open(canvas) {
+  const box = canvas.getBoundingClientRect(), ratio = devicePixelRatio || 1;
+  const [w, h] = [Math.round(box.width * ratio), Math.round(box.height * ratio)];
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  const c = canvas.getContext("2d");
+  c.setTransform(ratio, 0, 0, ratio, 0, 0);
+  c.clearRect(0, 0, box.width, box.height);
+  return [c, box.width, box.height];
+}
+const wrap = d => { const side = life.side * 10; return ((d + side / 2) % side + side) % side - side / 2; };
+/// Position between two frames. The land has no edges: it goes round by the shortest way.
+function place(who) {
+  const i = Math.floor(time), a = amibe(i, who), b = amibe(i + 1, who);
+  if (!a) return null;
+  const part = b ? time - i : 0;
+  return [(a[X] + (b ? wrap(b[X] - a[X]) : 0) * part) / 10, (a[Y] + (b ? wrap(b[Y] - a[Y]) : 0) * part) / 10];
+}
+function disc(c, x, y, r) { c.beginPath(); c.arc(x, y, r, 0, 2 * Math.PI); }
+function rim(c, x, y, r, shares, width) {
+  let from = -Math.PI / 2;
+  c.lineWidth = width;
+  ["sense", "move", "digest"].forEach((name, k) => {
+    const to = from + shares[k] / 100 * 2 * Math.PI;
+    if (shares[k] > 1) { c.strokeStyle = colors[name]; c.beginPath(); c.arc(x, y, r, from, to); c.stroke(); }
+    from = to;
+  });
+}
+function drawWorld() {
+  const [c, w] = open($("world")), k = w / life.side, frame = at(Math.floor(time));
+  c.fillStyle = isFamine(stepOf(time)) ? colors.famine : colors.surface;
+  c.fillRect(0, 0, w, w);
+  c.strokeStyle = colors.line; c.lineWidth = 1; c.strokeRect(0.5, 0.5, w - 1, w - 1);
+  c.fillStyle = colors.ink;
+  for (let i = 0; i < frame[0].length; i += 2) {
+    const [x, y, r] = [frame[0][i] / 10 * k, frame[0][i + 1] / 10 * k, 4];
+    c.beginPath(); c.moveTo(x, y - r); c.lineTo(x + r, y); c.lineTo(x, y + r); c.lineTo(x - r, y); c.fill();
+  }
+  c.strokeStyle = colors.ink; c.lineWidth = 2;
+  for (let i = 0; i < frame[1].length; i += 2) {
+    const [x, y, r] = [frame[1][i] / 10 * k, frame[1][i + 1] / 10 * k, 4 * k];
+    c.beginPath();
+    for (let j = 0; j < 6; j++) c.lineTo(x + r * Math.cos(j * Math.PI / 3), y + r * Math.sin(j * Math.PI / 3));
+    c.closePath(); c.stroke();
+  }
+  const places = frame[2].map((_, who) => place(who)), r = RADIUS * k;
+  // Drawn again on the other side when something overlaps an edge.
+  for (const dx of [-w, 0, w]) for (const dy of [-w, 0, w]) {
+    c.save(); c.translate(dx, dy);
+    frame[2].forEach((a, who) => {
+      if (!a) return;
+      const [x, y] = [places[who][0] * k, places[who][1] * k];
+      if (x + dx < -r * 2 || x + dx > w + r * 2 || y + dy < -r * 2 || y + dy > w + r * 2) return;
+      disc(c, x, y, r); c.fillStyle = colors.membrane; c.fill();
+      // Energy, as a disc that shrinks.
+      disc(c, x, y, r * 0.72 * Math.sqrt(total(a) / 100)); c.fillStyle = colors.soft; c.fill();
+      rim(c, x, y, r * 0.88, a[SHARES], Math.max(2, r * 0.24));
+      if (who === chosen) { disc(c, x, y, r + 5); c.strokeStyle = colors.ink; c.lineWidth = 2; c.stroke(); }
+    });
+    c.strokeStyle = colors.ink; c.lineWidth = Math.max(3, r * 0.35);
+    frame[2].forEach((a, who) => a && a[STUCK].forEach(other => {
+      if (!places[other]) return;
+      const [x, y] = places[who], [ox, oy] = places[other];
+      const [ex, ey] = [wrap((ox - x) * 10) / 20, wrap((oy - y) * 10) / 20];
+      c.beginPath(); c.moveTo((x + ex * 0.55) * k, (y + ey * 0.55) * k); c.lineTo((x + ex) * k, (y + ey) * k); c.stroke();
+    }));
+    c.restore();
+  }
+}
+function drawRing() {
+  const [c, w] = open($("ring")), a = amibe(Math.floor(time), chosen), middle = w / 2, far = w * 0.36, r = w * 0.075;
+  const spot = i => [middle + far * Math.cos(i * Math.PI / 6), middle + far * Math.sin(i * Math.PI / 6)];
+  c.strokeStyle = colors.line; c.lineWidth = 2; disc(c, middle, middle, far); c.stroke();
+  if (!a) {
+    c.fillStyle = colors.soft; c.font = "15px system-ui"; c.textAlign = "center"; c.fillText(T.dead, middle, middle); return;
+  }
+  for (let i = 0; i < 12; i++) {
+    const [x, y] = spot(i), on = a[ACTIVE] >> i & 1;
+    if (a[SMELLS][i]) {
+      // What it smells comes from outside.
+      const out = r + 3 + a[SMELLS][i] / 100 * w * 0.05, angle = i * Math.PI / 6;
+      c.strokeStyle = colors.sense; c.lineWidth = 3; c.beginPath();
+      c.moveTo(x + (r + 3) * Math.cos(angle), y + (r + 3) * Math.sin(angle));
+      c.lineTo(x + out * Math.cos(angle), y + out * Math.sin(angle)); c.stroke();
+    }
+    disc(c, x, y, r); c.fillStyle = colors.membrane; c.fill();
+    disc(c, x, y, r * Math.sqrt(Math.max(0, a[ENERGY][i]) / life.full)); c.fillStyle = colors.soft; c.fill();
+    disc(c, x, y, r); c.strokeStyle = on ? colors.ink : colors.line; c.lineWidth = on ? 4 : 1.5; c.stroke();
+  }
+  const [px, py, strength] = push(a);
+  if (strength > 0) {
+    const long = Math.min(1, 0.3 + strength / 100) * w * 0.22, angle = Math.atan2(py, px);
+    const [x, y] = [middle + long * Math.cos(angle), middle + long * Math.sin(angle)];
+    c.strokeStyle = c.fillStyle = colors.move; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(middle, middle); c.lineTo(x, y); c.stroke();
+    c.beginPath(); c.moveTo(x + 10 * Math.cos(angle), y + 10 * Math.sin(angle));
+    for (const side of [2.4, -2.4]) c.lineTo(x + 8 * Math.cos(angle + side), y + 8 * Math.sin(angle + side));
+    c.fill();
+  }
+}
+function push(a) {
+  let [x, y] = [0, 0];
+  a[PUSHES].forEach((p, i) => { x += p * Math.cos(i * Math.PI / 6); y += p * Math.sin(i * Math.PI / 6); });
+  return [x, y, Math.round(Math.hypot(x, y))];
+}
+function drawTime() {
+  const [c, w, h] = open($("time")), left = 44, bottom = h - 20, top = 8, wide = w - left - 8;
+  const steps = life.limit, x = step => left + step / steps * wide, y = e => bottom - e / 100 * (bottom - top);
+  c.fillStyle = colors.famine;
+  for (let s = life.plenty; s < steps; s += life.plenty + life.famine) c.fillRect(x(s), top, x(Math.min(steps, s + life.famine)) - x(s), bottom - top);
+  c.font = "12px system-ui"; c.textBaseline = "middle";
+  for (const e of [0, 50, 100]) {
+    c.strokeStyle = colors.line; c.lineWidth = 1; c.beginPath(); c.moveTo(left, y(e)); c.lineTo(w - 8, y(e)); c.stroke();
+    c.fillStyle = colors.soft; c.textAlign = "right"; c.fillText(e + "%", left - 6, y(e));
+  }
+  for (let s = 0; s <= steps; s += 1000) { c.textAlign = s === steps ? "right" : "center"; c.fillText(s, x(s), h - 7); }
+  c.strokeStyle = colors.ink; c.lineWidth = 2; c.lineJoin = "round"; c.beginPath();
+  for (let i = 0; i <= last(); i++) { const a = amibe(i, chosen); if (!a) break; c.lineTo(x(stepOf(i)), y(total(a))); }
+  c.stroke();
+  const mark = (i, color) => { c.strokeStyle = color; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x(stepOf(i)), top); c.lineTo(x(stepOf(i)), bottom); c.stroke(); };
+  if (hover !== null) mark(hover, colors.soft);
+  mark(time, colors.ink);
+  const i = hover ?? Math.floor(time), a = amibe(i, chosen);
+  $("reading").textContent = `${T.step} ${stepOf(i)} · ${T.energy}${a ? Math.round(total(a)) + " %" : "–"}`;
+}
+function drawText() {
+  const i = Math.floor(time), frame = at(i), a = frame[2][chosen], before = amibe(Math.max(0, i - 8), chosen);
+  const alive = frame[2].filter(Boolean).length;
+  $("status").innerHTML = `<span>${T.step} <b>${stepOf(i)}</b></span><span>${T.alive} <b>${alive}/${frame[2].length}</b></span><span class="soft">${isFamine(stepOf(i)) ? T.famine : T.plenty}</span>`;
+  const shares = a ? a[SHARES] : [0, 0, 0], names = ["sense", "move", "digest"];
+  names.forEach((_, k) => { const s = $("shares").children[k].style; s.flexGrow = shares[k]; s.display = shares[k] ? "" : "none"; });
+  names.forEach((_, k) => $("shareNames").children[k].lastChild.textContent = ` ${shares[k]} %`);
+  $("knows").textContent = !a ? T.dead : a[EXPECTS].slice(0, life.name === "hunt" ? 2 : 1).map((n, k) => T.learned(T.scents[k], n)).join(" ");
+  let now = Array(6).fill([false, "–"]);
+  if (a) {
+    const next = amibe(i + 1, chosen) || a, smell = Math.max(...a[SMELLS]), strength = push(a)[2];
+    const fired = a[ACTIVE].toString(2).split("1").length - 1;
+    const gone = Math.hypot(wrap(next[X] - a[X]), wrap(next[Y] - a[Y])) / 10;
+    const ate = a[EATEN] > before[EATEN], got = a[RECEIVED] > before[RECEIVED];
+    now = [[smell > 0, T.smells(smell)], [fired > 0, T.fires(fired)], [strength > 0, T.pushes(strength)], [gone > 0.4, T.moves(gone.toFixed(1))],
+      [ate, T.eats(ate, a[EATEN])], [got, life.sharing ? T.gets(got, a[RECEIVED]) : T.noShare]];
+  }
+  now.forEach(([on, text], k) => { const li = $("flow").children[k]; li.classList.toggle("on", on); li.lastChild.textContent = text; });
+  $("slider").value = i;
+}
+function draw() { drawWorld(); drawRing(); drawTime(); drawText(); }
+
+function build() {
+  T = TEXT[language]; document.documentElement.lang = language;
+  document.title = T.title;
+  document.querySelectorAll("[data-t]").forEach(e => e.textContent = T[e.dataset.t]);
+  $("language").textContent = T.other;
+  $("about").innerHTML = `${T.about[life.name]} <span class="soft">${T.one}</span>`;
+  $("lives").replaceChildren(...DATA.lives.map(l => button(T.lives[l.name], l === life, () => { life = l; time = 0; chosen = 0; build(); })));
+  $("speeds").replaceChildren(...[0.5, 1, 2, 4, 8].map(s => button(`×${s}`, s === speed, () => { speed = s; build(); })));
+  $("which").replaceChildren(...at(0)[2].map((_, i) => new Option(`${T.amibe} ${i + 1}`, i, false, i === chosen)));
+  $("which").ariaLabel = T.inside;
+  $("play").textContent = playing ? T.pause : T.play;
+  const dot = name => `<span><i class="dot" style="background: var(--${name})"></i>${T[name]}</span>`;
+  $("legend").innerHTML = ["sense", "move", "digest"].map(dot).join("") + `<span>◆ ${T.food}</span>` + (life.name === "hunt" ? `<span>⬡ ${T.prey}</span>` : "") + (life.sharing ? `<span>▬ ${T.bond}</span>` : "");
+  $("shares").innerHTML = ["sense", "move", "digest"].map(n => `<i style="background: var(--${n})"></i>`).join("");
+  $("shareNames").innerHTML = ["sense", "move", "digest"].map(n => `<span><i class="dot" style="background: var(--${n})"></i>${T[n]}<b></b></span>`).join("");
+  $("flow").innerHTML = T.flow.map(([name, text]) => `<li><b>${name}</b>${text}<span class="now"></span></li>`).join("");
+  $("world").ariaLabel = T.worldLabel; $("ring").ariaLabel = T.ringHelp; $("time").ariaLabel = T.chart; $("time").title = T.chart;
+  $("slider").max = last(); $("slider").ariaLabel = T.slider;
+  draw();
+}
+function button(text, pressed, act) {
+  const b = document.createElement("button");
+  b.textContent = text; b.ariaPressed = pressed; b.onclick = act;
+  return b;
+}
+function toggle() { playing = !playing; if (playing && time >= last()) time = 0; $("play").textContent = playing ? T.pause : T.play; }
+$("play").onclick = toggle;
+$("language").onclick = () => { language = language === "fr" ? "en" : "fr"; build(); };
+$("which").onchange = e => { chosen = +e.target.value; draw(); };
+$("slider").oninput = e => { time = +e.target.value; draw(); };
+$("world").onclick = e => {
+  const box = $("world").getBoundingClientRect(), k = life.side / box.width;
+  const [x, y] = [(e.clientX - box.left) * k, (e.clientY - box.top) * k];
+  const far = who => { const p = place(who); return p ? Math.hypot(wrap((p[0] - x) * 10), wrap((p[1] - y) * 10)) : Infinity; };
+  const near = at(0)[2].map((_, who) => who).sort((a, b) => far(a) - far(b))[0];
+  if (far(near) < 120) { chosen = near; $("which").value = near; draw(); }
+};
+const frameUnder = e => {
+  const box = $("time").getBoundingClientRect(), step = (e.clientX - box.left - 44) / (box.width - 52) * life.limit;
+  return Math.max(0, Math.min(last(), Math.round((step - 1) / DATA.every)));
+};
+$("time").onpointermove = e => { hover = frameUnder(e); drawTime(); };
+$("time").onpointerleave = () => { hover = null; drawTime(); };
+$("time").onclick = e => { time = frameUnder(e); draw(); };
+addEventListener("keydown", e => { if (e.key === " " && !["BUTTON", "SELECT", "INPUT"].includes(e.target.tagName)) { e.preventDefault(); toggle(); } });
+addEventListener("resize", draw);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { readColors(); draw(); });
+
+let then = performance.now();
+function tick(now) {
+  const passed = Math.min(0.1, (now - then) / 1000);
+  then = now;
+  if (playing) {
+    time = Math.min(last(), time + passed * speed * STEPS_PER_SECOND / DATA.every);
+    if (time >= last()) toggle();
+    draw();
+  }
+  requestAnimationFrame(tick);
+}
+// #life=hunt&frame=500&language=fr opens the page there, paused.
+const asked = new URLSearchParams(location.hash.slice(1));
+if (asked.has("language")) language = asked.get("language") === "fr" ? "fr" : "en";
+life = DATA.lives.find(l => l.name === asked.get("life")) || life;
+if (asked.has("frame")) { time = Math.min(last(), +asked.get("frame") || 0); playing = false; }
+readColors(); build(); requestAnimationFrame(tick);
+</script>
+</body>
+</html>

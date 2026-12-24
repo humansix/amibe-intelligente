@@ -33,6 +33,7 @@ cargo run --release --example trust            # can an amibe learn whom to list
 cargo run --release --example signals          # can a colony invent its own signals? (1 min)
 cargo run --release --example culture          # does its code outlive those who made it? (1 min)
 cargo run --release --example bodies           # does a body bring more than a group? (1 min)
+cargo run --release --example viewer           # writes target/viewer.html: watch amibes live, in a browser
 cargo run --release --example trades           # can the cells of a body divide labour? (1 min)
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
