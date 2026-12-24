@@ -69,6 +69,8 @@ pub struct Land {
 /// One amibe, from its birth to its death or to the end.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Speaker {
+    /// Order of birth in the colony, from 0.
+    pub number: usize,
     /// Its rank in the colony. A newborn takes the rank of the one it replaces.
     pub rank: usize,
     /// Last step before its birth.
@@ -184,6 +186,7 @@ impl Amibe {
             heading: rng.random_range(0.0..TAU),
             rng,
             speaker: Speaker {
+                number,
                 rank,
                 born,
                 life: Life {
@@ -245,8 +248,8 @@ fn angle(place: usize) -> f32 {
 }
 
 impl Commons {
-    /// Every amibe that lived in the colony, by order of birth. What grows, where and when, depends only on
-    /// `seed` and `land`.
+    /// Every amibe that lived in the colony, by order of birth. Where, when and what patches grow depends
+    /// only on `seed` and `land`; where an item grows back in its patch depends on who ate it.
     pub fn live(&self, seed: u64) -> Vec<Speaker> {
         assert!(self.signals >= 2 && self.signals <= MAX_SCENTS);
         let land = &self.land;
@@ -503,6 +506,92 @@ mod tests {
     }
 
     #[test]
+    fn it_smells_more_on_the_side_of_the_signal() {
+        let colony = colony(Speech::Invented);
+        let mut amibe = amibe(Speech::Invented);
+        // At the edge of a world without edges: the signals are on the other side.
+        amibe.at = (119.0, 119.0);
+        for (at, near, far) in [((9.0, 119.0), 0, 6), ((119.0, 9.0), 3, 9)] {
+            let mark = Mark {
+                at,
+                signal: 1,
+                by: 1,
+                left: 1,
+            };
+            let mut senses = Vec::new();
+            colony.sense(&amibe, &[mark], 1, &mut senses);
+            assert_eq!(senses.len(), SIZE);
+            assert!(senses[near].intensity > 1.2 * senses[far].intensity);
+        }
+    }
+
+    #[test]
+    fn it_goes_where_it_is_pushed() {
+        for (place, direction) in [(0, (1.0, 0.0)), (3, (0.0, 1.0)), (6, (-1.0, 0.0))] {
+            let mut amibe = amibe(Speech::Silent);
+            let start = amibe.at;
+            amibe.engine.pushes[place] = 100.0;
+            for _ in 0..10 {
+                amibe.walk(120.0);
+            }
+            let (x, y) = Land::default().toward(start, amibe.at);
+            assert!(x * direction.0 + y * direction.1 > 9.0, "{x} {y}");
+        }
+    }
+
+    #[test]
+    fn it_feels_what_it_touches_where_it_touches_it() {
+        for (food, what) in [(true, What::Food), (false, What::Danger)] {
+            let mut amibe = amibe(Speech::Silent);
+            amibe.at = (60.0, 60.0);
+            let mut patches = [Patch {
+                food,
+                centre: (60.0, 90.0),
+                items: vec![(60.0, 63.0)],
+            }];
+            let (mut marks, mut senses) = (Vec::new(), Vec::new());
+            let colony = colony(Speech::Silent);
+            colony.touch(&mut amibe, &mut patches, &mut marks, 1, &mut senses);
+            let expected = Sense {
+                place: 3,
+                what,
+                intensity: 1.0,
+            };
+            assert_eq!(senses, [expected]);
+            assert_eq!(amibe.speaker.life.eaten, [food]);
+            assert!(marks.is_empty(), "silent");
+        }
+    }
+
+    #[test]
+    fn patches_do_not_last() {
+        let lasting = |lasts| {
+            let land = Land {
+                lasts,
+                ..Land::default()
+            };
+            let colony = Commons {
+                land,
+                ..colony(Speech::Silent)
+            };
+            colony.live(3)
+        };
+        assert_ne!(lasting(500), lasting(1_000_000));
+    }
+
+    /// The whole chain: signals are left, smelled, learned and followed.
+    #[test]
+    fn signals_help_to_choose() {
+        let share = |speech| {
+            let lives: Vec<_> = (0..12).flat_map(|seed| colony(speech).live(seed)).collect();
+            let eaten = || lives.iter().flat_map(|s| &s.life.eaten);
+            eaten().filter(|food| **food).count() as f32 / eaten().count() as f32
+        };
+        let (given, silent) = (share(Speech::Given), share(Speech::Silent));
+        assert!(given > silent + 0.15, "{given} {silent}");
+    }
+
+    #[test]
     fn everyone_is_replaced_in_turn() {
         let turning = Commons {
             turnover: Some(100),
@@ -518,5 +607,8 @@ mod tests {
         let founders = all.iter().filter(|s| s.born == 0);
         assert!(founders.clone().count() == 8);
         assert!(all.len() >= 18);
+        for (order, speaker) in all.iter().enumerate() {
+            assert_eq!(speaker.number, order, "nobody shares a number");
+        }
     }
 }

@@ -14,6 +14,9 @@ const LIMIT_WITH_TURNOVER: u64 = 20_000;
 /// Codes are read over this many steps.
 const WINDOW: u64 = 1_000;
 
+/// An amibe that touched nothing for this long arrives somewhere when it touches something.
+const AWAY: u64 = 100;
+
 type Colony = Vec<Speaker>;
 /// How often each signal is left.
 type Habit = [f64; SIGNALS];
@@ -89,6 +92,14 @@ fn main() {
         );
         all.push(colonies);
     }
+    println!("\nshare of food: first touch after {AWAY} steps without any, then the others");
+    for ((name, _), colonies) in speeches.iter().zip(&all) {
+        println!(
+            "  {name:<24}{:>7.1}%{:>7.1}%",
+            on_arrival(colonies, true),
+            on_arrival(colonies, false)
+        );
+    }
     println!("\ncolonies where the first does better: survival, share of food");
     let [silent, random, private, invented, given] = &all[..] else {
         unreachable!()
@@ -133,14 +144,18 @@ fn main() {
             turnover: Some(TURNOVER),
             ..base
         });
-        // Those that could have lived 1,000 steps before the end or before being replaced.
-        let born = |from: u64, to: u64| -> Vec<&Speaker> {
-            let everyone = colonies.iter().flatten();
-            everyone
-                .filter(|s| (from..=to).contains(&s.born) && (s.life.died || s.life.age >= WINDOW))
-                .collect()
+        // Only those due to live 1,000 steps or more: not the first founders replaced, nor the newborns that
+        // replace the dead, who come at worse times.
+        let due = |s: &&Speaker| match s.born {
+            0 => (s.rank as u64 + 1) * TURNOVER > WINDOW,
+            born => (born + 1).is_multiple_of(TURNOVER),
         };
-        let (founders, later) = (born(0, 0), born(LIMIT, LIMIT_WITH_TURNOVER - 2 * WINDOW));
+        let born = |from: u64, to: u64| -> Vec<&Speaker> {
+            let everyone = colonies.iter().flatten().filter(due);
+            everyone.filter(|s| (from..=to).contains(&s.born)).collect()
+        };
+        let founders = born(0, 0);
+        let later = born(LIMIT, LIMIT_WITH_TURNOVER - 2 * WINDOW);
         let reach = |group: &[&Speaker]| percent(group.iter().map(|s| s.life.age >= WINDOW));
         let early = |group: &[&Speaker]| {
             percent(group.iter().flat_map(|s| {
@@ -251,6 +266,21 @@ fn understood(colony: &Colony, food: bool) -> Option<f64> {
         }
     }
     (!each.is_empty()).then(|| mean(each.into_iter()))
+}
+
+/// Share of food among the touches that follow a long time without any, or among the others.
+fn on_arrival(colonies: &[Colony], arriving: bool) -> f64 {
+    percent(colonies.iter().flatten().flat_map(|speaker| {
+        let life = &speaker.life;
+        let mut last = 0;
+        life.eaten
+            .iter()
+            .zip(&life.eaten_at)
+            .filter_map(move |(food, at)| {
+                let arrives = at - std::mem::replace(&mut last, *at) > AWAY;
+                (arrives == arriving).then_some(*food)
+            })
+    }))
 }
 
 /// Number of colonies that use each signal most.
