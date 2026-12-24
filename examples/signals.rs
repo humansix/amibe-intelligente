@@ -4,22 +4,19 @@
 //!
 //! Protocol and results: `docs/experiments.md`.
 
-use amibe_intelligente::commons::{Commons, Land, Speaker, Speech, sociable};
+use amibe_intelligente::commons::{Commons, Land, Restraint, Speaker, Speech, sociable};
 use amibe_intelligente::lab::in_parallel;
+use amibe_intelligente::language::{WINDOW, alike, habit, left, same};
 
 const SIGNALS: usize = 4;
 const LIMIT: u64 = 5_000;
 const TURNOVER: u64 = 500;
 const LIMIT_WITH_TURNOVER: u64 = 20_000;
-/// Codes are read over this many steps.
-const WINDOW: u64 = 1_000;
 
 /// An amibe that touched nothing for this long arrives somewhere when it touches something.
 const AWAY: u64 = 100;
 
 type Colony = Vec<Speaker>;
-/// How often each signal is left.
-type Habit = [f64; SIGNALS];
 
 fn main() {
     let mut args = std::env::args().skip(1);
@@ -37,6 +34,7 @@ fn main() {
         cost: 0.02,
         limit: LIMIT,
         turnover: None,
+        restraint: Restraint::Never,
         land: Land::default(),
     };
     let run = |colony: Commons| in_parallel(&seeds, |&seed| colony.live(seed));
@@ -192,64 +190,20 @@ fn main() {
         print!("\n  {:<44}", format!("same as at step {LIMIT}, {name}"));
         for end in ends {
             let kept = invented.iter().zip(&then);
-            let kept = kept.filter_map(|(c, then)| Some(same(&(*then)?, &habit(c, food, end)?)));
+            let kept =
+                kept.filter_map(|(c, then)| Some(same(then.as_ref()?, &habit(c, food, end)?)));
             print!("{:>8}", show(mean(kept)));
         }
         print!("\n  {:<44}", format!("same as another colony then, {name}"));
         for end in ends {
             let others = (0..invented.len()).filter_map(|i| {
-                let other = then[(i + 1) % then.len()]?;
-                Some(same(&other, &habit(&invented[i], food, end)?))
+                let other = then[(i + 1) % then.len()].as_ref()?;
+                Some(same(other, &habit(&invented[i], food, end)?))
             });
             print!("{:>8}", show(mean(others)));
         }
     }
     println!();
-}
-
-/// What an amibe left for food, or for poison, in the window that ends at step `end` of the colony.
-fn left(speaker: &Speaker, food: bool, end: u64) -> impl Iterator<Item = usize> {
-    let window = end - WINDOW + 1..=end;
-    let said = speaker.said.iter();
-    said.filter(move |(at, touched, _)| *touched == food && window.contains(&(speaker.born + at)))
-        .map(|(_, _, signal)| *signal)
-}
-
-fn frequencies(signals: impl Iterator<Item = usize>) -> Option<Habit> {
-    let mut count = [0.0; SIGNALS];
-    signals.for_each(|signal| count[signal] += 1.0);
-    let total: f64 = count.iter().sum();
-    (total > 0.0).then(|| count.map(|n| n / total))
-}
-
-/// What a colony leaves, each amibe counting as much as it speaks.
-fn habit(colony: &Colony, food: bool, end: u64) -> Option<Habit> {
-    frequencies(colony.iter().flat_map(|s| left(s, food, end)))
-}
-
-/// Chance that two habits give the same signal.
-fn same(a: &Habit, b: &Habit) -> f64 {
-    100.0 * a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>()
-}
-
-/// Chance that two different amibes of a colony leave the same signal, one for `a` and the other for `b`.
-fn alike(colony: &Colony, a: bool, b: bool, end: u64) -> Option<f64> {
-    let habits = |food| -> Vec<Option<Habit>> {
-        let each = colony.iter().map(|s| frequencies(left(s, food, end)));
-        each.collect()
-    };
-    let (first, second) = (habits(a), habits(b));
-    let mut pairs = Vec::new();
-    for (i, one) in first.iter().enumerate() {
-        for (j, other) in second.iter().enumerate() {
-            if let (Some(one), Some(other)) = (one, other)
-                && i != j
-            {
-                pairs.push(same(one, other));
-            }
-        }
-    }
-    (!pairs.is_empty()).then(|| mean(pairs.into_iter()))
 }
 
 /// Share of the signals left by the others, for food or for poison, that a survivor reads with the right sign.

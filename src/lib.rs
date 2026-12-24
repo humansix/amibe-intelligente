@@ -8,6 +8,7 @@ pub mod engine;
 pub mod environment;
 pub mod evolution;
 pub mod lab;
+pub mod language;
 pub mod link;
 pub mod organism;
 pub mod persistence;
