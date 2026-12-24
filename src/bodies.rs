@@ -201,9 +201,6 @@ impl Bodies {
             land.grow(&mut foods, step, &mut rng);
             land.grow(&mut preys, step, &mut rng);
             self.walk(&mut cells);
-            if self.tie == Tie::Bond {
-                self.stick(&mut cells);
-            }
             for (cell, senses) in cells.iter().zip(&mut senses) {
                 senses.clear();
                 if !cell.member.died {
@@ -272,7 +269,7 @@ impl Bodies {
             .map(|(_, cell)| cell)
     }
 
-    /// Where each amibe pulls, then where bonds and collisions let it go.
+    /// Where each amibe pulls, then where bonds and collisions let it go, and whom it sticks to there.
     fn walk(&self, cells: &mut [Cell]) {
         let land = &self.pasture;
         let mut pulls = Vec::with_capacity(cells.len());
@@ -354,6 +351,9 @@ impl Bodies {
             cell.at = land.wrap((cell.at.0 + x, cell.at.1 + y));
             cell.stretch = (cell.stretch.0 + x, cell.stretch.1 + y);
             cell.member.walked += x.hypot(y);
+        }
+        if self.tie == Tie::Bond {
+            self.stick(cells);
         }
     }
 
@@ -775,6 +775,15 @@ mod tests {
         assert!(cells[0].bonds.is_empty(), "too far from its only relative");
         assert!(cells[1].bonds.is_empty(), "touches a stranger");
         assert_eq!((&cells[2].bonds, &cells[3].bonds), (&vec![3], &vec![2]));
+    }
+
+    #[test]
+    fn amibes_that_meet_on_their_way_stick() {
+        let world = four(Tie::Bond);
+        let mut cells = two(&world, (20.0, 20.0), (28.0, 20.0));
+        (cells[0].heading, cells[1].heading) = (0.0, TAU / 2.0);
+        world.walk(&mut cells);
+        assert_eq!((&cells[0].bonds, &cells[1].bonds), (&vec![1], &vec![0]));
     }
 
     #[test]

@@ -898,7 +898,8 @@ The four predictions hold.
   amibes, confirms what the young do (+12.2 ±7.3) but finds a smaller gap with silence at all ages: +9.1 ±6.6, not
   +24.3. There, silence at all ages does not harm the code either (+3.1 ±7.2). It also finds that muting ages 1,000 to
   2,000 instead does not keep the code.
-- Why silencing the young costs food. In that review, silencing older amibes as much costs about the same.
+- Why silencing the young costs food. In that review, on 100 colonies, silencing older amibes as much costs about the
+  same.
 - Why amibes that are all quieter eat better. This was not expected and not investigated.
 - That 1,000 steps of silence or 10% of memory are the best values, or suit another world. Where meanings change, a slow
   memory should be a handicap.
