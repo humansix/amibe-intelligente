@@ -597,6 +597,98 @@ mod tests {
         assert_ne!(whole.live(3), Colony { size: 8, ..half }.live(3));
     }
 
+    fn contrary(caution: Option<Caution>, scrambled: bool) -> Colony {
+        Colony {
+            scents: Scents::Contrary {
+                regions: 4,
+                here: 0,
+                pairs: 16,
+                code: 0,
+            },
+            trip: None,
+            caution,
+            scrambled,
+            ..regions(Circles::Everyone, 2_000)
+        }
+    }
+
+    const CAUTION: Caution = Caution {
+        start: 0.5,
+        rate: 0.1,
+        doubt: 0.3,
+        memory: 2.0,
+    };
+
+    /// Mean weight given to a lesson from kin, and from others, in the last period.
+    fn weights(colony: Colony) -> [f32; 2] {
+        let (mut lessons, mut weight) = ([0; 2], [0.0; 2]);
+        for (i, (_, attention)) in colony.attention(3).iter().enumerate() {
+            let Some(last) = attention.get(3) else {
+                continue;
+            };
+            for sender in 0..32 {
+                let other = usize::from(sender / 8 != i / 8);
+                lessons[other] += last.lessons[sender];
+                weight[other] += last.weight[sender];
+            }
+        }
+        [0, 1].map(|k| weight[k] / lessons[k] as f32)
+    }
+
+    #[test]
+    fn kin_are_recognised_among_contrary_regions() {
+        let [kin, others] = weights(contrary(Some(CAUTION), false));
+        assert!(kin > 0.7 && others < 0.35, "{kin} {others}");
+        let [kin, others] = weights(contrary(Some(CAUTION), true));
+        assert!((kin - others).abs() < 0.2, "scrambled: {kin} {others}");
+        assert_eq!(weights(contrary(None, false)), [1.0, 1.0]);
+    }
+
+    #[test]
+    fn a_lesson_counts_as_much_as_its_sender_is_trusted() {
+        let start = |start| Some(Caution { start, ..CAUTION });
+        let mut scents = [0.0; MAX_SCENTS];
+        scents[0] = 0.5;
+        let lesson = Lesson {
+            outcome: 30.0,
+            scents: Some(scents),
+        };
+        // It has lived nothing yet: trust stays where it started.
+        let learned = |caution| {
+            let colony = Colony {
+                limit: 0,
+                ..contrary(caution, false)
+            };
+            let mut member = colony.run(3, 0).remove(0);
+            member.hear(9, lesson, 0.5, 1, 0);
+            member.engine.meaning(0)[0]
+        };
+        let full = learned(None);
+        assert!(full > 0.0);
+        assert_eq!(learned(start(1.0)), full);
+        assert!((learned(start(0.65)) - full / 2.0).abs() < 1e-3);
+        assert_eq!(learned(start(0.3)), 0.0);
+    }
+
+    /// Otherwise a liar that was once believed would look honest.
+    #[test]
+    fn what_others_say_never_changes_what_was_lived() {
+        let mut member = contrary(Some(CAUTION), false).run(3, 0).remove(0);
+        let mut scents = [0.0; MAX_SCENTS];
+        scents[0] = 0.5;
+        let lesson = Lesson {
+            outcome: 30.0,
+            scents: Some(scents),
+        };
+        let before = *member.trust.as_ref().expect("it has trust").lived();
+        assert_ne!(before, [0.0; MAX_SCENTS], "it lived nothing");
+        for _ in 0..50 {
+            member.hear(9, lesson, 0.5, 1, 0);
+        }
+        let trust = member.trust.as_ref().expect("it has trust");
+        assert_eq!(*trust.lived(), before);
+    }
+
     #[test]
     fn volume_changes_how_much_is_heard() {
         let first_meaning = |volume| {

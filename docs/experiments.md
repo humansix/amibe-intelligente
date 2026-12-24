@@ -570,3 +570,71 @@ predictions were then set, before the official seeds:
 5. When all regions agree, caution costs 4 to 7 points on the first 30 items, and nothing in survival.
 6. **Expected failure:** travellers do not adapt in time. At most 65% survive the trip, against at least 95% if they are
    told to listen to the locals, and they still give their old neighbours a third of full weight or more 1,000 steps later.
+
+First part, nobody travels:
+
+| | Alive at 5,000 steps | Food, items 1-30 | Items 31-100 | Listening that goes to its own region |
+|---|---|---|---|---|
+| Alone | 65.9 / 66.6 / 66.1% | 60 / 61 / 60% | 70 / 70 / 70% | |
+| Everyone, believed | 53.5 / 54.2 / 52.2% | 64 / 66 / 66% | 78 / 79 / 80% | 41 / 40 / 40% |
+| Everyone, as quiet as a colony of 8 | 67.9 / 70.7 / 67.8% | 62 / 63 / 63% | 71 / 72 / 72% | 31 / 29 / 31% |
+| **Trust learned** | **97.8 / 98.8 / 98.0%** | 70 / 71 / 70% | 83 / 83 / 83% | **73 / 73 / 71%** |
+| Trust learned, believing everyone at first | 97.1 / 96.2 / 96.2% | 70 / 70 / 70% | 84 / 84 / 84% | 73 / 73 / 71% |
+| Same trust, given to the wrong senders | 70.4 / 71.8 / 68.6% | 63 / 64 / 64% | 72 / 72 / 73% | 31 / 29 / 29% |
+| Told who the neighbours are | 99.8 / 100 / 99.8% | 78 / 78 / 77% | 87 / 87 / 87% | 100% |
+| *All regions agree* | | | | |
+| Everyone, believed | 97.9 / 99.1 / 98.8% | 85 / 85 / 85% | 92 / 92 / 92% | |
+| Trust learned | 99.4 / 99.4 / 99.7% | 79 / 79 / 79% | 90 / 90 / 90% | |
+
+The last column is measured over the last 500 steps. It exceeds 23% even when everyone is believed, because
+amibes die by whole regions and the dead send nothing.
+
+Weight given to a lesson in the last 500 steps, by how often the two regions really agree:
+
+| 0-20% | 20-40% | 40-60% | 60-80% | 80-100% | Same region |
+|---|---|---|---|---|---|
+| 0.00 | 0.01 | 0.05 | 0.19 to 0.20 | 0.46 to 0.49 | 0.89 |
+
+Second part, travellers alive at step 3,000, then followed to step 6,000:
+
+| | Alive at the trip | Food, items 1-30 after it | Items 31-100 | Survived the trip |
+|---|---|---|---|---|
+| Alone | 60 / 68 / 74% | 49 / 52 / 49% | 72 / 71 / 71% | 29 / 37 / 27% |
+| Everyone, believed | 59 / 60 / 58% | 63 / 62 / 67% | 84 / 83 / 85% | 46 / 40 / 47% |
+| Only its old neighbours | 100 / 100 / 100% | 51 / 51 / 52% | 83 / 72 / 86% | 3 / 0 / 2% |
+| **Trust learned** | 96 / 99 / 98% | 57 / 58 / 54% | 85 / 85 / 85% | **37 / 42 / 36%** |
+| Told to listen to the locals | 100 / 100 / 100% | 65 / 67 / 66% | 85 / 84 / 85% | 100 / 99 / 99% |
+
+A traveller gives its old neighbours 0.87 to 0.88 of full weight before the trip, 0.44 to 0.46 between 500 and 1,000
+steps after it. The locals only get ahead between 1,500 and 2,000 steps after the trip.
+
+### What this shows
+
+- **All six predictions hold, including the failure.**
+- **An amibe can find out by itself whom to listen to.** Where believing everyone kills (53% alive, worse than alone),
+  trust brings 98% alive, and beats believing in 119 worlds out of 120.
+- **Groups form by themselves**, with no leader and nobody told: about 72% of what an amibe listens to comes from the
+  8 amibes of its region. Foreigners are listened to as far as their region really agrees.
+- Whom one trusts is what matters. The same rule, with its trust handed to the wrong senders, brings about 70% alive.
+- Starting by believing everyone changes little: 1 to 3 points of survival.
+- Trust takes time: it is 8 points behind an amibe told who its neighbours are on the first 30 items, 4 on the
+  next 70. When everyone is right, caution costs 6 points on the first 30, 2 on the next 70, and nothing in survival.
+- **Trust does not save a traveller.** It judges others by what it lived, and what it lived is now wrong. Old
+  neighbours confirm its mistakes and the locals look like liars. Two out of three die.
+
+### What this does not show
+
+- That trust would hold against amibes that lie on purpose. Here everyone reports what really happened to it.
+- That one trust per sender is the best rule. A region right about half of the scents is ignored altogether, and what
+  it is right about is lost.
+- What it costs in a very large colony: each amibe keeps one number per sender.
+- How it behaves between programs. The messages of the network do not say who sent them, so this is lab only.
+- "Survived the trip" only counts those alive at the trip. Those are 58 to 60% of the travellers when everyone is
+  believed, and 96 to 99% with trust, so these two lines cannot be compared directly.
+- That these settings suit another world. They were chosen for this one, on practice seeds.
+
+### Run it again
+
+```sh
+cargo run --release --example trust   # about a minute; first seed as an argument
+```

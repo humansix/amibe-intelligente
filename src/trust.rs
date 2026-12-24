@@ -37,6 +37,11 @@ impl Trust {
         }
     }
 
+    /// What it remembers of each scent, from its own encounters.
+    pub fn lived(&self) -> &[f32; MAX_SCENTS] {
+        &self.lived
+    }
+
     fn expects(&self, lesson: &Lesson) -> f32 {
         let scents = lesson.scents.iter().flatten();
         scents.zip(self.lived).map(|(s, lived)| s * lived).sum()

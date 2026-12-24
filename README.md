@@ -29,6 +29,7 @@ cargo run --release --example soup             # does an amibe learn from others
 cargo run --release --example network          # the same between two programs (15 s)
 cargo run --release --example colony_size      # does a larger colony do better? (1 min)
 cargo run --release --example regions          # who protects a traveller? (1 min)
+cargo run --release --example trust            # can an amibe learn whom to listen to? (1 min)
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test
@@ -59,6 +60,9 @@ cargo test
 - **Regions**: an amibe that travels to a region with other scents chooses right 95% of the time at once if its colony
   has members there, 60% if not, however much its neighbours repeat their lessons. One member per region is nearly
   enough (91%): where the others live counts, not how many they are.
+- **Trust**: when regions contradict each other, believing everyone is worse than being alone (53% reach 5,000 steps,
+  against 66%). An amibe that compares what it hears with what it lived learns by itself whom to listen to: 98%. It
+  fails for a traveller, whose own past has become wrong.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments
