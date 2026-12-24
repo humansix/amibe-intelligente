@@ -2,6 +2,7 @@
 
 pub mod amibe;
 pub mod body;
+pub mod commons;
 pub mod compound;
 pub mod engine;
 pub mod environment;

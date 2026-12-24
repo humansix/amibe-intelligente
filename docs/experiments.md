@@ -662,3 +662,40 @@ average as they die):
 ```sh
 cargo run --release --example trust   # about a minute; first seed as an argument
 ```
+
+## 11. Can a colony agree on the meaning of signals nobody defined? (24 December 2026)
+
+**World.** For the first time, amibes share one world, the commons (`src/commons.rs`). 8 amibes live among 10 patches
+of food or poison that smell of nothing: only touching finds them. A patch lasts 1,000 steps, then another grows
+elsewhere. Food eaten grows back in its patch, so sharing it costs nothing.
+
+**Signals.** An amibe that touches something leaves a signal there, for a little energy. There are 4 signals. Each is a
+scent that spreads and fades, and means nothing at first. The engine learns what each one announces, as it does for
+any scent. An amibe does not smell its own signals, and lessons are not shared.
+
+**Rule.** On touching food, an amibe leaves the signal that, *to itself*, best announces food; on touching poison, the
+one that best announces poison; any of them when several do equally. It thus speaks as it understands. That it leaves a
+signal at all is innate, and so is this rule. Which signal means what is not.
+
+**Protocol.** Patches grow at the same places and times in every condition. The colony is the independent unit. First
+part: one generation, 5,000 steps. Second part: 20,000 steps, one amibe replaced by a newborn every 500 steps, each in
+turn, and the dead at once, so no founder is left after step 4,000. Three series of 100 colonies (seeds 100000,
+101000, 102000).
+
+The world was changed several times on practice seeds (99000), until a code given in advance was worth something: at
+first food was too scarce, or poison too deadly, or everything had a scent that made signals useless. The rule was not
+changed. The example was then tried on 40 colonies (99100). These predictions were set after that, before the official
+seeds:
+
+1. Invented signals bring at least 25 points of survival over silence, and at least 15 over random signals, which cost
+   as much.
+2. They do better than a private code for each amibe, by at least 5 points, and less well than a code given to all, by
+   at most 15.
+3. In the last 1,000 steps, two amibes that touch food leave the same signal at least 70% of the time, against 25% by
+   chance. They agree less on poison.
+4. The code is arbitrary: each of the 4 signals is the main one for food in 15 to 35 colonies out of 100.
+5. **Expected failure:** the code does not outlive its makers for long. At step 20,000 it is no closer to that of step
+   5,000 than another colony's is, within 8 points, though two amibes living together still agree at least 45% of the
+   time.
+6. Being born in a colony that already speaks does not help: newborns do not eat better in their first 1,000 steps than
+   founders did.
