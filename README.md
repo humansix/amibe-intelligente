@@ -31,6 +31,7 @@ cargo run --release --example colony_size      # does a larger colony do better?
 cargo run --release --example regions          # who protects a traveller? (1 min)
 cargo run --release --example trust            # can an amibe learn whom to listen to? (1 min)
 cargo run --release --example signals          # can a colony invent its own signals? (1 min)
+cargo run --release --example culture          # does its code outlive those who made it? (1 min)
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test
@@ -67,6 +68,9 @@ cargo test
 - **Signals**: amibes that share a world and leave signals with no meaning come to use the same one for food 7 times out
   of 10, a different one from colony to colony, and 55% survive against 22% in silence. Most of the gain does
   not need a shared code, and the code drifts away over generations.
+- **Culture**: with a slower memory and 16 amibes instead of 8, an invented code is largely kept nearly four lifetimes
+  later (71%, against 30% before and 25 to 30% by chance). Listening before speaking, the cause first suspected, is not
+  what matters. Newborns do not live longer for it.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments

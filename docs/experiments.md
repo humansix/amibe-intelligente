@@ -764,7 +764,7 @@ Generations, signals invented:
 - That signalling would survive selection. A signal costs its sender and helps the others. Here food is never short, so
   helping costs little, and nobody cheats.
 - Anything like grammar. There are two things to say, and one signal for each.
-- Why the code drifts. Newborns know nothing and first speak at random, which may blur it. This was not isolated.
+- Why the code drifts. See experiment 12.
 - That signals help in any world. This one was adjusted until they could.
 
 ### Run it again
@@ -803,3 +803,55 @@ predictions were set after that, before the official seeds, on the 120 colonies 
 5. With all three, at least 65% is kept at step 20,000, but the code still drifts: less than at step 5,000 by at least 5
    points.
 6. Nothing of the code for poison is kept, in any condition: within 8 points of chance at step 20,000.
+
+Chance of the same signal for food, mean of the four series:
+
+| | Two amibes together, step 20,000 | Kept at 5,000 | 10,000 | 15,000 | 20,000 | Another colony, 20,000 |
+|---|---|---|---|---|---|---|
+| As in experiment 11 | 56% | 74% | 44% | 32% | 30% | 23% |
+| Listens first | 66% | 78% | 43% | 27% | 28% | 34% |
+| Slower memory | 65% | 84% | 68% | 55% | 47% | 27% |
+| Slower memory, listens first | 78% | 87% | 68% | 58% | 49% | 26% |
+| 16 amibes | 61% | 75% | 57% | 46% | 37% | 26% |
+| 16, slower memory | 74% | 85% | 77% | 73% | 66% | 27% |
+| **16, slower memory, listens first** | **80%** | 88% | 81% | 76% | **71%** | 29% |
+
+The first column of "kept" is the colony compared with itself: it is below 100% because its amibes do not all agree.
+
+Colony by colony, 120 pairs, mean difference in points, then by series:
+
+| | Together at 20,000 | Kept at 20,000 | Food touched per 1,000 steps |
+|---|---|---|---|
+| Listens first / not | +9.7 | -1.3 (-1 / +10 / -6 / -8) | -0.6 |
+| Slower memory / not | +9.3 | **+17.0** (+16 / +30 / +7 / +15) | **+4.0** |
+| 16 / 8 | +5.5 | +7.2 (-2 / +11 / +19 / +1) | +0.1 |
+| With slower memory, 16 / 8 | +9.2 | **+19.5** (+5 / +22 / +29 / +23) | -1.6 |
+| With slower memory, listens first / not | +13.1 | +2.0 (-4 / +11 / +5 / -4) | -1.2 |
+| With slower memory and 16, listens first / not | +5.8 | +4.8 (-1 / +3 / +12 / +7) | -0.8 |
+
+### What this shows
+
+- **The first explanation was wrong.** Amibes that listen before they speak agree more with each other, but the colony
+  loses its code just as fast.
+- **A slower memory keeps the code longer**, and feeds better.
+- **So does a larger colony**, clearly once memory is slower: 84 colonies out of 120 keep more with 16 amibes.
+- With slower memory and 16 amibes, the code is still largely there at step 20,000, nearly four lifetimes
+  after it was read at step 5,000: an amibe lives 4,000 steps at most. It still drifts, from 88% to 71%.
+- **Predictions.** 1, 2, 3, 5 and 6 hold. **The fourth fails:** even with a slower memory, listening first adds 2 points
+  for 8 amibes and 5 for 16 (4.8), not at least 5 for both, and not in every series.
+- Nothing of the code for poison lasts, in any condition: 25 to 28% kept, 24 to 27% by chance.
+
+### What this does not show
+
+- **That a lasting code helps those who are born into it.** 82 to 85% of the newborns live 1,000 steps in every
+  condition, whether the code lasts or not.
+- Why a larger colony keeps its code. 16 amibes on the same land also leave more signals and meet more often.
+- How listening could do more. Amibes rarely stay silent: they form an opinion at the first signal they smell.
+- That 10% is the best memory, or that it would suit another world. In a world where meanings change, a slow memory
+  should be a handicap.
+
+### Run it again
+
+```sh
+cargo run --release --example culture   # about a minute; first seed as an argument
+```
