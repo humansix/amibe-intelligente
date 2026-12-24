@@ -667,7 +667,7 @@ mod tests {
         let mut cells = world.births(4);
         cells[0].bonds.push(1);
         cells[1].bonds.push(0);
-        cells[0].engine.energy = [5.0; SIZE];
+        cells[0].engine.energy = [90.0; SIZE];
         let before: Vec<f32> = cells.iter().map(energy).collect();
         for _ in 0..300 {
             world.share(&mut cells);
