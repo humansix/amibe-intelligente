@@ -85,7 +85,7 @@ input[type=range] { display: block; width: 100%; height: 28px; margin: 4px 0 0; 
           <select id="which"></select>
         </div>
         <canvas id="ring" role="img"></canvas>
-        <p class="soft" data-t="ringHelp" style="font-size: 13px"></p>
+        <p class="soft" id="ringHelp" style="font-size: 13px"></p>
       </section>
       <section class="card">
         <h2 data-t="work"></h2>
@@ -123,20 +123,21 @@ const TEXT = {
     alive: "Alive", step: "Step", plenty: "Plenty: food grows", famine: "Famine: nothing grows",
     sense: "Smelling", move: "Moving", digest: "Digesting", food: "Food", prey: "Large prey", bond: "Bond",
     inside: "One amibe up close", work: "What it does", knows: "What it has learned",
-    ringHelp: "Its 12 compounds, in a ring. The fuller the disc, the more energy. A thick rim: it has just fired. Orange arrow: where they push. Grey arrow: where the whole body pushes.",
+    ringHelp: "Its 12 compounds, in a ring. The fuller the disc, the more energy. A thick rim: it has just fired. Orange arrow: where they push.",
+    bodyArrow: " Grey arrow: where the whole body pushes.",
     scents: ["The smell of food", "The smell of large prey"],
     learned: (scent, n) => n ? `${scent} announces ${n > 0 ? "something good" : "something bad"} (${n > 0 ? "+" : ""}${n}).` : `${scent} means nothing to it yet.`, dead: "It is dead.",
     how: "From a smell to a meal, for this amibe",
     flow: ["Smell", "Talk", "Push", "Move", "Eat", "Share"],
     does: {
-      trades: ["compounds sense food nearby", "those that fire warn their neighbours", "a known smell pulls it closer; nerves add up the pushes of the whole body", "a body moves at the mean of what its members do", "a meal is split among the body, and all learn from it", "those that digest draw energy from it, then even it out"],
+      trades: ["compounds sense food nearby", "those that fire warn their neighbours", "a known smell pulls it closer; nerves add up the pushes of the whole body", "a body moves at the mean of what its members do", "a meal is split among the body; those that had smelled it learn", "those that digest draw energy from it, then even it out"],
       alone: ["compounds sense food nearby", "those that fire warn their neighbours", "a known smell pulls it closer", "pushes add up, with a little wandering", "a meal gives energy, and teaches", "nobody to share with"],
       hunt: ["compounds sense food or prey nearby", "those that fire warn their neighbours", "a known smell pulls it closer", "each pulls its way, and bonds drag the others", "a prey is shared out among those that touch it, and teaches", "stuck together, they even out energy"]
     },
     smells: n => n ? `${n}% at the strongest` : "smells nothing", fires: n => n ? `${n} of 12 fire` : "quiet",
     pushes: (own, body) => (own ? `its own: ${own}` : "none of its own") + (body === null ? "" : `; its body: ${body}`),
     moves: (far, steps) => steps ? `${far} in ${steps} step${steps > 1 ? "s" : ""}` : "about to start",
-    eats: (now, all) => `${now ? "Just touched one. " : ""}Meals touched: ${all}`,
+    eats: (now, all) => `${now ? "Just now. " : ""}${life.name === "hunt" ? "Portions eaten" : "Meals touched"}: ${all}`,
     gets: (now, all) => `${now ? "Just now. " : ""}Energy from others: ${all}`, noShare: "–",
     energy: "Energy: ", chartTitle: "Its energy over its life", chart: "Energy of this amibe over its life, in % of the most it can hold. Shaded: famine.",
     worldLabel: "The land seen from above, with its amibes and its food", slider: "Position in the recording"
@@ -153,20 +154,21 @@ const TEXT = {
     alive: "En vie", step: "Pas", plenty: "Abondance : la nourriture pousse", famine: "Famine : rien ne pousse",
     sense: "Sentir", move: "Avancer", digest: "Digérer", food: "Nourriture", prey: "Grosse proie", bond: "Lien",
     inside: "Une amibe de près", work: "Ce qu'elle fait", knows: "Ce qu'elle a appris",
-    ringHelp: "Ses 12 composés, en anneau. Plus le disque est plein, plus il a d'énergie. Bord épais : il vient de s'activer. Flèche orange : où ils poussent. Flèche grise : où pousse tout le corps.",
+    ringHelp: "Ses 12 composés, en anneau. Plus le disque est plein, plus il a d'énergie. Bord épais : il vient de s'activer. Flèche orange : où ils poussent.",
+    bodyArrow: " Flèche grise : où pousse tout le corps.",
     scents: ["L'odeur de la nourriture", "L'odeur des grosses proies"],
     learned: (scent, n) => n ? `${scent} annonce ${n > 0 ? "du bon" : "du mauvais"} (${n > 0 ? "+" : ""}${n}).` : `${scent} ne veut encore rien dire pour elle.`, dead: "Elle est morte.",
     how: "D'une odeur à un repas, pour cette amibe",
     flow: ["Sentir", "Se parler", "Pousser", "Avancer", "Manger", "Partager"],
     does: {
-      trades: ["des composés captent la nourriture proche", "ceux qui s'activent préviennent leurs voisins", "une odeur connue l'attire ; des nerfs additionnent les poussées de tout le corps", "un corps avance à la moyenne de ce que font ses membres", "un repas est réparti dans le corps, et toutes en apprennent", "celles qui digèrent en tirent de l'énergie, puis l'égalisent"],
-      alone: ["des composés captent la nourriture proche", "ceux qui s'activent préviennent leurs voisins", "une odeur connue l'attire", "les poussées s'ajoutent, avec un peu d'errance", "un repas donne de l'énergie, et apprend", "personne avec qui partager"],
-      hunt: ["des composés captent une nourriture ou une proie proche", "ceux qui s'activent préviennent leurs voisins", "une odeur connue l'attire", "chacune tire de son côté, et les liens entraînent les autres", "une proie est partagée entre celles qui la touchent, et apprend", "collées, elles égalisent leur énergie"]
+      trades: ["des composés captent la nourriture proche", "ceux qui s'activent préviennent leurs voisins", "une odeur connue l'attire ; des nerfs additionnent les poussées de tout le corps", "un corps avance à la moyenne de ce que font ses membres", "un repas est réparti dans le corps ; celles qui l'avaient senti apprennent", "celles qui digèrent en tirent de l'énergie, puis l'égalisent"],
+      alone: ["des composés captent la nourriture proche", "ceux qui s'activent préviennent leurs voisins", "une odeur connue l'attire", "les poussées s'ajoutent, avec un peu d'errance", "un repas lui donne de l'énergie, et lui apprend ce que vaut une odeur", "personne avec qui partager"],
+      hunt: ["des composés captent une nourriture ou une proie proche", "ceux qui s'activent préviennent leurs voisins", "une odeur connue l'attire", "chacune tire de son côté, et les liens entraînent les autres", "une proie est partagée entre celles qui la touchent, et leur apprend ce que vaut son odeur", "collées, elles égalisent leur énergie"]
     },
     smells: n => n ? `${n} % au plus fort` : "ne sent rien", fires: n => n ? `${n} sur 12 s'activent` : "au calme",
     pushes: (own, body) => (own ? `la sienne : ${own}` : "aucune à elle") + (body === null ? "" : ` ; son corps : ${body}`),
     moves: (far, steps) => steps ? `${far} en ${steps} pas` : "va partir",
-    eats: (now, all) => `${now ? "Vient d'en toucher un. " : ""}Repas touchés : ${all}`,
+    eats: (now, all) => `${now ? "À l'instant. " : ""}${life.name === "hunt" ? "Portions mangées" : "Repas touchés"} : ${all}`,
     gets: (now, all) => `${now ? "À l'instant. " : ""}Énergie venue des autres : ${all}`, noShare: "–",
     energy: "Énergie : ", chartTitle: "Son énergie au fil de sa vie", chart: "Énergie de cette amibe au fil de sa vie, en % du maximum qu'elle peut contenir. Zone teintée : famine.",
     worldLabel: "La terre vue de dessus, avec ses amibes et sa nourriture", slider: "Position dans l'enregistrement"
@@ -345,6 +347,7 @@ function build() {
   T = TEXT[language]; document.documentElement.lang = language;
   document.title = T.title;
   document.querySelectorAll("[data-t]").forEach(e => e.textContent = T[e.dataset.t]);
+  $("ringHelp").textContent = T.ringHelp + (life.nerves ? T.bodyArrow : "");
   $("language").textContent = T.other;
   $("about").innerHTML = `${T.about[life.name]} <span class="soft">${T.one}</span>`;
   $("lives").replaceChildren(...DATA.lives.map(l => button(T.lives[l.name], l === life, () => { life = l; time = 0; chosen = 0; build(); refocus("lives"); })));
@@ -361,7 +364,7 @@ function build() {
   $("slider").max = last(); $("slider").ariaLabel = T.slider;
   draw();
 }
-const refocus = id => $(id).querySelector("[aria-pressed=true]").focus({ focusVisible: false });
+const refocus = id => $(id).querySelector("[aria-pressed=true]").focus();
 function button(text, pressed, act) {
   const b = document.createElement("button");
   b.textContent = text; b.ariaPressed = pressed; b.onclick = act;
