@@ -907,3 +907,48 @@ The four predictions hold.
 cargo run --release --example culture                  # first test, about a minute, 30 colonies
 cargo run --release --example culture -- 140000 30 2   # second test, about a minute
 ```
+
+## 13. Does forming a body bring more than living in a group?
+
+**World.** 16 amibes in 4 groups of 4, born side by side, on a common land of side 160. They take up room and cannot
+cross each other. 1,000 steps of plenty alternate with 1,000 steps of famine, when nothing grows. Two lands:
+
+- **Prey**: 10 places for small food and 8 for prey, worth 12 meals. Three amibes must touch a prey during the same step
+  to catch it, and share it out. What is not eaten vanishes after 200 steps.
+- **Small food only**: 80 places for small food and no prey. A body should be a handicap here.
+
+**Body.** Members that touch stick for good, up to 4. Each keeps its own engine and pulls its own way: a bond only holds
+two amibes side by side, and nobody steers the body. An amibe goes on the way it was really moved, as in every
+condition. The dead drop off.
+
+**Conditions**, for 6,000 steps:
+
+- Each on its own.
+- **Herds**, without bonds. One gathers: its members see where the others are, up to a distance of 30. One also follows:
+  its members see which way the others go. The last is short-sighted: it follows too, but sees up to 10.
+- Body.
+- Sharing energy, for amibes on their own, for the herd that follows and for the body. Without bonds, a group shares at
+  any distance, which is an ideal.
+- Body in step: all its members pull the way of their sum, another ideal.
+- Herd and body born knowing that both scents announce food, to set learning aside.
+
+Bonds, herds and sharing are given: nothing here evolves, and nobody can take without giving. Bonded amibes are side by
+side by construction, so the herds are the fair comparison, not loners.
+
+**Settled on practice seeds** (149000 to 149279). In a first world where prey stayed 1,000 steps, even the ideal body did
+no better than loners, who had time to gather. A first herd, always pulled to its middle, moved half as fast as a body
+and lost to it. The herds here are among the best of 24 settings tried.
+
+**Predictions**, set before the official seeds (150000 to 150199, 200 worlds per condition), in points of survival.
+With prey:
+
+1. The body does at least 35 points better than each on its own.
+2. It does at least 3 points better than the herd that gathers.
+3. It does no better, nor worse, than the herd that follows: less than 5 points apart.
+4. Sharing adds at least 3 points to the body and to the herd that follows, and both stay less than 4 points apart.
+5. Pulling in step adds less than 4 points to a body that shares.
+
+With small food only:
+
+6. The body does at least 20 points worse than each on its own, and 5 points worse than the herd that follows.
+7. Sharing gives the body at least 20 points, but it stays at least 4 points below amibes that share on their own.
