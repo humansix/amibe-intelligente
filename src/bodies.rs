@@ -141,6 +141,8 @@ pub struct Member {
     pub accompanied: u64,
     /// Energy received from the others.
     pub received: f32,
+    /// Energy drawn from meals that others touched.
+    pub fed: f32,
     /// What it devoted itself to when it died, or at the end.
     pub shares: Shares,
     /// Sum of its shares over the steps it lived.
@@ -167,14 +169,16 @@ pub struct Look {
     pub active: [bool; SIZE],
     /// How strongly it smells food and prey, together.
     pub smells: [f32; SIZE],
-    /// Pushes that move it, those of its body included if it has nerves.
+    /// Its own pushes, and those it follows: with nerves, the sum of its body's.
     pub pushes: [f32; SIZE],
+    pub follows: [f32; SIZE],
     /// What it expects from the scents of food and of prey, on average.
     pub expects: [f32; 2],
     pub shares: Shares,
     pub stuck_to: Vec<usize>,
     pub foods: u32,
     pub meals: u32,
+    /// Energy that came from others, evened out or drawn from their meals.
     pub received: f32,
 }
 
@@ -263,7 +267,7 @@ impl Bodies {
                 here.map(|item| item.at).collect()
             };
             let nerves = self.nerves(cells);
-            let look = |(cell, pushes): (&Cell, &[f32; SIZE])| {
+            let look = |(cell, follows): (&Cell, &[f32; SIZE])| {
                 let (food, prey) = (cell.engine.smelled(FOOD), cell.engine.smelled(PREY));
                 (!cell.member.died).then(|| Look {
                     at: cell.at,
@@ -271,14 +275,15 @@ impl Bodies {
                     energy: cell.engine.energy,
                     active: std::array::from_fn(|i| cell.engine.is_active(i)),
                     smells: std::array::from_fn(|i| food[i].max(prey[i])),
-                    pushes: *pushes,
+                    pushes: cell.engine.pushes,
+                    follows: *follows,
                     expects: [FOOD, PREY]
                         .map(|scent| cell.engine.meaning(scent).iter().sum::<f32>() / SIZE as f32),
                     shares: cell.shares,
                     stuck_to: cell.bonds.clone(),
                     foods: cell.member.foods,
                     meals: cell.member.meals,
-                    received: cell.member.received,
+                    received: cell.member.received + cell.member.fed,
                 })
             };
             show(Scene {
@@ -683,6 +688,9 @@ impl Bodies {
                         for compound in &mut cells[i].engine.energy {
                             let more = *compound + part / SIZE as f32;
                             *compound = more.min(self.physiology.max_energy);
+                        }
+                        if i != eater {
+                            cells[i].member.fed += part;
                         }
                     }
                     let nerves = self.trades.is_some_and(|trades| trades.nerves);
@@ -1278,15 +1286,17 @@ mod tests {
                 .zip(before)
                 .map(|(c, b)| energy(c) - b)
                 .collect();
-            (gains, cells[0].engine.meaning(FOOD)[0])
+            let fed: Vec<f32> = cells.iter().map(|cell| cell.member.fed).collect();
+            (gains, cells[0].engine.meaning(FOOD)[0], fed)
         };
         let food = sociable().food_gain;
-        let (gains, meaning) = gained(true, true);
+        let (gains, meaning, fed) = gained(true, true);
         for (gain, share) in gains.iter().zip([0.0, 0.0, 0.75, 0.75]) {
             assert!((gain - share * food).abs() < 0.01, "{gains:?}");
         }
+        assert_eq!(fed, [0.0, 0.0, 0.75 * food, 0.75 * food]);
         assert!(meaning > 1.0);
-        let (gains, meaning) = gained(false, false);
+        let (gains, meaning, _) = gained(false, false);
         assert_eq!(gains, [0.0; 4], "nobody digests for the one that ate");
         assert_eq!(meaning, 0.0);
     }
@@ -1525,5 +1535,6 @@ mod tests {
         assert!(looks().any(|look| look.active.contains(&true)));
         assert!(looks().any(|look| look.pushes.iter().any(|&push| push != 0.0)));
         assert!(looks().any(|look| look.expects[FOOD] > 1.0));
+        assert!(looks().any(|look| look.pushes == [0.0; SIZE] && look.follows != [0.0; SIZE]));
     }
 }

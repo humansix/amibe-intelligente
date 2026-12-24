@@ -74,11 +74,17 @@ fn main() {
 
 fn record(name: &str, bodies: &Bodies, seed: u64) -> Value {
     let mut frames = Vec::new();
+    let mut last = None;
     bodies.watch(seed, |scene| {
         if scene.step % EVERY == 1 {
             frames.push(frame(&scene));
         }
+        last = Some(scene);
     });
+    // The end is always shown: it may be when the last ones die.
+    if let Some(scene) = last.filter(|scene| scene.step % EVERY != 1) {
+        frames.push(frame(&scene));
+    }
     let land = &bodies.pasture;
     json!({
         "name": name,
@@ -87,7 +93,7 @@ fn record(name: &str, bodies: &Bodies, seed: u64) -> Value {
         "plenty": land.plenty,
         "famine": land.famine,
         "full": bodies.physiology.max_energy,
-        "divided": bodies.trades.is_some_and(|trades| trades.calling.is_some()),
+        "nerves": bodies.trades.is_some_and(|trades| trades.nerves),
         "sharing": bodies.sharing,
         "frames": frames,
     })
@@ -105,7 +111,12 @@ fn frame(scene: &Scene) -> Value {
         .iter()
         .map(|look| look.as_ref().map_or(Value::Null, amibe))
         .collect();
-    json!([points(&scene.foods), points(&scene.preys), amibes])
+    json!([
+        points(&scene.foods),
+        points(&scene.preys),
+        amibes,
+        scene.step
+    ])
 }
 
 fn amibe(look: &Look) -> Value {
@@ -123,6 +134,7 @@ fn amibe(look: &Look) -> Value {
         active,
         look.smells.iter().map(percent).collect::<Vec<_>>(),
         round(&look.pushes),
+        round(&look.follows),
         round(&look.expects),
         look.shares.iter().map(percent).collect::<Vec<_>>(),
         look.stuck_to,

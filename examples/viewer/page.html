@@ -51,7 +51,7 @@ canvas { display: block; width: 100%; }
 #flow li:not(.on) .now { color: var(--soft); }
 .wide { margin-top: 12px; }
 #time { height: 130px; cursor: crosshair; }
-input[type=range] { display: block; width: calc(100% - 36px); margin: 6px 0 0 36px; accent-color: var(--ink); }
+input[type=range] { display: block; width: 100%; height: 28px; margin: 4px 0 0; accent-color: var(--ink); }
 @media (max-width: 860px) {
   .grid { grid-template-columns: minmax(0, 1fr); }
   #flow { grid-template-columns: minmax(0, 1fr); gap: 20px; }
@@ -75,6 +75,7 @@ input[type=range] { display: block; width: calc(100% - 36px); margin: 6px 0 0 36
       <div class="row" style="margin-bottom: 8px"><button id="play"></button><div class="row" id="speeds" role="group"></div></div>
       <div id="status"></div>
       <canvas id="world" role="img"></canvas>
+      <input id="slider" type="range" min="0" step="1">
       <div class="legend" id="legend"></div>
     </section>
     <div id="side">
@@ -105,7 +106,6 @@ input[type=range] { display: block; width: calc(100% - 36px); margin: 6px 0 0 36
       <span id="reading" style="font-variant-numeric: tabular-nums"></span>
     </div>
     <canvas id="time" role="img"></canvas>
-    <input id="slider" type="range" min="0" step="1">
   </section>
 </main>
 <script>
@@ -113,7 +113,7 @@ const DATA = /*DATA*/null;
 const TEXT = {
   en: {
     title: "Inside the amibes", other: "Français", play: "Play", pause: "Pause", amibe: "Amibe",
-    lives: { trades: "Body that divides labour", alone: "Each on its own", hunt: "Bodies that hunt" },
+    lives: { trades: "Bodies that divide labour", alone: "Each on its own", hunt: "Bodies that hunt" },
     about: {
       trades: "Food is scarce. Groups of four stick together. All start alike, then each finds a trade: smelling, moving or digesting.",
       alone: "The same land and the same amibes, but nobody sticks to anybody and each does a little of everything.",
@@ -123,21 +123,27 @@ const TEXT = {
     alive: "Alive", step: "Step", plenty: "Plenty: food grows", famine: "Famine: nothing grows",
     sense: "Smelling", move: "Moving", digest: "Digesting", food: "Food", prey: "Large prey", bond: "Bond",
     inside: "One amibe up close", work: "What it does", knows: "What it has learned",
-    ringHelp: "Its 12 compounds, in a ring. The fuller the disc, the more energy. A thick rim: it has just fired. The arrow is where they push.",
+    ringHelp: "Its 12 compounds, in a ring. The fuller the disc, the more energy. A thick rim: it has just fired. Orange arrow: where they push. Grey arrow: where the whole body pushes.",
     scents: ["The smell of food", "The smell of large prey"],
     learned: (scent, n) => n ? `${scent} announces ${n > 0 ? "something good" : "something bad"} (${n > 0 ? "+" : ""}${n}).` : `${scent} means nothing to it yet.`, dead: "It is dead.",
     how: "From a smell to a meal, for this amibe",
-    flow: [["Smell", "compounds sense food nearby"], ["Talk", "those that fire warn their neighbours"], ["Push", "what a smell means pulls it closer or away"], ["Move", "the pushes add up; a body moves as one"], ["Eat", "a meal gives energy, and teaches"], ["Share", "stuck together, they share meals and energy"]],
+    flow: ["Smell", "Talk", "Push", "Move", "Eat", "Share"],
+    does: {
+      trades: ["compounds sense food nearby", "those that fire warn their neighbours", "a known smell pulls it closer; nerves add up the pushes of the whole body", "a body moves at the mean of what its members do", "a meal is split among the body, and all learn from it", "those that digest draw energy from it, then even it out"],
+      alone: ["compounds sense food nearby", "those that fire warn their neighbours", "a known smell pulls it closer", "pushes add up, with a little wandering", "a meal gives energy, and teaches", "nobody to share with"],
+      hunt: ["compounds sense food or prey nearby", "those that fire warn their neighbours", "a known smell pulls it closer", "each pulls its way, and bonds drag the others", "a prey is shared out among those that touch it, and teaches", "stuck together, they even out energy"]
+    },
     smells: n => n ? `${n}% at the strongest` : "smells nothing", fires: n => n ? `${n} of 12 fire` : "quiet",
-    pushes: n => n ? `strength ${n}` : "no push: it wanders", moves: n => `${n} per 4 steps`,
-    eats: (now, all) => now ? `just ate (${all} in all)` : `${all} meals so far`,
-    gets: (now, all) => now ? `just got energy (${all} in all)` : `${all} received so far`, noShare: "it shares with nobody",
+    pushes: (own, body) => (own ? `its own: ${own}` : "none of its own") + (body === null ? "" : `; its body: ${body}`),
+    moves: (far, steps) => steps ? `${far} in ${steps} step${steps > 1 ? "s" : ""}` : "about to start",
+    eats: (now, all) => `${now ? "Just touched one. " : ""}Meals touched: ${all}`,
+    gets: (now, all) => `${now ? "Just now. " : ""}Energy from others: ${all}`, noShare: "–",
     energy: "Energy: ", chartTitle: "Its energy over its life", chart: "Energy of this amibe over its life, in % of the most it can hold. Shaded: famine.",
     worldLabel: "The land seen from above, with its amibes and its food", slider: "Position in the recording"
   },
   fr: {
     title: "À l'intérieur des amibes", other: "English", play: "Lecture", pause: "Pause", amibe: "Amibe",
-    lives: { trades: "Corps qui se répartit le travail", alone: "Chacune pour soi", hunt: "Corps qui chassent" },
+    lives: { trades: "Corps qui se répartissent le travail", alone: "Chacune pour soi", hunt: "Corps qui chassent" },
     about: {
       trades: "La nourriture est rare. Les amibes sont collées par quatre. Toutes sont pareilles au départ, puis chacune trouve son métier : sentir, avancer ou digérer.",
       alone: "La même terre et les mêmes amibes, mais personne ne se colle et chacune fait un peu de tout.",
@@ -147,21 +153,27 @@ const TEXT = {
     alive: "En vie", step: "Pas", plenty: "Abondance : la nourriture pousse", famine: "Famine : rien ne pousse",
     sense: "Sentir", move: "Avancer", digest: "Digérer", food: "Nourriture", prey: "Grosse proie", bond: "Lien",
     inside: "Une amibe de près", work: "Ce qu'elle fait", knows: "Ce qu'elle a appris",
-    ringHelp: "Ses 12 composés, en anneau. Plus le disque est plein, plus il a d'énergie. Bord épais : il vient de s'activer. La flèche montre où ils poussent.",
+    ringHelp: "Ses 12 composés, en anneau. Plus le disque est plein, plus il a d'énergie. Bord épais : il vient de s'activer. Flèche orange : où ils poussent. Flèche grise : où pousse tout le corps.",
     scents: ["L'odeur de la nourriture", "L'odeur des grosses proies"],
     learned: (scent, n) => n ? `${scent} annonce ${n > 0 ? "du bon" : "du mauvais"} (${n > 0 ? "+" : ""}${n}).` : `${scent} ne veut encore rien dire pour elle.`, dead: "Elle est morte.",
     how: "D'une odeur à un repas, pour cette amibe",
-    flow: [["Sentir", "des composés captent la nourriture proche"], ["Se parler", "ceux qui s'activent préviennent leurs voisins"], ["Pousser", "le sens d'une odeur l'attire ou l'éloigne"], ["Avancer", "les poussées s'ajoutent ; un corps bouge d'un bloc"], ["Manger", "un repas donne de l'énergie, et apprend"], ["Partager", "collées, elles partagent repas et énergie"]],
+    flow: ["Sentir", "Se parler", "Pousser", "Avancer", "Manger", "Partager"],
+    does: {
+      trades: ["des composés captent la nourriture proche", "ceux qui s'activent préviennent leurs voisins", "une odeur connue l'attire ; des nerfs additionnent les poussées de tout le corps", "un corps avance à la moyenne de ce que font ses membres", "un repas est réparti dans le corps, et toutes en apprennent", "celles qui digèrent en tirent de l'énergie, puis l'égalisent"],
+      alone: ["des composés captent la nourriture proche", "ceux qui s'activent préviennent leurs voisins", "une odeur connue l'attire", "les poussées s'ajoutent, avec un peu d'errance", "un repas donne de l'énergie, et apprend", "personne avec qui partager"],
+      hunt: ["des composés captent une nourriture ou une proie proche", "ceux qui s'activent préviennent leurs voisins", "une odeur connue l'attire", "chacune tire de son côté, et les liens entraînent les autres", "une proie est partagée entre celles qui la touchent, et apprend", "collées, elles égalisent leur énergie"]
+    },
     smells: n => n ? `${n} % au plus fort` : "ne sent rien", fires: n => n ? `${n} sur 12 s'activent` : "au calme",
-    pushes: n => n ? `force ${n}` : "aucune : elle erre", moves: n => `${n} en 4 pas`,
-    eats: (now, all) => now ? `vient de manger (${all} en tout)` : `${all} repas jusqu'ici`,
-    gets: (now, all) => now ? `vient d'en recevoir (${all} en tout)` : `${all} reçus jusqu'ici`, noShare: "elle ne partage avec personne",
+    pushes: (own, body) => (own ? `la sienne : ${own}` : "aucune à elle") + (body === null ? "" : ` ; son corps : ${body}`),
+    moves: (far, steps) => steps ? `${far} en ${steps} pas` : "va partir",
+    eats: (now, all) => `${now ? "Vient d'en toucher un. " : ""}Repas touchés : ${all}`,
+    gets: (now, all) => `${now ? "À l'instant. " : ""}Énergie venue des autres : ${all}`, noShare: "–",
     energy: "Énergie : ", chartTitle: "Son énergie au fil de sa vie", chart: "Énergie de cette amibe au fil de sa vie, en % du maximum qu'elle peut contenir. Zone teintée : famine.",
     worldLabel: "La terre vue de dessus, avec ses amibes et sa nourriture", slider: "Position dans l'enregistrement"
   }
 };
 // Fields of an amibe in a frame.
-const X = 0, Y = 1, ENERGY = 2, ACTIVE = 3, SMELLS = 4, PUSHES = 5, EXPECTS = 6, SHARES = 7, STUCK = 8, EATEN = 9, RECEIVED = 10;
+const X = 0, Y = 1, ENERGY = 2, ACTIVE = 3, SMELLS = 4, PUSHES = 5, FOLLOWS = 6, EXPECTS = 7, SHARES = 8, STUCK = 9, EATEN = 10, RECEIVED = 11;
 const RADIUS = 3, STEPS_PER_SECOND = 40;
 const $ = id => document.getElementById(id);
 let language = navigator.language.startsWith("fr") ? "fr" : "en", T = TEXT[language];
@@ -175,7 +187,7 @@ const last = () => life.frames.length - 1;
 const at = i => life.frames[Math.max(0, Math.min(last(), i))];
 const amibe = (i, who) => at(i)[2][who];
 const total = a => a ? Math.max(0, a[ENERGY].reduce((sum, e) => sum + e, 0)) / (12 * life.full) * 100 : 0;
-const stepOf = i => Math.floor(i) * DATA.every + 1;
+const stepOf = i => at(Math.floor(i))[3];
 const isFamine = step => step % (life.plenty + life.famine) >= life.plenty;
 
 /// Sizes a canvas for the screen, and returns its context with its size in CSS pixels.
@@ -211,22 +223,22 @@ function drawWorld() {
   c.fillStyle = isFamine(stepOf(time)) ? colors.famine : colors.surface;
   c.fillRect(0, 0, w, w);
   c.strokeStyle = colors.line; c.lineWidth = 1; c.strokeRect(0.5, 0.5, w - 1, w - 1);
-  c.fillStyle = colors.ink;
-  for (let i = 0; i < frame[0].length; i += 2) {
-    const [x, y, r] = [frame[0][i] / 10 * k, frame[0][i + 1] / 10 * k, 4];
-    c.beginPath(); c.moveTo(x, y - r); c.lineTo(x + r, y); c.lineTo(x, y + r); c.lineTo(x - r, y); c.fill();
-  }
-  c.strokeStyle = colors.ink; c.lineWidth = 2;
-  for (let i = 0; i < frame[1].length; i += 2) {
-    const [x, y, r] = [frame[1][i] / 10 * k, frame[1][i + 1] / 10 * k, 4 * k];
-    c.beginPath();
-    for (let j = 0; j < 6; j++) c.lineTo(x + r * Math.cos(j * Math.PI / 3), y + r * Math.sin(j * Math.PI / 3));
-    c.closePath(); c.stroke();
-  }
   const places = frame[2].map((_, who) => place(who)), r = RADIUS * k;
   // Drawn again on the other side when something overlaps an edge.
   for (const dx of [-w, 0, w]) for (const dy of [-w, 0, w]) {
     c.save(); c.translate(dx, dy);
+    c.fillStyle = colors.ink;
+    for (let i = 0; i < frame[0].length; i += 2) {
+      const [x, y, r] = [frame[0][i] / 10 * k, frame[0][i + 1] / 10 * k, 4];
+      c.beginPath(); c.moveTo(x, y - r); c.lineTo(x + r, y); c.lineTo(x, y + r); c.lineTo(x - r, y); c.fill();
+    }
+    c.strokeStyle = colors.ink; c.lineWidth = 2;
+    for (let i = 0; i < frame[1].length; i += 2) {
+      const [x, y, r] = [frame[1][i] / 10 * k, frame[1][i + 1] / 10 * k, 7 * k]; // An amibe that touches this rim is close enough to catch it.
+      c.beginPath();
+      for (let j = 0; j < 6; j++) c.lineTo(x + r * Math.cos(j * Math.PI / 3), y + r * Math.sin(j * Math.PI / 3));
+      c.closePath(); c.stroke();
+    }
     frame[2].forEach((a, who) => {
       if (!a) return;
       const [x, y] = [places[who][0] * k, places[who][1] * k];
@@ -267,20 +279,22 @@ function drawRing() {
     disc(c, x, y, r * Math.sqrt(Math.max(0, a[ENERGY][i]) / life.full)); c.fillStyle = colors.soft; c.fill();
     disc(c, x, y, r); c.strokeStyle = on ? colors.ink : colors.line; c.lineWidth = on ? 4 : 1.5; c.stroke();
   }
-  const [px, py, strength] = push(a);
-  if (strength > 0) {
-    const long = Math.min(1, 0.3 + strength / 100) * w * 0.22, angle = Math.atan2(py, px);
-    const [x, y] = [middle + long * Math.cos(angle), middle + long * Math.sin(angle)];
-    c.strokeStyle = c.fillStyle = colors.move; c.lineWidth = 4;
-    c.beginPath(); c.moveTo(middle, middle); c.lineTo(x, y); c.stroke();
-    c.beginPath(); c.moveTo(x + 10 * Math.cos(angle), y + 10 * Math.sin(angle));
-    for (const side of [2.4, -2.4]) c.lineTo(x + 8 * Math.cos(angle + side), y + 8 * Math.sin(angle + side));
-    c.fill();
-  }
+  if (life.nerves) arrow(c, middle, w, push(a[FOLLOWS]), colors.soft, 9);
+  arrow(c, middle, w, push(a[PUSHES]), colors.move, 4);
 }
-function push(a) {
+function arrow(c, middle, w, [px, py, strength], color, width) {
+  if (!strength) return;
+  const long = Math.min(1, 0.3 + strength / 100) * w * 0.22, angle = Math.atan2(py, px), head = 6 + width;
+  const [x, y] = [middle + long * Math.cos(angle), middle + long * Math.sin(angle)];
+  c.strokeStyle = c.fillStyle = color; c.lineWidth = width;
+  c.beginPath(); c.moveTo(middle, middle); c.lineTo(x, y); c.stroke();
+  c.beginPath(); c.moveTo(x + head * Math.cos(angle), y + head * Math.sin(angle));
+  for (const side of [2.4, -2.4]) c.lineTo(x + head * Math.cos(angle + side), y + head * Math.sin(angle + side));
+  c.fill();
+}
+function push(pushes) {
   let [x, y] = [0, 0];
-  a[PUSHES].forEach((p, i) => { x += p * Math.cos(i * Math.PI / 6); y += p * Math.sin(i * Math.PI / 6); });
+  pushes.forEach((p, i) => { x += p * Math.cos(i * Math.PI / 6); y += p * Math.sin(i * Math.PI / 6); });
   return [x, y, Math.round(Math.hypot(x, y))];
 }
 function drawTime() {
@@ -313,11 +327,13 @@ function drawText() {
   $("knows").textContent = !a ? T.dead : a[EXPECTS].slice(0, life.name === "hunt" ? 2 : 1).map((n, k) => T.learned(T.scents[k], n)).join(" ");
   let now = Array(6).fill([false, "–"]);
   if (a) {
-    const next = amibe(i + 1, chosen) || a, smell = Math.max(...a[SMELLS]), strength = push(a)[2];
+    const was = amibe(Math.max(0, i - 1), chosen), smell = Math.max(...a[SMELLS]);
+    const own = push(a[PUSHES])[2], body = life.nerves ? push(a[FOLLOWS])[2] : null;
     const fired = a[ACTIVE].toString(2).split("1").length - 1;
-    const gone = Math.hypot(wrap(next[X] - a[X]), wrap(next[Y] - a[Y])) / 10;
+    const gone = Math.hypot(wrap(a[X] - was[X]), wrap(a[Y] - was[Y])) / 10, steps = stepOf(i) - stepOf(Math.max(0, i - 1));
+    const far = gone.toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     const ate = a[EATEN] > before[EATEN], got = a[RECEIVED] > before[RECEIVED];
-    now = [[smell > 0, T.smells(smell)], [fired > 0, T.fires(fired)], [strength > 0, T.pushes(strength)], [gone > 0.4, T.moves(gone.toFixed(1))],
+    now = [[smell > 0, T.smells(smell)], [fired > 0, T.fires(fired)], [own + body > 0, T.pushes(own, body)], [gone > 0.1 * steps && steps > 0, T.moves(far, steps)],
       [ate, T.eats(ate, a[EATEN])], [got, life.sharing ? T.gets(got, a[RECEIVED]) : T.noShare]];
   }
   now.forEach(([on, text], k) => { const li = $("flow").children[k]; li.classList.toggle("on", on); li.lastChild.textContent = text; });
@@ -331,8 +347,8 @@ function build() {
   document.querySelectorAll("[data-t]").forEach(e => e.textContent = T[e.dataset.t]);
   $("language").textContent = T.other;
   $("about").innerHTML = `${T.about[life.name]} <span class="soft">${T.one}</span>`;
-  $("lives").replaceChildren(...DATA.lives.map(l => button(T.lives[l.name], l === life, () => { life = l; time = 0; chosen = 0; build(); })));
-  $("speeds").replaceChildren(...[0.5, 1, 2, 4, 8].map(s => button(`×${s}`, s === speed, () => { speed = s; build(); })));
+  $("lives").replaceChildren(...DATA.lives.map(l => button(T.lives[l.name], l === life, () => { life = l; time = 0; chosen = 0; build(); refocus("lives"); })));
+  $("speeds").replaceChildren(...[0.5, 1, 2, 4, 8].map(s => button(`×${s}`, s === speed, () => { speed = s; build(); refocus("speeds"); })));
   $("which").replaceChildren(...at(0)[2].map((_, i) => new Option(`${T.amibe} ${i + 1}`, i, false, i === chosen)));
   $("which").ariaLabel = T.inside;
   $("play").textContent = playing ? T.pause : T.play;
@@ -340,11 +356,12 @@ function build() {
   $("legend").innerHTML = ["sense", "move", "digest"].map(dot).join("") + `<span>◆ ${T.food}</span>` + (life.name === "hunt" ? `<span>⬡ ${T.prey}</span>` : "") + (life.sharing ? `<span>▬ ${T.bond}</span>` : "");
   $("shares").innerHTML = ["sense", "move", "digest"].map(n => `<i style="background: var(--${n})"></i>`).join("");
   $("shareNames").innerHTML = ["sense", "move", "digest"].map(n => `<span><i class="dot" style="background: var(--${n})"></i>${T[n]}<b></b></span>`).join("");
-  $("flow").innerHTML = T.flow.map(([name, text]) => `<li><b>${name}</b>${text}<span class="now"></span></li>`).join("");
+  $("flow").innerHTML = T.flow.map((name, k) => `<li><b>${name}</b>${T.does[life.name][k]}<span class="now"></span></li>`).join("");
   $("world").ariaLabel = T.worldLabel; $("ring").ariaLabel = T.ringHelp; $("time").ariaLabel = T.chart; $("time").title = T.chart;
   $("slider").max = last(); $("slider").ariaLabel = T.slider;
   draw();
 }
+const refocus = id => $(id).querySelector("[aria-pressed=true]").focus({ focusVisible: false });
 function button(text, pressed, act) {
   const b = document.createElement("button");
   b.textContent = text; b.ariaPressed = pressed; b.onclick = act;
@@ -385,11 +402,16 @@ function tick(now) {
   requestAnimationFrame(tick);
 }
 // #life=hunt&frame=500&language=fr opens the page there, paused.
-const asked = new URLSearchParams(location.hash.slice(1));
-if (asked.has("language")) language = asked.get("language") === "fr" ? "fr" : "en";
-life = DATA.lives.find(l => l.name === asked.get("life")) || life;
-if (asked.has("frame")) { time = Math.min(last(), +asked.get("frame") || 0); playing = false; }
-readColors(); build(); requestAnimationFrame(tick);
+function follow() {
+  const asked = new URLSearchParams(location.hash.slice(1));
+  if (asked.has("language")) language = asked.get("language") === "fr" ? "fr" : "en";
+  life = DATA.lives.find(l => l.name === asked.get("life")) || life;
+  if (asked.has("frame")) { time = Math.max(0, Math.min(last(), +asked.get("frame") || 0)); playing = false; }
+  time = Math.min(time, last());
+  build();
+}
+addEventListener("hashchange", follow);
+readColors(); follow(); requestAnimationFrame(tick);
 </script>
 </body>
 </html>
