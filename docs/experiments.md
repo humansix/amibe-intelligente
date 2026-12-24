@@ -1073,63 +1073,71 @@ before. In points of survival, on the lean land unless stated otherwise:
 
 ### Results
 
-Lean land, 200 worlds per condition. "Three trades" is the part of bodies in which, at the end, each trade takes more
-than half of somebody.
+An independent review added three conditions, with no prediction: loners and bodies whose cells all have the best single
+mix it found (sensing, moving, digesting: 15, 25, 60% and 10, 35, 55%), and the rule started from the trades given. The
+first version compared bodies only with generalists at 33, 33, 33%, which are far from the best.
+
+Lean land, gain 1.5, 200 worlds per condition. "Three trades" is the part of bodies in which, at the end, each trade
+takes more than half of somebody. Shares are means over the steps lived.
 
 | | Alive | Steps lived | Three trades | Sensing, moving, digesting |
 |---|---|---|---|---|
-| Each on its own | 9% | 3,111 | 0% | 33, 33, 33% |
+| Each on its own, generalist | 9% | 3,111 | 0% | 33, 33, 33% |
+| Each on its own, best mix | 47% | 4,592 | 0% | 15, 25, 60% |
 | Body of generalists | 0% | 2,508 | 0% | 33, 33, 33% |
+| Body, best single mix | 0% | 3,218 | 0% | 10, 35, 55% |
 | **Trades given** | **89%** | 5,919 | 100% | 25, 25, 50% |
 | Trades given, no nerves | 0% | 3,507 | 100% | 25, 25, 50% |
-| Trades given, no sharing | 0% | 2,786 | 100% | 25, 25, 50% |
+| Trades given, no sharing | 0% | 2,786 | 100% | 15, 15, 70% |
 | Trades given, herd | 12% | 4,355 | 100% | 25, 25, 50% |
-| **The rule** | **64%** | 5,500 | 100% | 25, 25, 49% |
-| Brake by touch only | 32% | 3,854 | 4% | 25, 27, 48% |
-| No hunger | 20% | 4,011 | 100% | 33, 34, 33% |
-| No brake | 0% | 2,007 | 0% | 0, 0, 100% |
-| Habit alone | 28% | 3,529 | 43% | 34, 31, 34% |
-| Leaning instead of hunger | 77% | 5,763 | 100% | 25, 25, 50% |
-| The rule, herd | 6% | 3,910 | 100% | 25, 25, 50% |
+| **The rule** | **64%** | 5,500 | 100% | 27, 27, 46% |
+| The rule, from trades given | 78% | 5,837 | 100% | 27, 27, 46% |
+| Brake by touch only | 32% | 3,854 | 4% | 20, 35, 45% |
+| No hunger | 20% | 4,011 | 100% | 32, 34, 34% |
+| No brake | 0% | 2,007 | 0% | 7, 7, 87% |
+| Habit alone | 28% | 3,529 | 43% | 30, 34, 36% |
+| Leaning instead of hunger | 77% | 5,763 | 100% | 25, 25, 49% |
+| The rule, herd | 6% | 3,910 | 100% | 26, 27, 47% |
 
-Differences in points of survival, with 95% margins: the rule does +64.4 ±2.1 against generalists and -24.5 ±2.7
-against trades given; against the rule, a brake by touch does -32.9 ±3.2, no hunger -44.6 ±3.0, a leaning +12.9 ±2.9.
+Differences in points of survival, with 95% margins:
 
-The same rule in other lands, all with a gain of 1.5 (survival, then shares):
+| Lean land | Trades given | The rule |
+|---|---|---|
+| Against loners with the best mix | **+41.8 ±2.0** | **+17.3 ±2.3** |
+| Against bodies of generalists, or with the best single mix | +88.9 ±1.9 | +64.4 ±2.1 |
 
-| | Lean (25) | Middle (50) | Rich (80) |
-|---|---|---|---|
-| Each on its own | 9% | not run | 98% |
-| Body of generalists | 0% | 3% | 97% |
-| Trades given | 89% | 100% | 100% |
-| The rule | 64% | 100% | 100% |
-| Its shares: sensing, moving, digesting | 25, 25, 49% | 30, 36, 34% | 37, 39, 25% |
+Against the rule, a brake by touch does -32.9 ±3.2, no hunger -44.6 ±3.0, a leaning +12.9 ±2.9.
 
-Survival on the middle land, by gain:
+On the middle land, survival by gain:
 
 | | 1 | 1.25 | 1.5 | 2 |
 |---|---|---|---|---|
-| Body of generalists | 3% | 3% | 3% | 3% |
+| Each on its own, best mix | **96%** | 97% | 98% | 98% |
+| Body, best single mix | 63% | 83% | 95% | 98% |
 | Trades given | 62% | 99% | 100% | 100% |
 | The rule | 32% | 97% | 100% | 100% |
 
+Generalists live there at 54% on their own and 3% in bodies. On the rich land, nearly all live in most conditions.
+
 Seven predictions hold. **The sixth fails:** on the lean land, a constant leaning to digestion does 12.9 points better
-than hunger, not within 10.
+than hunger, not within 10. The eighth holds as a number, but does not show that dividing labour pays with a gain of 1:
+a body whose cells all have the same good mix does as well (-0.9 ±3.2).
 
 ### What this shows
 
 - **Amibes that start alike divide labour by a local rule**, with nobody to give them their trade. On the lean land they
-  reach by themselves the division found by hand: one senses, one moves, two digest.
-- **The division follows the land.** With the same rule, half of the work goes to digesting where food is scarce, a
-  quarter where it abounds. That is what hunger brings over a constant leaning, which does better on the lean land but
-  keeps the same shares everywhere.
+  come close to the division found by hand: one senses, one moves, two digest.
+- **Where food is scarcest and devoting oneself pays, divided bodies live better than the best loners tried**, and
+  undivided bodies do not live at all. In experiment 13, food small and scattered was where bodies did worst.
+- **Elsewhere, division brings little or costs.** On the middle land, loners with a good mix do as well or nearly, and
+  much better when devoting oneself does not pay (gain of 1).
 - **The brake must reach the whole body.** Felt by touch only, it lets most bodies miss a trade.
-- **Divided labour only pays with exchanges.** Without nerves or without sharing, the same trades are worth nothing on
-  the lean land.
-- **A body can now live where loners cannot:** 89% or 64% against 9%. In experiment 13, food small and scattered was
-  where bodies did worst.
-- Dividing labour pays even with a gain of 1. Four noses side by side smell nearly the same place, which may be why,
-  but this was not isolated.
+- **The division follows the land.** Over a life, the rule devotes 46% to digesting on the lean land and 20% on the rich
+  one. It also follows the seasons: on the rich land, the review read 14% at the end of plenty and 25% at the end of
+  famine. But this brings no measured gain in survival: a constant leaning is never worse,
+  on these two lands or, in the review, on the middle one.
+- **On the lean land, trades need nerves to survive.** On the rich one, bodies live without them. That trades need
+  shared energy is so by construction: noses and movers digest nothing.
 
 ### What this does not show
 
@@ -1137,12 +1145,13 @@ than hunger, not within 10.
   Nothing here evolves.
 - That trades are better than a herd in general. A herd fails here because it cannot carry those that do not move, which
   is so by construction.
-- That the rule is as good as it could be. It takes time to divide labour, and does worse than trades given at birth.
-- That a body repairs itself when a cell dies: members that share die almost together, and it was not tested.
+- That the mixes and the rule are the best possible. The rule does worse than trades given at birth; about half of the
+  gap goes when it starts from them, so the time it takes to divide labour is only a part.
+- That a body repairs itself when a cell dies: it was not tested.
 - Anything about prey, other sizes of bodies or more trades.
 
 ### Run it again
 
 ```sh
-cargo run --release --example trades   # about a minute; first seed and number of worlds as arguments
+cargo run --release --example trades   # about 75 s; first seed and number of worlds as arguments
 ```

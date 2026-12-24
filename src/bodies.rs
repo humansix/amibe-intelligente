@@ -143,6 +143,8 @@ pub struct Member {
     pub received: f32,
     /// What it devoted itself to when it died, or at the end.
     pub shares: Shares,
+    /// Sum of its shares over the steps it lived.
+    pub devoted: Shares,
 }
 
 struct Cell {
@@ -621,7 +623,7 @@ impl Bodies {
         }
     }
 
-    /// Each strengthens what it does most, and what those it is stuck to do least.
+    /// Each strengthens what it does most, what the others do least, and digestion when hungry.
     fn follow_callings(&self, cells: &mut [Cell]) {
         let Some(calling) = self.trades.and_then(|trades| trades.calling) else {
             return;
@@ -673,6 +675,9 @@ impl Bodies {
             }
             cell.member.age += 1;
             cell.member.shares = cell.shares;
+            for (devoted, share) in cell.member.devoted.iter_mut().zip(cell.shares) {
+                *devoted += share;
+            }
             cell.member.bonded += u64::from(!cell.bonds.is_empty());
             if step.is_multiple_of(50) {
                 cell.member.crossed += cell.stretch.0.hypot(cell.stretch.1);
@@ -1131,6 +1136,19 @@ mod tests {
         loose.walk(&mut cells);
         assert!(cells[1].member.walked > 2.0);
         assert!(cells[3].member.walked < 0.01);
+        // Nor does a herd carry anybody.
+        let still = Herd {
+            pull: 0.0,
+            follow: 0.0,
+            ..HERD
+        };
+        let herd = Bodies {
+            tie: Tie::Herd(still),
+            ..world
+        };
+        cells[3].member.walked = 0.0;
+        herd.walk(&mut cells);
+        assert!(cells[3].member.walked < 0.01);
     }
 
     #[test]
@@ -1147,6 +1165,7 @@ mod tests {
             !senses.is_empty()
         };
         assert!(smells(0, 25.0));
+        assert!(!smells(0, 40.0), "three times the area, not the distance");
         assert!(!smells(1, 1.0) && !smells(2, 1.0));
         let plain = four(Tie::Bond);
         let mut senses = Vec::new();
@@ -1218,6 +1237,42 @@ mod tests {
     }
 
     #[test]
+    fn a_meal_is_capped_and_the_dead_take_no_part() {
+        let world = Bodies {
+            tie: Tie::Herd(HERD),
+            ..trading(TRADES)
+        };
+        let mut cells = row(&world);
+        let full = sociable().max_energy;
+        cells[2].engine.energy = [full; SIZE];
+        cells[3].member.died = true;
+        let before = energy(&cells[3]);
+        let mut senses = vec![Vec::new(); 4];
+        senses[1].push(meal(1.0, 0.0, 0));
+        world.digest(&mut cells, &mut senses);
+        assert_eq!(cells[2].engine.energy, [full; SIZE]);
+        assert_eq!(energy(&cells[3]), before);
+        assert_eq!(world.circles(&cells), [[0, 1, 2]]);
+    }
+
+    #[test]
+    fn a_trade_given_up_can_be_taken_up_again() {
+        let world = trading(Trades {
+            calling: Some(CALLING),
+            ..TRADES
+        });
+        let mut cells = row(&world);
+        for cell in &mut cells {
+            cell.shares = D;
+            cell.engine.energy = [sociable().initial_energy; SIZE];
+        }
+        for _ in 0..500 {
+            world.follow_callings(&mut cells);
+        }
+        assert!(cells.iter().any(|cell| cell.shares[DIGESTING] < 0.5));
+    }
+
+    #[test]
     fn a_body_goes_where_its_nose_pushes() {
         let world = trading(TRADES);
         let mut cells = row(&world);
@@ -1281,7 +1336,9 @@ mod tests {
         assert!((digests(CALLING, born_with, even) - same).abs() < 1e-5);
         assert!(digests(CALLING, 1.0, even) > same + 0.01);
         assert!(digests(CALLING, 2.0 * born_with, even) < same - 0.01);
-        assert!(digests(CALLING, born_with, [D; 3]) < same - 0.01);
+        // The mean of the others brakes, however many they are.
+        let braked = same * (1.0 - CALLING.rate * 2.0 / 3.0);
+        assert!((digests(CALLING, born_with, [D; 3]) - braked).abs() < 1e-4);
         // The first only touches the second.
         let far = [GENERALIST, D, D];
         assert!(digests(CALLING, born_with, far) < same - 0.01);

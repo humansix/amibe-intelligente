@@ -16,6 +16,10 @@ const DIGESTS: Shares = [0.0, 0.0, 1.0];
 /// The best of the divisions tried on practice seeds.
 const FIXED: &[Shares] = &[SENSES, MOVES, DIGESTS, DIGESTS];
 
+/// The best mixes found by the review, for a loner and for the cells of a body that all do the same.
+const LONER: &[Shares] = &[[0.15, 0.25, 0.6]];
+const UNDIVIDED: &[Shares] = &[[0.1, 0.35, 0.55]];
+
 const RULE: Calling = Calling {
     rate: 0.2,
     habit: 0.0,
@@ -76,6 +80,15 @@ fn main() {
         follow: 1.0,
         sight: 30.0,
     });
+    let mixed = |gain, born| Trades {
+        born,
+        ..alike(gain)
+    };
+    let alone = |foods, trades| Bodies {
+        tie: Tie::Nothing,
+        sharing: false,
+        ..body(foods, numb(trades))
+    };
     let run = |name: &str, bodies: Bodies| {
         let worlds = in_parallel(&seeds, |&seed| bodies.live(seed).0);
         show(name, &worlds);
@@ -92,14 +105,7 @@ fn main() {
         let given = lean(fixed(1.5));
         let rule = |calling| lean(called(1.5, calling));
         let conditions = [
-            (
-                "each on its own",
-                Bodies {
-                    tie: Tie::Nothing,
-                    sharing: false,
-                    ..lean(numb(alike(1.5)))
-                },
-            ),
+            ("each on its own", alone(foods, alike(1.5))),
             ("body of generalists", all_do),
             ("trades given", given),
             ("trades given, no nerves", lean(numb(fixed(1.5)))),
@@ -151,6 +157,15 @@ fn main() {
                     ..rule(RULE)
                 },
             ),
+            ("each on its own, best mix", alone(foods, mixed(1.5, LONER))),
+            ("body, best single mix", lean(mixed(1.5, UNDIVIDED))),
+            (
+                "rule, from trades given",
+                lean(Trades {
+                    calling: Some(RULE),
+                    ..fixed(1.5)
+                }),
+            ),
         ];
         let all = conditions.map(|(name, bodies)| (name, run(name, bodies)));
         println!("\n  first against second: alive, points; steps lived (95% margins)");
@@ -169,6 +184,12 @@ fn main() {
             (10, 6),
             (11, 6),
             (12, 6),
+            (2, 13),
+            (6, 13),
+            (2, 14),
+            (6, 14),
+            (15, 6),
+            (15, 2),
         ] {
             duel(&all[a], &all[b]);
         }
@@ -177,13 +198,17 @@ fn main() {
     for gain in [1.0, 1.25, 1.5, 2.0] {
         header(&format!("middle land (50), gain {gain}"));
         let conditions = [
-            ("body of generalists", alike(gain)),
-            ("trades given", fixed(gain)),
-            ("rule: brake and hunger", called(gain, RULE)),
+            ("each on its own", alone(50, alike(gain))),
+            ("each on its own, best mix", alone(50, mixed(gain, LONER))),
+            ("body of generalists", body(50, alike(gain))),
+            ("body, best single mix", body(50, mixed(gain, UNDIVIDED))),
+            ("trades given", body(50, fixed(gain))),
+            ("rule: brake and hunger", body(50, called(gain, RULE))),
         ];
-        let all = conditions.map(|(name, trades)| (name, run(name, body(50, trades))));
-        duel(&all[1], &all[0]);
-        duel(&all[2], &all[0]);
+        let all = conditions.map(|(name, bodies)| (name, run(name, bodies)));
+        for (a, b) in [(4, 1), (4, 2), (4, 3), (5, 1), (5, 2), (5, 3)] {
+            duel(&all[a], &all[b]);
+        }
     }
 }
 
@@ -215,7 +240,9 @@ fn header(title: &str) {
 fn show(name: &str, worlds: &Worlds) {
     let all: Vec<Member> = worlds.iter().flatten().cloned().collect();
     let count = all.len() as f64;
-    let share = |trade: usize| 100.0 * sum(&all, |m| f64::from(m.shares[trade])) / count;
+    // Over their whole lives: the rule changes shares with the seasons.
+    let steps = sum(&all, |m| m.age as f64);
+    let share = |trade: usize| 100.0 * sum(&all, |m| f64::from(m.devoted[trade])) / steps;
     let covered = all.chunks(4).filter(|group| covers(group)).count() as f64;
     println!(
         "  {name:<28}{:>7.1}%{:>8.0}{:>8.1}{:>9.2}{:>8.0}%{:>9.0}%{:>7.0}%{:>9.0}%",
