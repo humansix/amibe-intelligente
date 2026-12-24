@@ -1213,7 +1213,9 @@ that went too far. It led to these additions, with no prediction, on the same se
   equal lives are drawn at random instead.
 - Chance over 1,000 lineages, and for longer.
 - A new start for the test without mutation. The first one put each rare giver alone among cheats, even for kin: givers
-  died before any body of kin existed. Kin now start in whole bodies. Prediction 8 bore on the first version.
+  died before any body of kin existed. Kin now start in whole bodies. Prediction 8 bore on the first version,
+  which gave, for kin and mixed: from 90%, 76% and 0% with long famines, 100% and 100% with trades; from 10%, 0% and 0%
+  with long famines.
 
 Part alive at the end, 300 worlds, all margins at most 3 points:
 
@@ -1275,8 +1277,9 @@ Part of givers after 15 generations without mutation:
 - **With trades, giving evolves even among cells of different parents**: 0.65, against 0.12 on the same land without
   trades and 0.43 by chance.
 - **Much of it is plain self-interest.** A cell that has a trade other than digesting wastes the meals it keeps, so giving
-  serves it too. When what is kept is digested well, giving falls from 0.65 to 0.41 in mixed bodies, no different from
-  chance, and rare givers no longer win. It is not a body that resists a cheat: cheating does not pay in the first place.
+  serves it too. When what is kept is digested well, giving in mixed bodies falls from 0.65 to 0.41 on these seeds, and
+  to 0.31 ±0.05 over 48 lineages in the review: below chance. Without mutation, half of givers become none, instead of
+  72%. So a body does not resist a cheat here: with that waste, cheating does not pay in the first place.
 - **Trades still weaken the temptation without that waste.** A cheat among givers does no better than four givers (50%
   against 53%), when without trades it does far better (66% against 49%).
 
@@ -1285,8 +1288,8 @@ Part of givers after 15 generations without mutation:
 - That kin make better bodies: they live no better than mixed ones, by 1 point at most on every land.
 - That trades evolve. The rule of experiment 14 is given to all cells, and cannot be refused. It is also deadly for
   loners, which makes sticking worth more there.
-- How much giving is left without waste. The review found 0.20 ±0.04 with its own program and other seeds, and we find
-  0.41 ±0.12. Both are below 0.65; the outcome may depend on where a lineage starts from, as the last table suggests.
+- That 12 lineages are enough for a fine measure: without waste, ours give 0.41 ±0.12, and the 36 others of the review
+  0.27 ±0.04.
 - That giving starts easily: when mixed, givers from 1 in 8 disappear without trades, and seldom win with them.
 - That bodies punish cheats or shut them out: they cannot, and a bond cannot be undone. Nor do bodies reproduce as
   bodies: each cell has its children on its own.
