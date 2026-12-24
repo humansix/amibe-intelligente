@@ -882,13 +882,11 @@ The four predictions hold.
 
 - **Newborns do blur the code**, once memory is slow enough to keep one. Silencing them for good makes it last longer,
   with 8 amibes and with 16. With a fast memory, no effect is seen: the code is lost anyway.
-- **It is a matter of who speaks, not of how much is said.** The same silence shared by all ages does not keep the code;
-  it seems to keep it less well.
+- **It is a matter of who speaks, not of how much is said.** The same silence shared by all ages does not keep the code.
 - **A slower memory and a larger colony each keep it longer**, in both tests.
 - **With all three, a code lasts:** nearly four lifetimes after it was read (an amibe lives 4,000 steps at most), 84% of
   it is kept, and 88% of the colonies still use the same main signal for food.
-- **Silencing the young has a price:** 5 foods fewer per 1,000 steps with 8 amibes, 1 with 16. The colony loses their
-  warnings.
+- **Silencing the young has a price:** 5 foods fewer per 1,000 steps with 8 amibes, 1 with 16.
 - Nothing, or little, of the code for poison lasts, in any condition: at most 33% kept, against 23 to 27% by chance.
 
 ### What this does not show
@@ -896,6 +894,11 @@ The four predictions hold.
 - **That a lasting code helps those who are born into it.** 80 to 85% of the newborns live 1,000 steps in every
   condition, whether the code lasts or not.
 - Why a larger colony keeps its code. 16 amibes on the same land also leave more signals and meet more often.
+- **How much better silencing the young is than silence at all ages.** An independent review, on 300 other colonies of 8
+  amibes, confirms what the young do (+12.2 ±7.3) but finds a smaller gap with silence at all ages: +9.1 ±6.6, not
+  +24.3. There, silence at all ages does not harm the code either (+3.1 ±7.2). It also finds that muting ages 1,000 to
+  2,000 instead does not keep the code.
+- Why silencing the young costs food. In that review, silencing older amibes as much costs about the same.
 - Why amibes that are all quieter eat better. This was not expected and not investigated.
 - That 1,000 steps of silence or 10% of memory are the best values, or suit another world. Where meanings change, a slow
   memory should be a handicap.
@@ -955,21 +958,22 @@ With small food only:
 
 ### Results
 
-200 worlds per condition. Food counts small food and meals from prey, per 1,000 steps lived.
+200 worlds per condition. Food counts small food and meals from prey, per amibe over its life.
 
 | | Prey: alive | Food | Small food only: alive | Food |
 |---|---|---|---|---|
-| Each on its own | 29% | 9.4 | **95%** | 12.9 |
-| Herd that gathers | 80% | 16.4 | 74% | 12.3 |
-| Herd that follows | **86%** | 16.2 | 72% | 11.4 |
-| Herd that follows, short-sighted | 79% | 15.9 | 83% | 12.7 |
-| Body | **85%** | 16.3 | 58% | 11.8 |
-| On its own, sharing | 48% | 9.0 | **100%** | 12.7 |
-| Herd that follows, sharing | **92%** | 15.7 | 95% | 10.4 |
-| Body, sharing | **90%** | 15.8 | 91% | 9.7 |
-| Body, sharing, in step | 89% | 15.9 | 93% | 9.8 |
-| Herd that follows, born knowing | 99% | 16.7 | 80% | 11.6 |
-| Body, born knowing | 99% | 16.7 | 59% | 12.1 |
+| Each on its own | 29% | 36 | **95%** | 76 |
+| Herd that gathers | 80% | 86 | 74% | 65 |
+| Herd that follows | **86%** | 90 | 72% | 61 |
+| Herd that follows, short-sighted | 79% | 83 | 83% | 71 |
+| Body | **85%** | 90 | 58% | 59 |
+| Body in step | 86% | 89 | 68% | 59 |
+| On its own, sharing | 48% | 44 | **100%** | 76 |
+| Herd that follows, sharing | **92%** | 90 | 95% | 62 |
+| Body, sharing | **90%** | 90 | 91% | 58 |
+| Body, sharing, in step | 89% | 89 | 93% | 59 |
+| Herd that follows, born knowing | 99% | 100 | 80% | 66 |
+| Body, born knowing | 99% | 100 | 59% | 62 |
 
 World by world, difference in points of survival, with its 95% margin:
 
@@ -983,23 +987,30 @@ World by world, difference in points of survival, with its 95% margin:
 | Sharing / not, for the body | +5.2 ±1.4 | **+32.8 ±2.0** |
 | Body / herd that follows, both sharing | -2.0 ±2.4 | -4.4 ±2.4 |
 | Body / on its own, both sharing | +42.6 ±5.9 | -9.4 ±1.9 |
+| In step / not, for a body | +0.6 ±1.9 | **+10.5 ±1.3** |
 | In step / not, for a body that shares | -1.6 ±2.6 | +2.1 ±2.4 |
 
 The seven predictions hold. They were made after practice seeds in the same worlds, so this confirms them rather than
-puts them at risk.
+puts them at risk. The body in step without sharing was added after an independent review, with no prediction. The first
+version of this text said that a body needs no pilot, after a test with sharing only.
 
 ### What this shows
 
 - **Here, a body brings nothing more than a good herd.** What pays is to be together where prey must be caught together.
 - **But it needs less.** To do as well, the herd must see where the others are and which way they go. Bonded amibes see
-  nothing of each other. A herd that sees less, or sees only places, does a little worse than the body.
-- **A body costs a lot when food is small and scattered**: its members compete for the same food.
-- **Sharing makes a group survive on no more food.** It eats a little less per step lived, and more of its members live.
-  It helps herds as much as bodies, but herds share here at a distance, which only bodies could plausibly do.
-- **A body needs no pilot.** Making all its members pull the same way changes nothing measurable.
+  nothing of each other. A herd that sees less, or sees only places, does a little worse than the body. The review tuned
+  these two herds again on 200 other worlds: they stay about 3 points below.
+- **A body costs a lot when food is small and scattered.** It finds less than loners do. It finds almost as much as the
+  herd that follows, yet fewer of its members live.
+- **Sharing makes a group survive on no more food.** It helps the body more than the herd on small food, and both alike
+  with prey. Herds share here at any distance, which is generous: only amibes that touch could plausibly share.
+- **Pulling the same way helps a body that does not share, on small food.** With prey, the gain is small at best (+3 in
+  the review, +0.6 here), and none is seen in a body that shares.
 
 ### What this does not show
 
+- Why a body on small food survives less than a herd that eats almost as much. How evenly food falls among members may
+  matter, as sharing helps, but this was not isolated.
 - That bodies would appear by themselves, or resist cheaters: bonds and sharing are given to all.
 - That a body is only worth a herd everywhere. Nothing here pushes amibes apart, attacks them, or asks some of them to do
   what others cannot. Those are other reasons to form a body.

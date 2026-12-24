@@ -65,9 +65,9 @@ fn main() {
             knowing: true,
             ..tied(tie, false)
         };
-        let ideal = Bodies {
+        let in_step = |sharing| Bodies {
             in_step: true,
-            ..tied(Tie::Bond, true)
+            ..tied(Tie::Bond, sharing)
         };
         let conditions = [
             ("each on its own", alone),
@@ -78,9 +78,10 @@ fn main() {
             ("on its own, sharing", tied(Tie::Nothing, true)),
             ("herd that follows, sharing", tied(Tie::Herd(follows), true)),
             ("body, sharing", tied(Tie::Bond, true)),
-            ("body, sharing, in step", ideal),
+            ("body, sharing, in step", in_step(true)),
             ("herd that follows, knowing", knowing(Tie::Herd(follows))),
             ("body, knowing", knowing(Tie::Bond)),
+            ("body, in step", in_step(false)),
         ];
         println!(
             "\n{title}\n  {:<28}{:>8}{:>8}{:>8}{:>8}{:>9}{:>8}{:>8}{:>9}",
@@ -94,7 +95,7 @@ fn main() {
                 worlds
             })
             .collect();
-        println!("\n  first against second: alive, points; food per 1,000 steps (95% margins)");
+        println!("\n  first against second: alive, points; food per amibe (95% margins)");
         for (a, b) in [
             (4, 0),
             (4, 1),
@@ -105,6 +106,7 @@ fn main() {
             (7, 5),
             (7, 6),
             (8, 7),
+            (11, 4),
             (10, 9),
         ] {
             let gap = |f: fn(&[Member]) -> f64| {
@@ -125,9 +127,9 @@ fn alive(members: &[Member]) -> f64 {
     100.0 * sum(members, |m| f64::from(u8::from(!m.died))) / members.len() as f64
 }
 
-/// Food and meals per 1,000 steps lived.
+/// Small food and meals from prey, per amibe over its life.
 fn fed(members: &[Member]) -> f64 {
-    1_000.0 * sum(members, |m| f64::from(m.foods + m.meals)) / sum(members, |m| m.age as f64)
+    sum(members, |m| f64::from(m.foods + m.meals)) / members.len() as f64
 }
 
 fn show(name: &str, worlds: &Worlds) {
@@ -140,8 +142,8 @@ fn show(name: &str, worlds: &Worlds) {
     println!(
         "  {name:<28}{:>7.1}%{:>8.1}{:>8.1}{:>8.0}{:>9.2}{:>7.0}%{:>8.1}{:>9.2}",
         alive(&all),
-        worlds.iter().map(|(members, _)| fed(members)).sum::<f64>() / count,
-        1_000.0 * sum(&all, |m| f64::from(m.meals)) / age,
+        fed(&all),
+        sum(&all, |m| f64::from(m.meals)) / all.len() as f64,
         worlds
             .iter()
             .map(|(_, caught)| f64::from(*caught))

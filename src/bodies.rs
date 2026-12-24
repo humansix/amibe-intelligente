@@ -747,4 +747,131 @@ mod tests {
         assert_eq!(world.live(6), world.live(6));
         assert_ne!(world.live(6), world.live(7));
     }
+
+    /// Two living amibes, the others far away and dead.
+    fn two(world: &Bodies, a: (f32, f32), b: (f32, f32)) -> Vec<Cell> {
+        let mut cells = world.births(8);
+        for (cell, at) in cells.iter_mut().zip([a, b, (100.0, 100.0), (120.0, 120.0)]) {
+            cell.at = at;
+        }
+        for cell in &mut cells[2..] {
+            cell.member.died = true;
+        }
+        cells
+    }
+
+    #[test]
+    fn only_members_that_touch_stick() {
+        let world = Bodies {
+            size: 4,
+            group: 2,
+            ..four(Tie::Bond)
+        };
+        let mut cells = world.births(9);
+        for (cell, x) in cells.iter_mut().zip([20.0, 30.0, 36.0, 42.0]) {
+            cell.at = (x, 20.0);
+        }
+        world.stick(&mut cells);
+        assert!(cells[0].bonds.is_empty(), "too far from its only relative");
+        assert!(cells[1].bonds.is_empty(), "touches a stranger");
+        assert_eq!((&cells[2].bonds, &cells[3].bonds), (&vec![3], &vec![2]));
+    }
+
+    #[test]
+    fn an_amibe_goes_on_the_way_it_was_really_moved() {
+        let world = four(Tie::Bond);
+        let mut cells = two(&world, (20.0, 20.0), (26.0, 20.0));
+        world.stick(&mut cells);
+        // One pulls up, the other along the bond, away.
+        (cells[0].heading, cells[1].heading) = (TAU / 4.0, 0.0);
+        let before = cells[0].at;
+        world.walk(&mut cells);
+        let (x, y) = world.pasture.toward(before, cells[0].at);
+        assert!(x > 0.2, "dragged by the other");
+        assert!((cells[0].heading - y.atan2(x)).abs() < 1e-3);
+    }
+
+    #[test]
+    fn in_step_all_go_the_way_of_their_sum() {
+        let world = Bodies {
+            in_step: true,
+            ..four(Tie::Bond)
+        };
+        let mut cells = two(&world, (20.0, 20.0), (26.0, 20.0));
+        world.stick(&mut cells);
+        (cells[0].heading, cells[1].heading) = (0.0, TAU / 4.0);
+        world.walk(&mut cells);
+        assert!((cells[0].heading - cells[1].heading).abs() < 1e-3);
+        assert!((cells[0].heading - TAU / 8.0).abs() < 2.0 * WANDER);
+        assert!(cells[0].heading > 0.3 && cells[0].heading < 1.3);
+    }
+
+    #[test]
+    fn compounds_steer_and_a_herd_follows_the_living_only() {
+        let world = four(Tie::Nothing);
+        let mut cells = two(&world, (20.0, 20.0), (60.0, 20.0));
+        cells[0].heading = 0.0;
+        cells[0].engine.pushes[SIZE / 4] = 1_000.0;
+        world.walk(&mut cells);
+        assert!((cells[0].heading - TAU / 4.0).abs() < 0.1);
+
+        let follow = four(Tie::Herd(Herd {
+            pull: 0.0,
+            follow: 100.0,
+            ..HERD
+        }));
+        let mut cells = two(&follow, (20.0, 20.0), (40.0, 20.0));
+        (cells[0].heading, cells[1].heading) = (0.0, TAU / 4.0);
+        // Dead, close and going the other way.
+        cells[2].at = (20.0, 30.0);
+        cells[2].heading = -TAU / 4.0;
+        follow.walk(&mut cells);
+        assert!((cells[0].heading - TAU / 4.0).abs() < 0.1);
+    }
+
+    #[test]
+    fn prey_and_food_smell_different_and_food_goes_to_each_in_turn() {
+        let world = four(Tie::Nothing);
+        let mut cells = two(&world, (20.0, 20.0), (22.0, 20.0));
+        let near = || {
+            [Item {
+                at: (21.0, 20.0),
+                here: true,
+            }]
+        };
+        let scents = |foods: &[Item], preys: &[Item]| {
+            let mut senses = Vec::new();
+            world.smell(&cells[0], foods, preys, &mut senses);
+            senses.iter().map(|s| s.what).collect::<Vec<_>>()
+        };
+        assert_eq!(scents(&near(), &[]), [What::Scent(FOOD); SIZE]);
+        assert_eq!(scents(&[], &near()), [What::Scent(PREY); SIZE]);
+        for step in 4..6 {
+            let mut senses = vec![Vec::new(); 4];
+            world.eat(&mut cells, &mut near(), step, &mut senses);
+            let first = step as usize % 4;
+            assert_eq!(senses[first].len(), 1);
+            assert_eq!(cells[first].member.foods, 1);
+            assert!(senses[1 - first].is_empty());
+        }
+    }
+
+    #[test]
+    fn sharing_and_what_is_known_at_birth_change_lives() {
+        let total = |sharing, knowing, f: fn(&Member) -> f32| -> f32 {
+            let world = Bodies {
+                size: 16,
+                sharing,
+                knowing,
+                limit: 1_500,
+                ..four(Tie::Bond)
+            };
+            let one = |seed| world.live(seed).0.iter().map(f).sum::<f32>();
+            (0..10).map(one).sum()
+        };
+        assert_eq!(total(false, false, |m| m.received), 0.0);
+        assert!(total(true, false, |m| m.received) > 100.0);
+        let fed = |m: &Member| (m.foods + m.meals) as f32;
+        assert!(total(false, true, fed) > 1.05 * total(false, false, fed));
+    }
 }
