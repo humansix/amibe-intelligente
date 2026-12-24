@@ -952,3 +952,63 @@ With small food only:
 
 6. The body does at least 20 points worse than each on its own, and 5 points worse than the herd that follows.
 7. Sharing gives the body at least 20 points, but it stays at least 4 points below amibes that share on their own.
+
+### Results
+
+200 worlds per condition. Food counts small food and meals from prey, per 1,000 steps lived.
+
+| | Prey: alive | Food | Small food only: alive | Food |
+|---|---|---|---|---|
+| Each on its own | 29% | 9.4 | **95%** | 12.9 |
+| Herd that gathers | 80% | 16.4 | 74% | 12.3 |
+| Herd that follows | **86%** | 16.2 | 72% | 11.4 |
+| Herd that follows, short-sighted | 79% | 15.9 | 83% | 12.7 |
+| Body | **85%** | 16.3 | 58% | 11.8 |
+| On its own, sharing | 48% | 9.0 | **100%** | 12.7 |
+| Herd that follows, sharing | **92%** | 15.7 | 95% | 10.4 |
+| Body, sharing | **90%** | 15.8 | 91% | 9.7 |
+| Body, sharing, in step | 89% | 15.9 | 93% | 9.8 |
+| Herd that follows, born knowing | 99% | 16.7 | 80% | 11.6 |
+| Body, born knowing | 99% | 16.7 | 59% | 12.1 |
+
+World by world, difference in points of survival, with its 95% margin:
+
+| | Prey | Small food only |
+|---|---|---|
+| Body / each on its own | **+56.3 ±3.6** | **-37.7 ±1.0** |
+| Body / herd that gathers | +5.0 ±2.2 | -15.9 ±1.2 |
+| Body / herd that follows | -1.5 ±1.7 | -14.0 ±1.2 |
+| Body / short-sighted herd | +6.5 ±2.2 | -25.2 ±1.2 |
+| Sharing / not, for the herd that follows | +5.7 ±1.3 | +23.2 ±1.6 |
+| Sharing / not, for the body | +5.2 ±1.4 | **+32.8 ±2.0** |
+| Body / herd that follows, both sharing | -2.0 ±2.4 | -4.4 ±2.4 |
+| Body / on its own, both sharing | +42.6 ±5.9 | -9.4 ±1.9 |
+| In step / not, for a body that shares | -1.6 ±2.6 | +2.1 ±2.4 |
+
+The seven predictions hold. They were made after practice seeds in the same worlds, so this confirms them rather than
+puts them at risk.
+
+### What this shows
+
+- **Here, a body brings nothing more than a good herd.** What pays is to be together where prey must be caught together.
+- **But it needs less.** To do as well, the herd must see where the others are and which way they go. Bonded amibes see
+  nothing of each other. A herd that sees less, or sees only places, does a little worse than the body.
+- **A body costs a lot when food is small and scattered**: its members compete for the same food.
+- **Sharing makes a group survive on no more food.** It eats a little less per step lived, and more of its members live.
+  It helps herds as much as bodies, but herds share here at a distance, which only bodies could plausibly do.
+- **A body needs no pilot.** Making all its members pull the same way changes nothing measurable.
+
+### What this does not show
+
+- That bodies would appear by themselves, or resist cheaters: bonds and sharing are given to all.
+- That a body is only worth a herd everywhere. Nothing here pushes amibes apart, attacks them, or asks some of them to do
+  what others cannot. Those are other reasons to form a body.
+- That the herds are the best possible: other settings might do better. It would not favour the body.
+- What happens in groups of another size than 4.
+- That a body finds its way without any help from the rules: that an amibe goes on the way it was really moved is given.
+
+### Run it again
+
+```sh
+cargo run --release --example bodies   # about a minute; first seed and number of worlds as arguments
+```
