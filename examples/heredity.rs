@@ -200,6 +200,29 @@ fn evolve(lands: &[Land], first: u64, lineages: u64, generations: usize) {
             course.collect::<Vec<_>>().join(" ")
         );
     }
+    println!("\nDifferences in giving at the end, lineage by lineage (same seed)");
+    let giving = |way: usize| -> Vec<f32> {
+        let end = of(way).map(|((history, _), _)| {
+            let end = &history[generations.saturating_sub(10)..];
+            end.iter().map(|now| now[1]).sum::<f32>() / end.len() as f32
+        });
+        end.collect()
+    };
+    let minus = |a: usize, b: usize| {
+        let pairs = giving(a).into_iter().zip(giving(b));
+        mean(&pairs.map(|(a, b)| a - b).collect::<Vec<_>>())
+    };
+    for (at, land) in lands.iter().enumerate() {
+        let (kin, mixed) = (1 + 2 * at, 2 + 2 * at);
+        println!(
+            "  {:<18}kin - mixed {}   kin - chance {}   mixed - chance {}",
+            land.name,
+            minus(kin, mixed),
+            minus(kin, 0),
+            minus(mixed, 0)
+        );
+    }
+    println!("  mixed, few prey: trades - no trades {}", minus(6, 4));
     println!("\nPart alive in 12 unseen worlds");
     for (at, land) in lands.iter().enumerate() {
         println!("  {}", land.name);
