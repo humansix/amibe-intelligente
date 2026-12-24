@@ -17,6 +17,20 @@ struct Land {
     bodies: Bodies,
     /// Do cells follow the calling of experiment 14?
     calling: f32,
+    /// Does a cell digest what it keeps of a meal at least like a generalist, whatever its trade?
+    keeps_well: bool,
+}
+
+impl Land {
+    fn genes(&self, stick: f32, give: f32) -> Genes {
+        Genes {
+            stick,
+            give,
+            calling: self.calling,
+            mix: EVEN,
+            keeps_well: self.keeps_well,
+        }
+    }
 }
 
 fn main() {
@@ -33,7 +47,7 @@ fn main() {
     invade(&lands, first, lineages);
 }
 
-fn lands() -> [Land; 3] {
+fn lands() -> [Land; 4] {
     let calling = Calling {
         rate: 0.2,
         habit: 0.0,
@@ -68,21 +82,17 @@ fn lands() -> [Land; 3] {
         name,
         bodies,
         calling,
+        keeps_well: false,
     };
     [
         land("long famines", bodies(10, 8, 1_800), 0.0),
         land("few prey", bodies(0, 4, 1_000), 0.0),
         land("few prey, trades", bodies(0, 4, 1_000), 1.0),
+        Land {
+            keeps_well: true,
+            ..land("trades, keep well", bodies(0, 4, 1_000), 1.0)
+        },
     ]
-}
-
-fn genes(stick: f32, give: f32, calling: f32) -> Genes {
-    Genes {
-        stick,
-        give,
-        calling,
-        mix: EVEN,
-    }
 }
 
 /// Mean and half of the 95% interval (Student for a dozen, a little wide for more).
@@ -104,8 +114,8 @@ fn dilemma(lands: &[Land], first: u64) {
     let worlds: Vec<u64> = (0..300).map(|i| UNSEEN + first * 1_000 + i).collect();
     for land in lands {
         println!("  {}", land.name);
-        let (giver, cheat) = (genes(1.0, 1.0, land.calling), genes(1.0, 0.0, land.calling));
-        let loner = genes(0.0, 0.0, land.calling);
+        let (giver, cheat) = (land.genes(1.0, 1.0), land.genes(1.0, 0.0));
+        let loner = land.genes(0.0, 0.0);
         for (name, one, mates) in [
             ("loners", loner, loner),
             ("four givers", giver, giver),
@@ -139,6 +149,10 @@ fn evolve(lands: &[Land], first: u64, lineages: u64, generations: usize) {
     let chance = ("chance", Mates::Kin, Choice::Random);
     let mut ways = vec![(&lands[0], chance)];
     ways.extend(lands.iter().flat_map(|land| [(land, kin), (land, mixed)]));
+    // With long famines, many live to the end: how much of the result is due to the energy they have left?
+    let length = Choice::LengthOnly;
+    ways.push((&lands[0], ("kin, length only", Mates::Kin, length)));
+    ways.push((&lands[0], ("mixed, length only", Mates::Mixed, length)));
     let jobs: Vec<(usize, u64)> = (0..ways.len())
         .flat_map(|way| (first..first + lineages).map(move |seed| (way, seed)))
         .collect();
@@ -154,7 +168,7 @@ fn evolve(lands: &[Land], first: u64, lineages: u64, generations: usize) {
             mutates: true,
         };
         let mut history = Vec::new();
-        let ancestors = vec![genes(0.0, 0.0, land.calling); POPULATION];
+        let ancestors = vec![land.genes(0.0, 0.0); POPULATION];
         let last = heredity.run(seed, ancestors, |_, cells, members| {
             let of =
                 |gene: fn(&Genes) -> f32| cells.iter().map(gene).sum::<f32>() / cells.len() as f32;
@@ -165,10 +179,10 @@ fn evolve(lands: &[Land], first: u64, lineages: u64, generations: usize) {
                 sum(|m| m.bonded) / sum(|m| m.age),
             ]);
         });
-        let trial = |land: &Land| judge(&land.bodies, &last, land.calling);
+        let trial = |land: &Land| judge(land, &last, land.calling);
         let trials = match choice {
             Choice::Random => lands.iter().map(trial).collect(),
-            Choice::OwnLife => vec![trial(land)],
+            Choice::OwnLife | Choice::LengthOnly => vec![trial(land)],
         };
         (history, trials)
     });
@@ -176,7 +190,7 @@ fn evolve(lands: &[Land], first: u64, lineages: u64, generations: usize) {
         "\nGenes and part of life spent stuck, mean of the last 10 of {generations} generations"
     );
     println!(
-        "  {:<18}{:<8}stick        give         stuck",
+        "  {:<18}{:<20}stick        give         stuck",
         "land", "mates"
     );
     let of = |way: usize| runs.iter().zip(&jobs).filter(move |(_, job)| job.0 == way);
@@ -189,7 +203,7 @@ fn evolve(lands: &[Land], first: u64, lineages: u64, generations: usize) {
             mean(&end.collect::<Vec<_>>())
         };
         let land = if *name == "chance" { "any" } else { land.name };
-        println!("  {land:<18}{name:<8}{}  {}  {}", end(0), end(1), end(2));
+        println!("  {land:<18}{name:<20}{}  {}  {}", end(0), end(1), end(2));
         let step = (generations / 8).max(1);
         let course = (0..generations).step_by(step).map(|generation| {
             let all = of(way).map(|((history, _), _)| history[generation][1]);
@@ -214,15 +228,41 @@ fn evolve(lands: &[Land], first: u64, lineages: u64, generations: usize) {
     };
     for (at, land) in lands.iter().enumerate() {
         let (kin, mixed) = (1 + 2 * at, 2 + 2 * at);
-        println!(
-            "  {:<18}kin - mixed {}   kin - chance {}   mixed - chance {}",
-            land.name,
-            minus(kin, mixed),
-            minus(kin, 0),
-            minus(mixed, 0)
-        );
+        println!("  {:<18}kin - mixed {}", land.name, minus(kin, mixed));
     }
     println!("  mixed, few prey: trades - no trades {}", minus(6, 4));
+    println!("  mixed, few prey, trades: keep well - not {}", minus(8, 6));
+    println!("\nGiving left to chance, 1,000 lineages");
+    let seeds: Vec<u64> = (first..first + 1_000).collect();
+    let drifts = in_parallel(&seeds, |&seed| {
+        // Chance ignores lives: a step is enough.
+        let heredity = Heredity {
+            bodies: Bodies {
+                limit: 1,
+                ..lands[0].bodies
+            },
+            mates: Mates::Kin,
+            choice: Choice::Random,
+            population: POPULATION,
+            lives: 1,
+            generations: 4 * generations,
+            mutates: true,
+        };
+        let mut course = Vec::new();
+        let ancestors = vec![lands[0].genes(0.0, 0.0); POPULATION];
+        heredity.run(seed, ancestors, |_, cells, _| {
+            course.push(cells.iter().map(|cell| cell.give).sum::<f32>() / POPULATION as f32);
+        });
+        course
+    });
+    for end in [generations, 2 * generations, 4 * generations] {
+        let from = end.saturating_sub(10);
+        let ends = drifts
+            .iter()
+            .map(|course| course[from..end].iter().sum::<f32>());
+        let ends: Vec<f32> = ends.map(|sum| sum / (end - from) as f32).collect();
+        println!("  after {end:>3} generations {}", mean(&ends));
+    }
     println!("\nPart alive in 12 unseen worlds");
     for (at, land) in lands.iter().enumerate() {
         println!("  {}", land.name);
@@ -235,8 +275,8 @@ fn evolve(lands: &[Land], first: u64, lineages: u64, generations: usize) {
             }
         }
         let made = |stick, give| {
-            let cells = vec![genes(stick, give, land.calling); POPULATION];
-            judge(&land.bodies, &cells, land.calling)
+            let cells = vec![land.genes(stick, give); POPULATION];
+            judge(land, &cells, land.calling)
         };
         println!("    {:<30}{:5.2}", "ancestors", made(0.0, 0.0));
         println!(
@@ -252,19 +292,25 @@ fn evolve(lands: &[Land], first: u64, lineages: u64, generations: usize) {
         let loners = in_parallel(&mixes, |&mix| {
             let cells = [Genes {
                 mix,
-                ..genes(0.0, 0.0, 0.0)
+                calling: 0.0,
+                ..land.genes(0.0, 0.0)
             }; POPULATION];
-            judge(&land.bodies, &cells, 0.0)
+            judge(land, &cells, 0.0)
         });
         let best = loners.iter().copied().fold(0.0, f32::max);
         println!("    {:<30}{best:5.2}", "best loners of 28 mixes");
     }
 }
 
-fn judge(bodies: &Bodies, cells: &[Genes], calling: f32) -> f32 {
+fn judge(land: &Land, cells: &[Genes], calling: f32) -> f32 {
+    let bodies = &land.bodies;
     let cells: Vec<Genes> = cells
         .iter()
-        .map(|cell| Genes { calling, ..*cell })
+        .map(|cell| Genes {
+            calling,
+            keeps_well: land.keeps_well,
+            ..*cell
+        })
         .collect();
     let worlds = 12;
     let parts = cells
@@ -279,20 +325,24 @@ fn judge(bodies: &Bodies, cells: &[Genes], calling: f32) -> f32 {
     parts.sum::<f32>() / (cells.len() / bodies.size * worlds as usize) as f32
 }
 
-/// No mutation: givers and cheats are all there is, and all stick.
+/// No mutation: givers and cheats are all there is, and all stick. Kin start in whole bodies of their kind,
+/// others as spread as they can be.
 fn invade(lands: &[Land], first: u64, lineages: u64) {
     const GENERATIONS: usize = 15;
     println!("\nPart of givers after {GENERATIONS} generations without mutation, all stuck");
-    println!("  {:<18}{:<8}from 90%     from 10%", "land", "mates");
+    println!(
+        "  {:<18}{:<8}from 7 in 8  from 4 in 8  from 1 in 8",
+        "land", "mates"
+    );
     let mut ways = Vec::new();
     for land in lands {
         ways.extend([(land, "kin", Mates::Kin), (land, "mixed", Mates::Mixed)]);
     }
-    let jobs: Vec<(usize, bool, u64)> = (0..ways.len())
-        .flat_map(|way| [true, false].map(|most| (way, most)))
-        .flat_map(|(way, most)| (first..first + lineages).map(move |seed| (way, most, seed)))
+    let jobs: Vec<(usize, usize, u64)> = (0..ways.len())
+        .flat_map(|way| [7, 4, 1].map(|givers| (way, givers)))
+        .flat_map(|(way, givers)| (first..first + lineages).map(move |seed| (way, givers, seed)))
         .collect();
-    let ends = in_parallel(&jobs, |&(way, most, seed)| {
+    let ends = in_parallel(&jobs, |&(way, givers, seed)| {
         let (land, _, mates) = ways[way];
         let heredity = Heredity {
             bodies: land.bodies,
@@ -303,22 +353,31 @@ fn invade(lands: &[Land], first: u64, lineages: u64) {
             generations: GENERATIONS,
             mutates: false,
         };
-        // Six in 64 are few, each in a body of its own.
         let cells = (0..POPULATION).map(|i| {
-            let few = i % 10 == 5;
-            genes(1.0, f32::from(u8::from(few != most)), land.calling)
+            // Out of 8 bodies in a row, or of 8 cells in two bodies.
+            let rank = match mates {
+                Mates::Kin => i / 4 % 8,
+                Mates::Mixed => i % 4 * 2 + i / 4 % 2,
+            };
+            land.genes(1.0, f32::from(u8::from(rank < givers)))
         });
         let last = heredity.run(seed, cells.collect(), |_, _, _| ());
         last.iter().map(|cell| cell.give).sum::<f32>() / POPULATION as f32
     });
     for (way, (land, name, _)) in ways.iter().enumerate() {
-        let of = |most: bool| {
+        let of = |givers: usize| {
             let mine = jobs
                 .iter()
                 .zip(&ends)
-                .filter(|(job, _)| job.0 == way && job.1 == most);
+                .filter(|(job, _)| job.0 == way && job.1 == givers);
             mean(&mine.map(|(_, end)| *end).collect::<Vec<_>>())
         };
-        println!("  {:<18}{name:<8}{}  {}", land.name, of(true), of(false));
+        println!(
+            "  {:<18}{name:<8}{}  {}  {}",
+            land.name,
+            of(7),
+            of(4),
+            of(1)
+        );
     }
 }

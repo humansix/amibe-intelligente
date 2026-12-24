@@ -113,6 +113,8 @@ pub struct Genes {
     pub calling: f32,
     /// Weight of each share at birth.
     pub mix: Shares,
+    /// A control: what it keeps of a meal, it digests at least as well as a generalist, whatever its trade.
+    pub keeps_well: bool,
 }
 
 /// What does not depend on the amibes.
@@ -752,8 +754,11 @@ impl Bodies {
                             continue;
                         }
                         for &i in guests {
-                            let part = meal * gain * self.capacity(&cells[i], DIGESTING)
-                                / guests.len() as f32;
+                            let kept = guests.len() == 1 && give < 1.0;
+                            let well = kept && cells[i].genes.is_some_and(|genes| genes.keeps_well);
+                            let least = if well { 1.0 } else { 0.0 };
+                            let capacity = self.capacity(&cells[i], DIGESTING).max(least);
+                            let part = meal * gain * capacity / guests.len() as f32;
                             for compound in &mut cells[i].engine.energy {
                                 let more = *compound + part / SIZE as f32;
                                 *compound = more.min(self.physiology.max_energy);
@@ -1616,6 +1621,7 @@ mod tests {
         give: 1.0,
         calling: 1.0,
         mix: [1.0; 3],
+        keeps_well: false,
     };
 
     #[test]
@@ -1704,5 +1710,28 @@ mod tests {
             }
             assert!((cells[1].member.treated - 0.75 * give * food).abs() < 0.01);
         }
+    }
+
+    #[test]
+    fn a_mover_wastes_what_it_keeps_unless_it_keeps_well() {
+        let gained = |keeps_well| {
+            // The second one of the row only moves.
+            let world = trading(TRADES);
+            let mut cells = row(&world);
+            for cell in &mut cells {
+                cell.genes = Some(Genes {
+                    give: 0.0,
+                    keeps_well,
+                    ..GENES
+                });
+                cell.engine.energy = [10.0; SIZE];
+            }
+            let mut senses = vec![Vec::new(); 4];
+            senses[1].push(meal(1.0, 0.0, 0));
+            world.digest(&mut cells, &mut senses);
+            energy(&cells[1]) - 10.0 * SIZE as f32
+        };
+        assert!(gained(false).abs() < 0.01);
+        assert!((gained(true) - sociable().food_gain).abs() < 0.01);
     }
 }
