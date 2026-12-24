@@ -1201,3 +1201,82 @@ better than its three givers, but four givers did not live either: giving was si
    Those of kin live less than 5 points better than mixed ones.
 8. Without mutation, from 90% of givers: at least 95% with trades for kin and mixed; at most 5% with long famines when
    mixed, and more among kin. From 10%, givers disappear with long famines, even among kin.
+
+### Results
+
+Part alive at the end, 300 worlds, all margins at most 3 points:
+
+| One cell and its three mates | Long famines | Few prey | Few prey, trades |
+|---|---|---|---|
+| Loners | 52% | 10% | 0% |
+| Four givers | 87% | 49% | 53% |
+| Four cheats | 79% | 47% | 21% |
+| **Cheat among givers** | **96%** | **66%** | **48%** |
+| Its three mates | 58% | 28% | 47% |
+| Giver among cheats | 0% | 0% | 26% |
+| Its three mates | 94% | 61% | 25% |
+
+Genes at the end, 12 lineages, means of the last 10 of 80 generations, with 95% margins between lineages:
+
+| | Stick | Give | Life spent stuck |
+|---|---|---|---|
+| Chance | 0.43 ±0.14 | 0.36 ±0.12 | 80% |
+| Long famines, kin | 0.81 ±0.05 | 0.23 ±0.15 | 99% |
+| Long famines, mixed | 0.83 ±0.03 | **0.05 ±0.01** | 99% |
+| Few prey, kin | 0.84 ±0.03 | 0.41 ±0.18 | 99% |
+| Few prey, mixed | 0.80 ±0.03 | **0.12 ±0.03** | 98% |
+| Few prey, trades, kin | 0.79 ±0.06 | 0.75 ±0.09 | 99% |
+| Few prey, trades, mixed | 0.78 ±0.06 | **0.65 ±0.08** | 99% |
+
+| Giving, difference by lineage | Kin - mixed | Kin - chance | Mixed - chance |
+|---|---|---|---|
+| Long famines | +0.17 ±0.14 | -0.14 ±0.11 | -0.31 ±0.12 |
+| Few prey | +0.29 ±0.19 | +0.05 ±0.18 | -0.25 ±0.10 |
+| Few prey, trades | +0.10 ±0.15 | +0.39 ±0.17 | +0.28 ±0.12 |
+
+Alive in unseen worlds:
+
+| | Long famines | Few prey | Few prey, trades |
+|---|---|---|---|
+| Ancestors | 51% | 12% | 0% |
+| Best loners of 28 mixes | 57% | 16% | 16% |
+| Evolved by chance | 78% | 43% | 38% |
+| Evolved, kin | 84% | 49% | 54% |
+| Evolved, mixed | 83% | 48% | 55% |
+| Made by hand, all givers | 86% | 53% | 54% |
+| Made by hand, no giver | 80% | 49% | 18% |
+
+Part of givers after 15 generations without mutation:
+
+| | From 90% | From 10% |
+|---|---|---|
+| Long famines, kin / mixed | 76% / 0% | 0% / 0% |
+| Few prey, kin / mixed | 90% / 8% | 0% / 0% |
+| Few prey, trades, kin / mixed | 100% / 100% | 42% / 5% |
+
+The eight predictions hold; the rehearsal had shown most of them.
+
+### What this shows
+
+- **Bodies evolve from loners** on the three lands, though nobody is rewarded for its body. This one is easy: a bond is
+  for good, so even chance keeps cells stuck 80% of their life.
+- **Without trades, cheating pays, and giving disappears from mixed bodies.** Among kin it is protected, not favoured:
+  it stays above mixed bodies, but no higher than chance leaves it, and lower with long famines.
+- **With trades, giving evolves even among cells of different parents.** On the same land, it goes from 0.12 to 0.65. A
+  cheat does no better than the mates it weakens: when each needs the others, they live or die together.
+- **Giving matters most where there are trades**: made by hand, bodies without a giver live 18% of the time, against 54%.
+
+### What this does not show
+
+- That kin make better bodies: they live no better than mixed ones, by 1 point at most on every land.
+- That trades evolve. The rule of experiment 14 is given to all cells, and cannot be refused. It is also deadly for
+  loners, which makes sticking worth more there.
+- That giving starts easily: from 10%, givers disappear without trades, and seldom win with them when mixed. Evolution
+  gets there by small steps, from cells that all give a little.
+- That bodies punish cheats or shut them out: they cannot, and a bond cannot be undone. Nor do bodies reproduce as
+  bodies: each cell has its children on its own.
+- Anything about other sizes of bodies, other genes or stronger mutations. Mutation alone keeps giving a little above 0.
+
+```sh
+cargo run --release --example heredity   # about 10 min; first seed, lineages and generations as arguments
+```
