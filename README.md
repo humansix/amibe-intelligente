@@ -68,9 +68,9 @@ cargo test
 - **Signals**: amibes that share a world and leave signals with no meaning come to use the same one for food 7 times out
   of 10, a different one from colony to colony, and 55% survive against 22% in silence. Most of the gain does
   not need a shared code, and the code drifts away over generations.
-- **Culture**: with a slower memory and 16 amibes instead of 8, an invented code is largely kept nearly four lifetimes
-  later (71%, against 30% before and 25 to 30% by chance). Listening before speaking, the cause first suspected, is not
-  what matters. Newborns do not live longer for it.
+- **Culture**: an invented code can outlive those who made it. With a slower memory, 16 amibes instead of 8 and newborns
+  that stay silent at first, 84% of it is kept nearly four lifetimes later, against 32% without and about 25% by
+  chance. Newborns do not live longer for it yet.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments

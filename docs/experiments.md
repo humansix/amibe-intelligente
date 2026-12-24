@@ -818,43 +818,20 @@ Chance of the same signal for food, mean of the four series:
 
 The first column of "kept" is the colony compared with itself: it is below 100% because its amibes do not all agree.
 
-Colony by colony, 120 pairs, mean difference in points, then by series:
+Colony by colony, 120 pairs, mean difference in points with its 95% margin:
 
 | | Together at 20,000 | Kept at 20,000 | Food touched per 1,000 steps |
 |---|---|---|---|
-| Listens first / not | +9.7 | -1.3 (-1 / +10 / -6 / -8) | -0.6 |
-| Slower memory / not | +9.3 | **+17.0** (+16 / +30 / +7 / +15) | **+4.0** |
-| 16 / 8 | +5.5 | +7.2 (-2 / +11 / +19 / +1) | +0.1 |
-| With slower memory, 16 / 8 | +9.2 | **+19.5** (+5 / +22 / +29 / +23) | -1.6 |
-| With slower memory, listens first / not | +13.1 | +2.0 (-4 / +11 / +5 / -4) | -1.2 |
-| With slower memory and 16, listens first / not | +5.8 | +4.8 (-1 / +3 / +12 / +7) | -0.8 |
+| Listens first / not | +9.7 ±4.9 | -1.3 ±7.5 | -0.6 ±1.0 |
+| Slower memory / not | +9.3 ±4.5 | **+17.0 ±8.4** | **+4.0 ±1.0** |
+| 16 / 8 | +5.5 ±4.7 | +7.2 ±7.6 | +0.1 ±0.9 |
+| With slower memory, 16 / 8 | +9.2 ±4.0 | **+19.5 ±7.8** | -1.6 ±0.9 |
+| With slower memory, listens first / not | +13.1 ±4.5 | +2.0 ±9.9 | -1.2 ±0.9 |
+| With slower memory and 16, listens first / not | +5.8 ±3.4 | +4.8 ±9.0 | -0.8 ±0.7 |
 
-### What this shows
-
-- **The first explanation was wrong.** Amibes that listen before they speak agree more with each other, but the colony
-  loses its code just as fast.
-- **A slower memory keeps the code longer**, and feeds better.
-- **So does a larger colony**, clearly once memory is slower: 84 colonies out of 120 keep more with 16 amibes.
-- With slower memory and 16 amibes, the code is still largely there at step 20,000, nearly four lifetimes
-  after it was read at step 5,000: an amibe lives 4,000 steps at most. It still drifts, from 88% to 71%.
-- **Predictions.** 1, 2, 3, 5 and 6 hold. **The fourth fails:** even with a slower memory, listening first adds 2 points
-  for 8 amibes and 5 for 16 (4.8), not at least 5 for both, and not in every series.
-- Nothing of the code for poison lasts, in any condition: 25 to 28% kept, 24 to 27% by chance.
-
-### What this does not show
-
-- **That a lasting code helps those who are born into it.** 82 to 85% of the newborns live 1,000 steps in every
-  condition, whether the code lasts or not.
-- Why a larger colony keeps its code. 16 amibes on the same land also leave more signals and meet more often.
-- How listening could do more. Amibes rarely stay silent: they form an opinion at the first signal they smell.
-- That 10% is the best memory, or that it would suit another world. In a world where meanings change, a slow memory
-  should be a handicap.
-
-### Run it again
-
-```sh
-cargo run --release --example culture   # about a minute; first seed as an argument
-```
+Predictions 2, 3, 5 and 6 hold. The fourth fails: listening first adds 2.0 and 4.8 points, not at least 5. The first
+holds as a number (-1.3), but **not what it was meant to prove**: patience silences only 7% of touches, so it
+hardly tests whether newborns blur the code. See the second test.
 
 ### Second test: silencing the young for good (planned after the review)
 
@@ -874,3 +851,59 @@ and 99500. Predictions, set before the official seeds, on what is kept at step 2
 2. So does it for 16 amibes, by at least 5 points.
 3. It is not a matter of quantity: it keeps at least 8 points more than the same silence shared by all ages.
 4. It has a price: with slower memory and 8 amibes, at least 2 foods fewer per 1,000 steps.
+
+Mean of the five series, codes read from adults only:
+
+| | Silent touches | Kept at 5,000 | 10,000 | 20,000 | Same main signal at 5,000 and 20,000 | Food touched per 1,000 steps |
+|---|---|---|---|---|---|---|
+| As in experiment 11 | 0% | 78% | 53% | 32% | 33% | 51 |
+| Mute young | 35% | 77% | 54% | 33% | 36% | 48 |
+| Slower memory | 0% | 92% | 73% | 54% | 57% | 55 |
+| Slower memory, mute young | 34% | 90% | 83% | **67%** | 69% | 49 |
+| Slower memory, all quieter | 33% | 92% | 72% | 43% | 43% | **59** |
+| 16, slower memory | 0% | 90% | 84% | 76% | 81% | 53 |
+| **16, slower memory, mute young** | 32% | 91% | 87% | **84%** | **88%** | 52 |
+
+Another colony gives 21 to 27% at step 20,000. Colony by colony, 150 pairs:
+
+| | Kept at 20,000 | Food touched per 1,000 steps |
+|---|---|---|
+| Mute young / not | +1.7 ±7.9 | -2.8 ±0.9 |
+| Slower memory / not | +22.3 ±9.3 | +3.8 ±0.9 |
+| With slower memory, mute young / not | **+13.3 ±9.0** | -5.2 ±0.9 |
+| With slower memory, all quieter / not | -11.1 ±10.4 | +4.4 ±1.1 |
+| With slower memory, mute young / all quieter | **+24.3 ±9.8** | -9.6 ±1.0 |
+| With slower memory, 16 / 8 | +21.8 ±8.9 | -1.9 ±0.8 |
+| With slower memory and 16, mute young / not | **+8.4 ±6.2** | -0.8 ±0.7 |
+
+The four predictions hold.
+
+### What this shows
+
+- **Newborns do blur the code**, once memory is slow enough to keep one. Silencing them for good makes it last longer,
+  with 8 amibes and with 16. With a fast memory, no effect is seen: the code is lost anyway.
+- **It is a matter of who speaks, not of how much is said.** The same silence shared by all ages does not keep the code;
+  it seems to keep it less well.
+- **A slower memory and a larger colony each keep it longer**, in both tests.
+- **With all three, a code lasts:** nearly four lifetimes after it was read (an amibe lives 4,000 steps at most), 84% of
+  it is kept, and 88% of the colonies still use the same main signal for food.
+- **Silencing the young has a price:** 5 foods fewer per 1,000 steps with 8 amibes, 1 with 16. The colony loses their
+  warnings.
+- Nothing, or little, of the code for poison lasts, in any condition: at most 33% kept, against 23 to 27% by chance.
+
+### What this does not show
+
+- **That a lasting code helps those who are born into it.** 80 to 85% of the newborns live 1,000 steps in every
+  condition, whether the code lasts or not.
+- Why a larger colony keeps its code. 16 amibes on the same land also leave more signals and meet more often.
+- Why amibes that are all quieter eat better. This was not expected and not investigated.
+- That 1,000 steps of silence or 10% of memory are the best values, or suit another world. Where meanings change, a slow
+  memory should be a handicap.
+- That amibes would come to be silent when young by themselves. The rule is given to them.
+
+### Run it again
+
+```sh
+cargo run --release --example culture                  # first test, about a minute, 30 colonies
+cargo run --release --example culture -- 140000 30 2   # second test, about a minute
+```
