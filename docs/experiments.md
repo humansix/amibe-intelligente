@@ -1278,7 +1278,7 @@ Part of givers after 15 generations without mutation:
   trades and 0.43 by chance.
 - **Much of it is plain self-interest.** A cell that has a trade other than digesting wastes the meals it keeps, so giving
   serves it too. When what is kept is digested well, giving in mixed bodies falls from 0.65 to 0.41 on these seeds, and
-  to 0.31 ±0.05 over 48 lineages in the review: below chance. Without mutation, half of givers become none, instead of
+  to 0.31 ±0.05 over 48 lineages in the review: below chance. Without mutation, starting from half givers, none are left, against
   72%. So a body does not resist a cheat here: with that waste, cheating does not pay in the first place.
 - **Trades still weaken the temptation without that waste.** A cheat among givers does no better than four givers (50%
   against 53%), when without trades it does far better (66% against 49%).
