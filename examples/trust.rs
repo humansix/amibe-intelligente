@@ -151,23 +151,24 @@ fn main() {
 
     println!("\nweight given to a lesson, by period of {PERIOD} steps");
     print!("  {:<32}", "from kin");
-    profile(&lived, |member, sender| {
+    profile(&lived, |_, member, sender| {
         member / NATIVES == sender / NATIVES
     });
     print!("  {:<32}", "from other regions");
-    profile(&lived, |member, sender| {
+    profile(&lived, |_, member, sender| {
         member / NATIVES != sender / NATIVES
     });
     by_agreement(&worlds, &lived, base.scents);
 
     println!(
-        "\n{:<34}{:>9}{:>11}{:>9}{:>9}{:>10}",
+        "\n{:<34}{:>9}{:>11}{:>9}{:>9}{:>10}{:>12}",
         format!("travellers, from step {TRIP}"),
         "departed",
         "food 1-30",
         "31-100",
         "101 on",
-        "survived"
+        "survived",
+        "from birth"
     );
     let away = |name: &str, colony: Colony| {
         let colony = Colony {
@@ -188,12 +189,13 @@ fn main() {
             .collect();
         let all = travellers.concat();
         println!(
-            "{name:<34}{:>8.1}%{:>10.1}%{:>8.1}%{:>8.1}%{:>9.1}%",
+            "{name:<34}{:>8.1}%{:>10.1}%{:>8.1}%{:>8.1}%{:>9.1}%{:>11.1}%",
             100.0 * all.len() as f64 / (worlds.len() * REGIONS) as f64,
             food(&all, TRIP, 0, 30),
             food(&all, TRIP, 30, 100),
             food(&all, TRIP, 100, usize::MAX),
             percent(all.iter().map(|l| !l.died)),
+            100.0 * all.iter().filter(|l| !l.died).count() as f64 / (worlds.len() * REGIONS) as f64,
         );
         let summary: PerWorld = travellers
             .iter()
@@ -208,7 +210,7 @@ fn main() {
         (summary, lived)
     };
     let (alone, _) = away("alone", silent);
-    let (believed, _) = away("everyone, believed", base);
+    let (believed, credulous) = away("everyone, believed", base);
     let (stuck, _) = away("still its old neighbours", neighbours);
     let circles = Circles::SameRegion;
     let (ideal, _) = away("the locals (told who they are)", Colony { circles, ..base });
@@ -218,18 +220,62 @@ fn main() {
     duel("trust / believed", &trust, &believed);
     duel("trust / old neighbours", &trust, &stuck);
     duel("trust / the locals", &trust, &ideal);
-    println!("\nweight a traveller gives to a lesson, by period of {PERIOD} steps");
     let trip = Some(TRIP);
     let traveller = |member: usize| Colony { trip, ..base }.travels(member);
-    print!("  {:<32}", "from its old neighbours");
-    profile(&lived, |member, sender| {
-        traveller(member) && !traveller(sender) && member / NATIVES == sender / NATIVES
-    });
-    print!("  {:<32}", "from the locals");
-    profile(&lived, |member, sender| {
-        let there = (member / NATIVES + 1) % REGIONS;
-        traveller(member) && !traveller(sender) && there == sender / NATIVES
-    });
+
+    println!(
+        "\ntravellers that survived / alive at the trip, by how often home and destination agree"
+    );
+    for (name, lived) in [
+        ("everyone, believed", &credulous),
+        ("trust learned", &lived),
+    ] {
+        print!("  {name:<24}");
+        let mut slots = [[0; 2]; STEPS];
+        for (world, members) in worlds.iter().zip(lived) {
+            for (i, (life, _)) in members.iter().enumerate() {
+                if traveller(i) && life.age >= TRIP {
+                    let code = base.scents.with_code(*world);
+                    let there = (i / NATIVES + 1) % REGIONS;
+                    let slot = &mut slots[agreement_slot(code, i / NATIVES, there)];
+                    slot[0] += usize::from(!life.died);
+                    slot[1] += 1;
+                }
+            }
+        }
+        for (slot, [survived, all]) in slots.iter().enumerate() {
+            print!("{:>18}", format!("{}: {survived}/{all}", range(slot)));
+        }
+        println!();
+    }
+    println!("weight they give to a lesson, by period of {PERIOD} steps");
+    for (fate, died) in [("survived", false), ("died after it", true)] {
+        let group = |world: usize, member: usize| {
+            let life = &lived[world][member].0;
+            traveller(member) && life.age >= TRIP && life.died == died
+        };
+        print!("  {:<32}", format!("{fate}: old neighbours"));
+        profile(&lived, |world, member, sender| {
+            group(world, member) && !traveller(sender) && member / NATIVES == sender / NATIVES
+        });
+        print!("  {:<32}", format!("{fate}: locals"));
+        profile(&lived, |world, member, sender| {
+            let there = (member / NATIVES + 1) % REGIONS;
+            group(world, member) && !traveller(sender) && there == sender / NATIVES
+        });
+    }
+}
+
+/// Slots of agreement between two regions.
+const STEPS: usize = 5;
+
+fn agreement_slot(world: Scents, a: usize, b: usize) -> usize {
+    let agreement = world.in_region(a as u8).agreement(world.in_region(b as u8));
+    ((agreement * STEPS as f32) as usize).min(STEPS - 1)
+}
+
+fn range(slot: usize) -> String {
+    format!("{}-{}%", 100 * slot / STEPS, 100 * (slot + 1) / STEPS)
 }
 
 /// Survival, then food on early items: one value per world, the independent unit.
@@ -262,11 +308,11 @@ fn each_ear(lived: &Lived, period: usize, mut f: impl FnMut(usize, usize, usize,
 }
 
 /// Mean weight of a lesson in each period, for the chosen pairs of listener and sender.
-fn profile(lived: &Lived, chosen: impl Fn(usize, usize) -> bool) {
+fn profile(lived: &Lived, chosen: impl Fn(usize, usize, usize) -> bool) {
     for period in 0..(LIMIT_WITH_TRIP / PERIOD) as usize {
         let (mut lessons, mut weight) = (0.0, 0.0);
-        each_ear(lived, period, |_, member, sender, n, w| {
-            if chosen(member, sender) {
+        each_ear(lived, period, |world, member, sender, n, w| {
+            if chosen(world, member, sender) {
                 lessons += n;
                 weight += w;
             }
@@ -280,19 +326,15 @@ fn profile(lived: &Lived, chosen: impl Fn(usize, usize) -> bool) {
 
 /// Is trust in another region what its code deserves?
 fn by_agreement(worlds: &[u64], lived: &Lived, scents: Scents) {
-    const STEPS: usize = 5;
     let mut sums = [[0.0; 2]; STEPS + 1];
     each_ear(
         lived,
         (LIMIT / PERIOD) as usize - 1,
         |w, member, sender, n, weight| {
-            let world = scents.with_code(worlds[w]);
-            let region = |i: usize| world.in_region((i / NATIVES) as u8);
-            let slot = if member / NATIVES == sender / NATIVES {
-                STEPS
-            } else {
-                let agreement = region(member).agreement(region(sender));
-                ((agreement * STEPS as f32) as usize).min(STEPS - 1)
+            let (mine, theirs) = (member / NATIVES, sender / NATIVES);
+            let slot = match mine == theirs {
+                true => STEPS,
+                false => agreement_slot(scents.with_code(worlds[w]), mine, theirs),
             };
             sums[slot][0] += n;
             sums[slot][1] += weight;
@@ -302,7 +344,7 @@ fn by_agreement(worlds: &[u64], lived: &Lived, scents: Scents) {
     for (slot, [lessons, weight]) in sums.iter().enumerate() {
         let name = match slot {
             STEPS => "same region".to_string(),
-            _ => format!("{}-{}%", 100 * slot / STEPS, 100 * (slot + 1) / STEPS),
+            _ => range(slot),
         };
         println!("    {name:<30}{:>6.2}", weight / lessons);
     }

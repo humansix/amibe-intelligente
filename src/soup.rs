@@ -72,7 +72,7 @@ pub const PERIOD: u64 = 500;
 /// What an amibe listened to in one period, sender by sender.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Attention {
-    /// Lessons that arrived.
+    /// Lessons heard, however many times each was repeated.
     pub lessons: Vec<u32>,
     /// Sum of the weights given to them, from 0 to 1 each.
     pub weight: Vec<f32>,
@@ -102,6 +102,9 @@ impl Member {
 
     /// Hears `copies` times a lesson from another member, as much as it trusts it.
     fn hear(&mut self, sender: usize, lesson: Lesson, strength: f32, copies: usize, period: usize) {
+        if copies == 0 {
+            return;
+        }
         let weight = self.trust.as_mut().map_or(1.0, |trust| {
             trust.judge(sender, &lesson);
             trust.weight(self.stands_for[sender])
@@ -642,6 +645,36 @@ mod tests {
         let [kin, others] = weights(contrary(Some(CAUTION), true));
         assert!((kin - others).abs() < 0.2, "scrambled: {kin} {others}");
         assert_eq!(weights(contrary(None, false)), [1.0, 1.0]);
+    }
+
+    #[test]
+    fn a_missed_lesson_is_not_judged() {
+        let mut member = contrary(Some(CAUTION), false).run(3, 0).remove(0);
+        let before = member.attention.clone();
+        let lesson = member.engine.lessons.first().copied().unwrap_or(Lesson {
+            outcome: 30.0,
+            scents: Some([0.5; MAX_SCENTS]),
+        });
+        member.hear(9, lesson, 0.5, 0, 0);
+        assert_eq!(member.attention, before);
+    }
+
+    #[test]
+    fn a_traveller_takes_its_trust_along() {
+        let travelling = |limit| Colony {
+            trip: Some(1_000),
+            limit,
+            ..contrary(Some(CAUTION), false)
+        };
+        let weights = |limit| {
+            let member = travelling(limit).run(3, 0).remove(0);
+            let trust = member.trust.expect("it has trust");
+            (0..32).map(|s| trust.weight(s)).collect::<Vec<_>>()
+        };
+        let (before, after) = (weights(999), weights(1_000));
+        let kin = |w: &[f32]| w[1..8].iter().sum::<f32>() / 7.0;
+        assert!(kin(&before) > 0.6, "{before:?}");
+        assert!((kin(&before) - kin(&after)).abs() < 0.1, "{after:?}");
     }
 
     #[test]

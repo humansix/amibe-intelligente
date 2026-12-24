@@ -614,6 +614,11 @@ mod tests {
         for i in 0..4 {
             assert!((0..i).all(|j| codes[i] != codes[j]));
         }
+        // No region reuses a stretch of its neighbour's code.
+        let bits = |here: usize| codes[here].iter().map(|s| s % 2).collect::<Vec<_>>();
+        for shift in 1..8 {
+            assert_ne!(bits(0)[shift..], bits(1)[..16 - shift], "shift {shift}");
+        }
         assert_eq!(scents.agreement(scents), 1.0);
         let other = scents.in_region(1);
         let same = |pair: &usize| codes[0][*pair] == codes[1][*pair];

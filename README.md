@@ -62,7 +62,7 @@ cargo test
   enough (91%): where the others live counts, not how many they are.
 - **Trust**: when regions contradict each other, believing everyone is worse than being alone (53% reach 5,000 steps,
   against 66%). An amibe that compares what it hears with what it lived learns by itself whom to listen to: 98%. It
-  fails for a traveller, whose own past has become wrong.
+  does not save a traveller that reaches a region too different from its own.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments

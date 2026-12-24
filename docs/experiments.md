@@ -597,30 +597,54 @@ Weight given to a lesson in the last 500 steps, by how often the two regions rea
 
 Second part, travellers alive at step 3,000, then followed to step 6,000:
 
-| | Alive at the trip | Food, items 1-30 after it | Items 31-100 | Survived the trip |
-|---|---|---|---|---|
-| Alone | 60 / 68 / 74% | 49 / 52 / 49% | 72 / 71 / 71% | 29 / 37 / 27% |
-| Everyone, believed | 59 / 60 / 58% | 63 / 62 / 67% | 84 / 83 / 85% | 46 / 40 / 47% |
-| Only its old neighbours | 100 / 100 / 100% | 51 / 51 / 52% | 83 / 72 / 86% | 3 / 0 / 2% |
-| **Trust learned** | 96 / 99 / 98% | 57 / 58 / 54% | 85 / 85 / 85% | **37 / 42 / 36%** |
-| Told to listen to the locals | 100 / 100 / 100% | 65 / 67 / 66% | 85 / 84 / 85% | 100 / 99 / 99% |
+| | Alive at the trip | Food, items 1-30 after it | Items 31-100 | Survived the trip | Alive at 6,000, of all travellers born |
+|---|---|---|---|---|---|
+| Alone | 60 / 68 / 74% | 49 / 52 / 49% | 72 / 71 / 71% | 29 / 37 / 27% | 18 / 25 / 20% |
+| Everyone, believed | 59 / 60 / 58% | 63 / 62 / 67% | 84 / 83 / 85% | 46 / 40 / 47% | 28 / 24 / 28% |
+| Only its old neighbours | 100 / 100 / 100% | 51 / 51 / 52% | 83 / 72 / 86% | 3 / 0 / 2% | 3 / 0 / 2% |
+| **Trust learned** | 96 / 99 / 98% | 57 / 58 / 54% | 85 / 85 / 85% | **37 / 42 / 36%** | **36 / 41 / 35%** |
+| Told to listen to the locals | 100 / 100 / 100% | 65 / 67 / 66% | 85 / 84 / 85% | 100 / 99 / 99% | 100 / 99 / 99% |
 
-A traveller gives its old neighbours 0.87 to 0.88 of full weight before the trip, 0.44 to 0.46 between 500 and 1,000
-steps after it. The locals only get ahead between 1,500 and 2,000 steps after the trip.
+"Survived the trip" only counts those alive at the trip, who are fewer when everyone is believed. The last column
+counts everyone, and is the one to compare.
+
+Travellers with trust that survived the trip, by how often the region they left and the one they reached really
+agree (three series together, looked at after the review):
+
+| 0-20% | 20-40% | 40-60% | 60-80% | 80-100% |
+|---|---|---|---|---|
+| 0 of 22 | 6 of 134 | 38 of 158 | 111 of 132 | 24 of 24 |
+
+Weight they give to a lesson, by period of 500 steps after the trip (range of the three series; the dead leave the
+average as they die):
+
+| | 1st | 2nd | 3rd | 4th |
+|---|---|---|---|---|
+| Survivors, to old neighbours | 0.76-0.78 | 0.62-0.70 | 0.59-0.66 | 0.50-0.59 |
+| Survivors, to the locals | 0.30-0.35 | 0.56-0.59 | 0.71-0.73 | 0.80-0.81 |
+| Those that die, to old neighbours | 0.48-0.51 | 0.28-0.32 | 0.38-0.41 | 0.52-0.58 |
+| Those that die, to the locals | 0.03 | 0.03-0.04 | 0.05-0.07 | 0.08-0.12 |
 
 ### What this shows
 
-- **All six predictions hold, including the failure.**
-- **An amibe can find out by itself whom to listen to.** Where believing everyone kills (53% alive, worse than alone),
-  trust brings 98% alive, and beats believing in 119 worlds out of 120.
+- **All six predictions hold, including the failure.** For the sixth, the weight given to old neighbours 500 to 1,000
+  steps after the trip is 0.44 to 0.46 on average, but that average mixes two very different groups, see above.
+- **An amibe can find out by itself whom to listen to.** Where believing everyone is worse than being alone
+  (53% alive against 66%), trust brings 98% alive, and beats believing in 119 worlds out of 120.
+- Believing everyone harms by its volume. Heard as little as in a colony of 8, everyone does no harm, and helps
+  little: 68 to 71% alive.
 - **Groups form by themselves**, with no leader and nobody told: about 72% of what an amibe listens to comes from the
-  8 amibes of its region. Foreigners are listened to as far as their region really agrees.
+  7 others of its region. Foreigners are listened to as far as their region really agrees.
 - Whom one trusts is what matters. The same rule, with its trust handed to the wrong senders, brings about 70% alive.
-- Starting by believing everyone changes little: 1 to 3 points of survival.
+  The total amount heard is not exactly the same in both.
+- Starting by believing everyone changes little: 1 to 3 points of survival less.
 - Trust takes time: it is 8 points behind an amibe told who its neighbours are on the first 30 items, 4 on the
   next 70. When everyone is right, caution costs 6 points on the first 30, 2 on the next 70, and nothing in survival.
-- **Trust does not save a traveller.** It judges others by what it lived, and what it lived is now wrong. Old
-  neighbours confirm its mistakes and the locals look like liars. Two out of three die.
+- **Trust does not save a traveller that reaches a very different region.** When the two regions agree 60% of the time
+  or more, 87% survive the trip; below, 14%. Those that die lose part of their trust in their old neighbours, but
+  hardly ever give any to the locals: they end up listening to almost nobody. Survivors turn to the locals 1,000 to
+  1,500 steps after the trip.
+- It still helps: 35 to 41% of all travellers reach step 6,000, against 24 to 28% when everyone is believed.
 
 ### What this does not show
 
@@ -629,8 +653,8 @@ steps after it. The locals only get ahead between 1,500 and 2,000 steps after th
   it is right about is lost.
 - What it costs in a very large colony: each amibe keeps one number per sender.
 - How it behaves between programs. The messages of the network do not say who sent them, so this is lab only.
-- "Survived the trip" only counts those alive at the trip. Those are 58 to 60% of the travellers when everyone is
-  believed, and 96 to 99% with trust, so these two lines cannot be compared directly.
+- Why those that die never come to trust the locals. The likely reason, not isolated: they judge by what they lived,
+  which is now wrong, and avoid the scents that would show them so.
 - That these settings suit another world. They were chosen for this one, on practice seeds.
 
 ### Run it again
