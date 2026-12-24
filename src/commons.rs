@@ -46,6 +46,9 @@ pub struct Commons {
     pub limit: u64,
     /// One amibe is replaced by a newborn at this interval, each in turn. The dead are then replaced too.
     pub turnover: Option<u64>,
+    /// Age before which an amibe that invents stays silent when no signal announces to it what it touched. At
+    /// 0, it leaves any signal at once.
+    pub patience: u64,
     pub land: Land,
 }
 
@@ -207,8 +210,9 @@ impl Amibe {
     }
 
     /// The signal it leaves on touching food or poison.
-    fn choose(&mut self, speech: Speech, signals: usize, food: bool) -> Option<usize> {
-        match speech {
+    fn choose(&mut self, colony: &Commons, food: bool) -> Option<usize> {
+        let signals = colony.signals;
+        match colony.speech {
             Speech::Silent => None,
             Speech::Random => Some(self.rng.random_range(0..signals)),
             Speech::Private | Speech::Given => self.code.map(|code| code[usize::from(!food)]),
@@ -218,6 +222,9 @@ impl Amibe {
                     false => -self.meaning(signal),
                 };
                 let best = (0..signals).map(fit).fold(f32::MIN, f32::max);
+                if best <= 0.0 && self.speaker.life.age < colony.patience {
+                    return None;
+                }
                 let equals: Vec<_> = (0..signals).filter(|&s| fit(s) == best).collect();
                 equals.choose(&mut self.rng).copied()
             }
@@ -371,7 +378,7 @@ impl Commons {
                 let life = &mut amibe.speaker.life;
                 life.eaten.push(food);
                 life.eaten_at.push(life.age + 1);
-                if let Some(signal) = amibe.choose(self.speech, self.signals, food) {
+                if let Some(signal) = amibe.choose(self, food) {
                     for energy in &mut amibe.engine.energy {
                         *energy -= self.cost;
                     }
@@ -403,6 +410,7 @@ mod tests {
             cost: 0.02,
             limit: 2_000,
             turnover: None,
+            patience: 0,
             land: Land::default(),
         }
     }
@@ -423,7 +431,7 @@ mod tests {
         let mut amibe = amibe(Speech::Invented);
         let mut left = [0; 4];
         for i in 0..8_000 {
-            let signal = amibe.choose(Speech::Invented, 4, i % 2 == 0);
+            let signal = amibe.choose(&colony(Speech::Invented), i % 2 == 0);
             left[signal.expect("it speaks")] += 1;
         }
         assert!(left.iter().all(|n| (1_850..2_150).contains(n)), "{left:?}");
@@ -436,14 +444,29 @@ mod tests {
         amibe.engine.teach(1, -5.0);
         amibe.engine.teach(3, 4.0);
         for _ in 0..50 {
-            assert_eq!(amibe.choose(Speech::Invented, 4, true), Some(2));
-            assert_eq!(amibe.choose(Speech::Invented, 4, false), Some(1));
+            assert_eq!(amibe.choose(&colony(Speech::Invented), true), Some(2));
+            assert_eq!(amibe.choose(&colony(Speech::Invented), false), Some(1));
         }
-        assert_eq!(amibe.choose(Speech::Silent, 4, true), None);
+        assert_eq!(amibe.choose(&colony(Speech::Silent), true), None);
         let mut told = self::amibe(Speech::Given);
         told.engine.teach(2, 10.0);
-        assert_eq!(told.choose(Speech::Given, 4, true), Some(0));
-        assert_eq!(told.choose(Speech::Given, 4, false), Some(1));
+        assert_eq!(told.choose(&colony(Speech::Given), true), Some(0));
+        assert_eq!(told.choose(&colony(Speech::Given), false), Some(1));
+    }
+
+    #[test]
+    fn it_listens_before_it_speaks() {
+        let patient = Commons {
+            patience: 1_000,
+            ..colony(Speech::Invented)
+        };
+        let mut amibe = amibe(Speech::Invented);
+        assert_eq!(amibe.choose(&patient, true), None);
+        amibe.engine.teach(2, 10.0);
+        assert_eq!(amibe.choose(&patient, true), Some(2), "it understands");
+        assert_eq!(amibe.choose(&patient, false), None, "not for poison yet");
+        amibe.speaker.life.age = 1_000;
+        assert!(amibe.choose(&patient, false).is_some(), "it waited enough");
     }
 
     #[test]

@@ -772,3 +772,34 @@ Generations, signals invented:
 ```sh
 cargo run --release --example signals   # about a minute; first seed as an argument
 ```
+
+## 12. What makes a colony lose the code it invented? (24 December 2026)
+
+**Question.** In experiment 11, colonies invent a code, then it drifts away as amibes are replaced. The first
+explanation was that newborns know nothing, speak at random and blur it. Three possible causes are compared:
+
+- **Newborns speak too soon.** With *patience*, an amibe that has no signal of its own understanding for what it just
+  touched stays silent until the age of 1,000 steps. Everyone follows this rule, founders included.
+- **Memory is too short.** Each encounter corrects what a signal means by up to 30%, so even old amibes change their
+  minds quickly. It is compared with 10%. This slows down everything an amibe learns, not only from newborns.
+- **The colony is too small.** With 8 amibes, a few chance events can turn the whole code. It is compared with 16 on
+  the same land.
+
+**Protocol.** World and rule of experiment 11, with turnover: an amibe lives 4,000 steps at most, and the dead are
+replaced at once. The code is first read at step 5,000, when no founder is left, then compared with itself up to step
+20,000. "Kept" is the chance that a signal left for food at a later time is one the colony would have left at step
+5,000; another colony gives what chance would. Four series of 30 colonies (seeds 120000, 121000, 122000, 123000), taken
+together: 120 colonies per condition, the same worlds in each. The colony is the independent unit.
+
+Practice seeds (99200) were used to explore patience from 300 to 3,000 steps, memory from 1% to 30% and 8 to 32
+amibes. They already spoke against the first explanation. The example was then tried on 20 colonies (99300). These
+predictions were set after that, before the official seeds, on the 120 colonies together:
+
+1. **The first explanation is wrong:** listening first, alone, changes what is kept at step 20,000 by less than 8 points,
+   though two amibes together agree at least 4 points more.
+2. Slower memory keeps at least 10 points more at step 20,000, and amibes touch at least 2 more foods per 1,000 steps.
+3. With slower memory, 16 amibes keep at least 5 points more than 8 at step 20,000.
+4. With slower memory, listening first does help: at least 5 points more kept at step 20,000, for 8 and for 16.
+5. With all three, at least 65% is kept at step 20,000, but the code still drifts: less than at step 5,000 by at least 5
+   points.
+6. Nothing of the code for poison is kept, in any condition: within 8 points of chance at step 20,000.
