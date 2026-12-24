@@ -540,3 +540,125 @@ the time, both in the whole colony and among neighbours.
 cargo run --release --example regions                  # about a minute, 60 worlds
 cargo run --release --example regions -- 60000 100     # the first series above
 ```
+
+## 10. Can an amibe learn whom to listen to? (24 December 2026)
+
+**World.** 4 regions of 8 amibes, all with the 32 scents of experiment 8, but each region draws for itself which
+scent of each pair is food. Two regions agree on half of the pairs on average, more or less from one world to the
+next. Everyone hears everyone, 50 steps late.
+
+**Rule.** Each amibe keeps a second, small memory: what each scent announced when it touched something *itself*.
+Lessons never change it. When a lesson arrives, the amibe compares it with that memory. If they agree, its trust in
+the sender rises, otherwise it falls, and the lesson counts in proportion to trust. A sender right no more often
+than chance ends up ignored. Nobody is told who is kin, and there is no leader. See `src/trust.rs`.
+
+**Protocol.** Same territories in every condition. First part: nobody travels, 5,000 steps. Second part: at step
+3,000 one native of each region leaves for the next one, where its old neighbours are now wrong, up to step 6,000.
+Three series of 40 worlds (seeds 80000, 81000, 82000), so 1,280 amibes and 160 travellers per line and series. The
+world is the independent unit.
+
+The four settings of trust were chosen among 26 on 12 practice worlds (79000), mostly on survival. The example was
+then tried on 20 others (79100), which already showed that travellers do badly. The rule was kept as it was. These
+predictions were then set, before the official seeds:
+
+1. Believing everyone is worse for survival than hearing nobody, and trust brings at least 95% alive.
+2. Trust does less well than being told who the neighbours are, on early choices, by 5 to 10 points.
+3. It matters whom one trusts, not only how much: the same trust given to the wrong senders loses at least 20 points
+   of survival.
+4. In the last period, at least 60% of what an amibe listens to comes from its own region, against 23% if it listened
+   to everyone equally, and trust in another region grows with how often the two really agree.
+5. When all regions agree, caution costs 4 to 7 points on the first 30 items, and nothing in survival.
+6. **Expected failure:** travellers do not adapt in time. At most 65% survive the trip, against at least 95% if they are
+   told to listen to the locals, and they still give their old neighbours a third of full weight or more 1,000 steps later.
+
+First part, nobody travels:
+
+| | Alive at 5,000 steps | Food, items 1-30 | Items 31-100 | Listening that goes to its own region |
+|---|---|---|---|---|
+| Alone | 65.9 / 66.6 / 66.1% | 60 / 61 / 60% | 70 / 70 / 70% | |
+| Everyone, believed | 53.5 / 54.2 / 52.2% | 64 / 66 / 66% | 78 / 79 / 80% | 41 / 40 / 40% |
+| Everyone, as quiet as a colony of 8 | 67.9 / 70.7 / 67.8% | 62 / 63 / 63% | 71 / 72 / 72% | 31 / 29 / 31% |
+| **Trust learned** | **97.8 / 98.8 / 98.0%** | 70 / 71 / 70% | 83 / 83 / 83% | **73 / 73 / 71%** |
+| Trust learned, believing everyone at first | 97.1 / 96.2 / 96.2% | 70 / 70 / 70% | 84 / 84 / 84% | 73 / 73 / 71% |
+| Same trust, given to the wrong senders | 70.4 / 71.8 / 68.6% | 63 / 64 / 64% | 72 / 72 / 73% | 31 / 29 / 29% |
+| Told who the neighbours are | 99.8 / 100 / 99.8% | 78 / 78 / 77% | 87 / 87 / 87% | 100% |
+| *All regions agree* | | | | |
+| Everyone, believed | 97.9 / 99.1 / 98.8% | 85 / 85 / 85% | 92 / 92 / 92% | |
+| Trust learned | 99.4 / 99.4 / 99.7% | 79 / 79 / 79% | 90 / 90 / 90% | |
+
+The last column is measured over the last 500 steps. It exceeds 23% even when everyone is believed, because
+amibes die by whole regions and the dead send nothing.
+
+Weight given to a lesson in the last 500 steps, by how often the two regions really agree:
+
+| 0-20% | 20-40% | 40-60% | 60-80% | 80-100% | Same region |
+|---|---|---|---|---|---|
+| 0.00 | 0.01 | 0.05 | 0.19 to 0.20 | 0.46 to 0.49 | 0.89 |
+
+Second part, travellers alive at step 3,000, then followed to step 6,000:
+
+| | Alive at the trip | Food, items 1-30 after it | Items 31-100 | Survived the trip | Alive at 6,000, of all travellers born |
+|---|---|---|---|---|---|
+| Alone | 60 / 68 / 74% | 49 / 52 / 49% | 72 / 71 / 71% | 29 / 37 / 27% | 18 / 25 / 20% |
+| Everyone, believed | 59 / 60 / 58% | 63 / 62 / 67% | 84 / 83 / 85% | 46 / 40 / 47% | 28 / 24 / 28% |
+| Only its old neighbours | 100 / 100 / 100% | 51 / 51 / 52% | 83 / 72 / 86% | 3 / 0 / 2% | 3 / 0 / 2% |
+| **Trust learned** | 96 / 99 / 98% | 57 / 58 / 54% | 85 / 85 / 85% | **37 / 42 / 36%** | **36 / 41 / 35%** |
+| Told to listen to the locals | 100 / 100 / 100% | 65 / 67 / 66% | 85 / 84 / 85% | 100 / 99 / 99% | 100 / 99 / 99% |
+
+"Survived the trip" only counts those alive at the trip, who are fewer when everyone is believed. The last column
+counts everyone, and is the one to compare.
+
+Travellers with trust that survived the trip, by how often the region they left and the one they reached really
+agree (three series together, looked at after the review):
+
+| 0-20% | 20-40% | 40-60% | 60-80% | 80-100% |
+|---|---|---|---|---|
+| 0 of 22 | 6 of 134 | 38 of 158 | 111 of 132 | 24 of 24 |
+
+Weight they give to a lesson, by period of 500 steps after the trip (range of the three series; the dead leave the
+average as they die):
+
+| | 1st | 2nd | 3rd | 4th |
+|---|---|---|---|---|
+| Survivors, to old neighbours | 0.76-0.78 | 0.62-0.70 | 0.59-0.66 | 0.50-0.59 |
+| Survivors, to the locals | 0.30-0.35 | 0.56-0.59 | 0.71-0.73 | 0.80-0.81 |
+| Those that die, to old neighbours | 0.48-0.51 | 0.28-0.32 | 0.38-0.41 | 0.52-0.58 |
+| Those that die, to the locals | 0.03 | 0.03-0.04 | 0.05-0.07 | 0.08-0.12 |
+
+### What this shows
+
+- **All six predictions hold, including the failure.** For the sixth, the weight given to old neighbours 500 to 1,000
+  steps after the trip is 0.44 to 0.46 on average, but that average mixes two very different groups, see above.
+- **An amibe can find out by itself whom to listen to.** Where believing everyone is worse than being alone
+  (53% alive against 66%), trust brings 98% alive, and beats believing in 119 worlds out of 120.
+- Believing everyone harms by its volume. Heard as little as in a colony of 8, everyone does no harm, and helps
+  little: 68 to 71% alive.
+- **Groups form by themselves**, with no leader and nobody told: about 72% of what an amibe listens to comes from the
+  7 others of its region. Foreigners are listened to as far as their region really agrees.
+- Whom one trusts is what matters. The same rule, with its trust handed to the wrong senders, brings about 70% alive.
+  The total amount heard is not exactly the same in both.
+- Starting by believing everyone changes little: 1 to 3 points of survival less.
+- Trust takes time: it is 8 points behind an amibe told who its neighbours are on the first 30 items, 4 on the
+  next 70. When everyone is right, caution costs 6 points on the first 30, 2 on the next 70, and nothing in survival.
+- **Trust does not save a traveller that reaches a very different region.** When the two regions agree 60% of the time
+  or more, 87% survive the trip; below, 14%. Those that die lose part of their trust in their old neighbours, but
+  hardly ever give any to the locals: they end up listening to almost nobody. Survivors turn to the locals 1,000 to
+  1,500 steps after the trip.
+- It still helps: 35 to 41% of all travellers reach step 6,000, against 24 to 28% when everyone is believed.
+
+### What this does not show
+
+- That trust would hold against amibes that lie on purpose. Here everyone reports what really happened to it.
+- That one trust per sender is the best rule. A region right about half of the scents is ignored altogether, and what
+  it is right about is lost.
+- What it costs in a very large colony: each amibe keeps one number per sender.
+- How it behaves between programs. The messages of the network do not say who sent them, so this is lab only.
+- Why those that die never come to trust the locals. The likely reason, not isolated: they judge by what they lived,
+  which is now wrong, and avoid the scents that would show them so.
+- That these settings suit another world. They were chosen for this one, on practice seeds.
+
+### Run it again
+
+```sh
+cargo run --release --example trust   # about a minute; first seed as an argument
+```

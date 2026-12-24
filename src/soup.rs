@@ -10,6 +10,7 @@ use rand::prelude::*;
 use crate::body::Physiology;
 use crate::engine::{Engine, Lesson};
 use crate::lab::Life;
+use crate::trust::{Caution, Trust};
 use crate::world::{Scents, World};
 
 /// What a lesson carries.
@@ -58,22 +59,83 @@ pub struct Colony {
     /// How many times an amibe hears each of its own lessons again, with the same delay and strength.
     /// The senders of a silent colony hear nothing, not even themselves.
     pub rumination: usize,
+    /// How each amibe learns whom to listen to. `None` to believe everyone.
+    pub caution: Option<Caution>,
+    /// Control: each amibe grants the trust it learned, but to the wrong senders, drawn once for all.
+    pub scrambled: bool,
     pub limit: u64,
+}
+
+/// Steps over which attention is summed up.
+pub const PERIOD: u64 = 500;
+
+/// What an amibe listened to in one period, sender by sender.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Attention {
+    /// Lessons heard, however many times each was repeated.
+    pub lessons: Vec<u32>,
+    /// Sum of the weights given to them, from 0 to 1 each.
+    pub weight: Vec<f32>,
 }
 
 struct Member {
     engine: Engine,
+    trust: Option<Trust>,
+    /// The sender whose trust each sender gets.
+    stands_for: Vec<usize>,
+    attention: Vec<Attention>,
     world: World,
     age: u64,
     died: bool,
 }
 
+impl Member {
+    fn life(&self) -> Life {
+        Life {
+            age: self.age,
+            died: self.died,
+            eaten: self.world.eaten.clone(),
+            eaten_at: self.world.eaten_at.clone(),
+            eaten_scents: self.world.eaten_scents.clone(),
+        }
+    }
+
+    /// Hears `copies` times a lesson from another member, as much as it trusts it.
+    fn hear(&mut self, sender: usize, lesson: Lesson, strength: f32, copies: usize, period: usize) {
+        if copies == 0 {
+            return;
+        }
+        let weight = self.trust.as_mut().map_or(1.0, |trust| {
+            trust.judge(sender, &lesson);
+            trust.weight(self.stands_for[sender])
+        });
+        while self.attention.len() <= period {
+            self.attention.push(Attention {
+                lessons: vec![0; self.stands_for.len()],
+                weight: vec![0.0; self.stands_for.len()],
+            });
+        }
+        let attention = &mut self.attention[period];
+        attention.lessons[sender] += 1;
+        attention.weight[sender] += weight;
+        if weight > 0.0 {
+            for _ in 0..copies {
+                self.engine.listen(lesson, strength * weight);
+            }
+        }
+    }
+}
+
 impl Colony {
     /// Members native to each region, and number of regions.
     fn natives(&self) -> (usize, usize) {
-        let regions = match self.scents {
-            Scents::Regions { regions, .. } => regions.into(),
-            _ => 1,
+        let regions = match self
+            .scents
+            .region()
+            .map_or(0, |(regions, _)| regions.into())
+        {
+            0 => 1,
+            regions => regions,
         };
         assert!(self.size.is_multiple_of(regions), "unequal regions");
         (self.size / regions, regions)
@@ -99,14 +161,14 @@ impl Colony {
         assert!(first == 0 || regions == 1, "homes would change");
         self.run(seed, first)
             .into_iter()
-            .map(|m| Life {
-                age: m.age,
-                died: m.died,
-                eaten: m.world.eaten,
-                eaten_at: m.world.eaten_at,
-                eaten_scents: m.world.eaten_scents,
-            })
+            .map(|m| m.life())
             .collect()
+    }
+
+    /// What each member listened to, one entry per [`PERIOD`].
+    pub fn attention(&self, seed: u64) -> Vec<(Life, Vec<Attention>)> {
+        let members = self.run(seed, 0).into_iter();
+        members.map(|m| (m.life(), m.attention)).collect()
     }
 
     fn run(&self, seed: u64, first: u64) -> Vec<Member> {
@@ -121,12 +183,23 @@ impl Colony {
                 let territory = seed * 1_000 + i;
                 let code = if self.same_meanings { seed } else { territory };
                 let mut scents = self.scents.with_code(code);
-                if let Scents::Regions { here, .. } = &mut scents {
-                    *here = ((i - first) as usize / natives) as u8;
+                if scents.region().is_some() {
+                    scents = scents.in_region(((i - first) as usize / natives) as u8);
+                }
+                let mut stands_for: Vec<usize> = (0..self.size).collect();
+                if self.scrambled {
+                    // Itself aside: it is not one of its senders.
+                    let me = (i - first) as usize;
+                    stands_for.remove(me);
+                    stands_for.shuffle(&mut StdRng::seed_from_u64(territory));
+                    stands_for.insert(me, me);
                 }
                 let world = World::new(territory, scents);
                 Member {
                     engine: Engine::new(self.physiology, world.scent_count()),
+                    trust: self.caution.map(|caution| Trust::new(caution, self.size)),
+                    stands_for,
+                    attention: Vec::new(),
                     world,
                     age: 0,
                     died: false,
@@ -173,9 +246,8 @@ impl Colony {
                         if times.fract() > 0.0 {
                             copies += usize::from(chance.random_bool(times.fract()));
                         }
-                        for _ in 0..copies {
-                            member.engine.listen(lesson, self.strength);
-                        }
+                        let period = ((step - 1) / PERIOD) as usize;
+                        member.hear(sender, lesson, self.strength, copies, period);
                     }
                 }
             }
@@ -184,6 +256,9 @@ impl Colony {
                 member.world.sense(&member.engine.pushes, &mut senses);
                 member.engine.step(&senses);
                 member.died = !member.engine.is_alive();
+                if let Some(trust) = &mut member.trust {
+                    member.engine.lessons.iter().for_each(|l| trust.live(l));
+                }
                 let lessons = member.engine.lessons.iter().copied();
                 match self.soup {
                     Soup::Silent => {}
@@ -247,6 +322,8 @@ mod tests {
             trip: None,
             volume: None,
             rumination: 0,
+            caution: None,
+            scrambled: false,
             limit: 1_500,
         }
     }
@@ -521,6 +598,128 @@ mod tests {
         let halves = [half.live_from(3, 0), half.live_from(3, 4)].concat();
         assert_eq!(whole.live(3), halves);
         assert_ne!(whole.live(3), Colony { size: 8, ..half }.live(3));
+    }
+
+    fn contrary(caution: Option<Caution>, scrambled: bool) -> Colony {
+        Colony {
+            scents: Scents::Contrary {
+                regions: 4,
+                here: 0,
+                pairs: 16,
+                code: 0,
+            },
+            trip: None,
+            caution,
+            scrambled,
+            ..regions(Circles::Everyone, 2_000)
+        }
+    }
+
+    const CAUTION: Caution = Caution {
+        start: 0.5,
+        rate: 0.1,
+        doubt: 0.3,
+        memory: 2.0,
+    };
+
+    /// Mean weight given to a lesson from kin, and from others, in the last period.
+    fn weights(colony: Colony) -> [f32; 2] {
+        let (mut lessons, mut weight) = ([0; 2], [0.0; 2]);
+        for (i, (_, attention)) in colony.attention(3).iter().enumerate() {
+            let Some(last) = attention.get(3) else {
+                continue;
+            };
+            for sender in 0..32 {
+                let other = usize::from(sender / 8 != i / 8);
+                lessons[other] += last.lessons[sender];
+                weight[other] += last.weight[sender];
+            }
+        }
+        [0, 1].map(|k| weight[k] / lessons[k] as f32)
+    }
+
+    #[test]
+    fn kin_are_recognised_among_contrary_regions() {
+        let [kin, others] = weights(contrary(Some(CAUTION), false));
+        assert!(kin > 0.7 && others < 0.35, "{kin} {others}");
+        let [kin, others] = weights(contrary(Some(CAUTION), true));
+        assert!((kin - others).abs() < 0.2, "scrambled: {kin} {others}");
+        assert_eq!(weights(contrary(None, false)), [1.0, 1.0]);
+    }
+
+    #[test]
+    fn a_missed_lesson_is_not_judged() {
+        let mut member = contrary(Some(CAUTION), false).run(3, 0).remove(0);
+        let before = member.attention.clone();
+        let lesson = member.engine.lessons.first().copied().unwrap_or(Lesson {
+            outcome: 30.0,
+            scents: Some([0.5; MAX_SCENTS]),
+        });
+        member.hear(9, lesson, 0.5, 0, 0);
+        assert_eq!(member.attention, before);
+    }
+
+    #[test]
+    fn a_traveller_takes_its_trust_along() {
+        let travelling = |limit| Colony {
+            trip: Some(1_000),
+            limit,
+            ..contrary(Some(CAUTION), false)
+        };
+        let weights = |limit| {
+            let member = travelling(limit).run(3, 0).remove(0);
+            let trust = member.trust.expect("it has trust");
+            (0..32).map(|s| trust.weight(s)).collect::<Vec<_>>()
+        };
+        let (before, after) = (weights(999), weights(1_000));
+        let kin = |w: &[f32]| w[1..8].iter().sum::<f32>() / 7.0;
+        assert!(kin(&before) > 0.6, "{before:?}");
+        assert!((kin(&before) - kin(&after)).abs() < 0.1, "{after:?}");
+    }
+
+    #[test]
+    fn a_lesson_counts_as_much_as_its_sender_is_trusted() {
+        let start = |start| Some(Caution { start, ..CAUTION });
+        let mut scents = [0.0; MAX_SCENTS];
+        scents[0] = 0.5;
+        let lesson = Lesson {
+            outcome: 30.0,
+            scents: Some(scents),
+        };
+        // It has lived nothing yet: trust stays where it started.
+        let learned = |caution| {
+            let colony = Colony {
+                limit: 0,
+                ..contrary(caution, false)
+            };
+            let mut member = colony.run(3, 0).remove(0);
+            member.hear(9, lesson, 0.5, 1, 0);
+            member.engine.meaning(0)[0]
+        };
+        let full = learned(None);
+        assert!(full > 0.0);
+        assert_eq!(learned(start(1.0)), full);
+        assert!((learned(start(0.65)) - full / 2.0).abs() < 1e-3);
+        assert_eq!(learned(start(0.3)), 0.0);
+    }
+
+    /// Otherwise a liar that was once believed would look honest.
+    #[test]
+    fn what_others_say_never_changes_what_was_lived() {
+        let mut member = contrary(Some(CAUTION), false).run(3, 0).remove(0);
+        let mut scents = [0.0; MAX_SCENTS];
+        scents[0] = 0.5;
+        let lesson = Lesson {
+            outcome: 30.0,
+            scents: Some(scents),
+        };
+        let before = *member.trust.as_ref().expect("it has trust").lived();
+        assert_ne!(before, [0.0; MAX_SCENTS], "it lived nothing");
+        for _ in 0..50 {
+            member.hear(9, lesson, 0.5, 1, 0);
+        }
+        let trust = member.trust.as_ref().expect("it has trust");
+        assert_eq!(*trust.lived(), before);
     }
 
     #[test]

@@ -30,6 +30,8 @@ fn main() {
         trip: None,
         volume: None,
         rumination: 0,
+        caution: None,
+        scrambled: false,
         limit: 5_000,
     };
     let full = Colony {

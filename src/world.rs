@@ -54,6 +54,14 @@ pub enum Scents {
         pairs: u8,
         code: u64,
     },
+    /// A rich world cut into regions that contradict each other: the same scents everywhere, but each
+    /// region draws for itself which ones are food. Two regions agree on about half of the pairs.
+    Contrary {
+        regions: u8,
+        here: u8,
+        pairs: u8,
+        code: u64,
+    },
 }
 
 impl Scents {
@@ -80,6 +88,15 @@ impl Scents {
                 assert!(here < regions, "no region {here}");
                 Some((usize::from(regions) * usize::from(pairs), code))
             }
+            Scents::Contrary {
+                regions,
+                here,
+                pairs,
+                code,
+            } => {
+                assert!(here < regions, "no region {here}");
+                Some((pairs.into(), code))
+            }
             _ => None,
         }
     }
@@ -92,10 +109,50 @@ impl Scents {
     /// The same world with another code. Changes nothing when there are only two scents.
     pub fn with_code(self, new: u64) -> Self {
         let mut scents = self;
-        if let Scents::Rich { code, .. } | Scents::Regions { code, .. } = &mut scents {
+        if let Scents::Rich { code, .. }
+        | Scents::Regions { code, .. }
+        | Scents::Contrary { code, .. } = &mut scents
+        {
             *code = new;
         }
         scents
+    }
+
+    /// Number of regions, and the one where the amibe is.
+    pub fn region(self) -> Option<(u8, u8)> {
+        match self {
+            Scents::Regions { regions, here, .. } | Scents::Contrary { regions, here, .. } => {
+                Some((regions, here))
+            }
+            _ => None,
+        }
+    }
+
+    /// The same world, seen from another region.
+    pub fn in_region(self, region: u8) -> Self {
+        let mut scents = self;
+        match &mut scents {
+            Scents::Regions { regions, here, .. } | Scents::Contrary { regions, here, .. } => {
+                assert!(region < *regions, "no region {region}");
+                *here = region;
+            }
+            _ => panic!("this world has no regions"),
+        }
+        scents
+    }
+
+    /// How often two worlds with the same scents agree on what is food, from 0 to 1. Each pair counts as
+    /// much as it is frequent.
+    pub fn agreement(self, other: Self) -> f32 {
+        let (mine, theirs) = (self.food_scents(), other.food_scents());
+        assert!(!mine.is_empty() && mine.len() == theirs.len());
+        let (mut agreed, mut total) = (0.0, 0.0);
+        for (pair, (a, b)) in mine.iter().zip(theirs).enumerate() {
+            let frequency = 1.0 / (pair as f32 + 1.0);
+            total += frequency;
+            agreed += if *a == b { frequency } else { 0.0 };
+        }
+        agreed / total
     }
 
     fn names(self) -> Vec<Kind> {
@@ -114,6 +171,12 @@ impl Scents {
             return Vec::new();
         };
         let mut rng = StdRng::seed_from_u64(code);
+        if let Scents::Contrary { here, .. } = self {
+            // Each region reads the code further on.
+            for _ in 0..usize::from(here) * pairs {
+                rng.random_range(0..2);
+            }
+        }
         (0..pairs)
             .map(|pair| 2 * pair + rng.random_range(0..2))
             .collect()
@@ -276,11 +339,8 @@ impl World {
 
     /// Moves the amibe to another region: everything around it is replaced by what grows there.
     pub fn travel(&mut self, region: u8) {
-        let Scents::Regions { regions, here, .. } = &mut self.scents else {
-            panic!("this world has no regions");
-        };
-        assert!(region < *regions, "no region {region}");
-        *here = region;
+        self.scents = self.scents.in_region(region);
+        self.food_scents = self.scents.food_scents();
         for i in 0..self.items.len() {
             self.items[i] = self.grow(self.items[i].food);
         }
@@ -308,7 +368,9 @@ impl World {
         let random = self.rng.random_range(0..2);
         let scent = match self.scents {
             Scents::Meaningless => random,
-            Scents::Rich { pairs, .. } | Scents::Regions { pairs, .. } => {
+            Scents::Rich { pairs, .. }
+            | Scents::Regions { pairs, .. }
+            | Scents::Contrary { pairs, .. } => {
                 let first = match self.scents {
                     Scents::Regions { here, .. } => usize::from(here) * usize::from(pairs),
                     _ => 0,
@@ -521,6 +583,50 @@ mod tests {
         };
         let rich = World::new(1, Scents::Rich { pairs: 16, code: 5 });
         assert_eq!(World::new(1, whole).items, rich.items);
+    }
+
+    #[test]
+    fn contrary_regions_disagree_about_the_same_scents() {
+        let scents = Scents::Contrary {
+            regions: 4,
+            here: 0,
+            pairs: 16,
+            code: 5,
+        };
+        let mut world = World::new(1, scents);
+        let mut codes = Vec::new();
+        for here in 0..4 {
+            world.travel(here);
+            let settled = World::new(2, scents.in_region(here));
+            assert_eq!(settled.food_scents, world.food_scents, "same for natives");
+            let mut met = [false; 32];
+            for i in 0..4_000 {
+                let item = world.grow(i % 2 == 0);
+                assert_eq!(world.is_food(item.scent), item.food);
+                met[item.scent] = true;
+            }
+            assert!(met.iter().all(|met| *met), "every scent is everywhere");
+            for item in &world.items {
+                assert_eq!(world.is_food(item.scent), item.food, "left behind");
+            }
+            codes.push(world.food_scents.clone());
+        }
+        for i in 0..4 {
+            assert!((0..i).all(|j| codes[i] != codes[j]));
+        }
+        // No region reuses a stretch of its neighbour's code.
+        let bits = |here: usize| codes[here].iter().map(|s| s % 2).collect::<Vec<_>>();
+        for shift in 1..8 {
+            assert_ne!(bits(0)[shift..], bits(1)[..16 - shift], "shift {shift}");
+        }
+        assert_eq!(scents.agreement(scents), 1.0);
+        let other = scents.in_region(1);
+        let same = |pair: &usize| codes[0][*pair] == codes[1][*pair];
+        let agreed: f32 = (0..16).filter(same).map(|p| 1.0 / (p as f32 + 1.0)).sum();
+        let total: f32 = (0..16).map(|p| 1.0 / (p as f32 + 1.0)).sum();
+        assert_eq!(scents.agreement(other), agreed / total);
+        let alone = World::new(1, Scents::Rich { pairs: 16, code: 5 });
+        assert_eq!(alone.food_scents, codes[0]);
     }
 
     #[test]
