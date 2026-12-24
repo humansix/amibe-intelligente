@@ -137,6 +137,19 @@ impl Engine {
         &self.meaning[scent]
     }
 
+    /// Did this compound fire during the last step?
+    pub fn is_active(&self, compound: usize) -> bool {
+        self.active & (1 << compound) != 0
+    }
+
+    /// How strongly each compound smelled a scent during the last step.
+    pub fn smelled(&self, scent: usize) -> [f32; SIZE] {
+        std::array::from_fn(|i| {
+            let now = self.step > 0 && self.sensed_at[scent][i] == self.step;
+            if now { self.intensity[scent][i] } else { 0.0 }
+        })
+    }
+
     /// Lives as long as its total energy is positive.
     pub fn is_alive(&self) -> bool {
         self.energy.iter().sum::<f32>() > 0.0

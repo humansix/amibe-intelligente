@@ -141,10 +141,45 @@ pub struct Member {
     pub accompanied: u64,
     /// Energy received from the others.
     pub received: f32,
+    /// Energy drawn from meals that others touched.
+    pub fed: f32,
     /// What it devoted itself to when it died, or at the end.
     pub shares: Shares,
     /// Sum of its shares over the steps it lived.
     pub devoted: Shares,
+}
+
+/// What can be seen of a world at the end of a step.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Scene {
+    pub step: u64,
+    pub plenty: bool,
+    pub foods: Vec<(f32, f32)>,
+    pub preys: Vec<(f32, f32)>,
+    /// The living, and `None` for the dead.
+    pub amibes: Vec<Option<Look>>,
+}
+
+/// What can be seen of an amibe. Arrays go around its ring of compounds.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Look {
+    pub at: (f32, f32),
+    pub heading: f32,
+    pub energy: [f32; SIZE],
+    pub active: [bool; SIZE],
+    /// How strongly it smells food and prey, together.
+    pub smells: [f32; SIZE],
+    /// Its own pushes, and those it follows: with nerves, the sum of its body's.
+    pub pushes: [f32; SIZE],
+    pub follows: [f32; SIZE],
+    /// What it expects from the scents of food and of prey, on average.
+    pub expects: [f32; 2],
+    pub shares: Shares,
+    pub stuck_to: Vec<usize>,
+    pub foods: u32,
+    pub meals: u32,
+    /// Energy that came from others, evened out or drawn from their meals.
+    pub received: f32,
 }
 
 struct Cell {
@@ -221,6 +256,51 @@ fn angle(place: usize) -> f32 {
 impl Bodies {
     /// What became of each amibe, and the number of prey caught.
     pub fn live(&self, seed: u64) -> (Vec<Member>, u32) {
+        self.run(seed, |_, _, _, _| ())
+    }
+
+    /// The same life, shown step by step.
+    pub fn watch(&self, seed: u64, mut show: impl FnMut(Scene)) -> (Vec<Member>, u32) {
+        self.run(seed, |step, cells, foods, preys| {
+            let here = |items: &[Item]| {
+                let here = items.iter().filter(|item| item.here);
+                here.map(|item| item.at).collect()
+            };
+            let nerves = self.nerves(cells);
+            let look = |(cell, follows): (&Cell, &[f32; SIZE])| {
+                let (food, prey) = (cell.engine.smelled(FOOD), cell.engine.smelled(PREY));
+                (!cell.member.died).then(|| Look {
+                    at: cell.at,
+                    heading: cell.heading,
+                    energy: cell.engine.energy,
+                    active: std::array::from_fn(|i| cell.engine.is_active(i)),
+                    smells: std::array::from_fn(|i| food[i].max(prey[i])),
+                    pushes: cell.engine.pushes,
+                    follows: *follows,
+                    expects: [FOOD, PREY]
+                        .map(|scent| cell.engine.meaning(scent).iter().sum::<f32>() / SIZE as f32),
+                    shares: cell.shares,
+                    stuck_to: cell.bonds.clone(),
+                    foods: cell.member.foods,
+                    meals: cell.member.meals,
+                    received: cell.member.received + cell.member.fed,
+                })
+            };
+            show(Scene {
+                step,
+                plenty: self.pasture.is_plenty(step),
+                foods: here(foods),
+                preys: here(preys),
+                amibes: cells.iter().zip(&nerves).map(look).collect(),
+            });
+        })
+    }
+
+    fn run(
+        &self,
+        seed: u64,
+        mut observe: impl FnMut(u64, &[Cell], &[Item], &[Item]),
+    ) -> (Vec<Member>, u32) {
         assert!(self.group > 0 && self.size.is_multiple_of(self.group));
         let land = &self.pasture;
         let mut rng = StdRng::seed_from_u64(seed * 10_000);
@@ -264,6 +344,7 @@ impl Bodies {
             }
             self.follow_callings(&mut cells);
             self.count(&mut cells, step);
+            observe(step, &cells, &foods, &preys);
             if cells.iter().all(|cell| cell.member.died) {
                 break;
             }
@@ -607,6 +688,9 @@ impl Bodies {
                         for compound in &mut cells[i].engine.energy {
                             let more = *compound + part / SIZE as f32;
                             *compound = more.min(self.physiology.max_energy);
+                        }
+                        if i != eater {
+                            cells[i].member.fed += part;
                         }
                     }
                     let nerves = self.trades.is_some_and(|trades| trades.nerves);
@@ -1202,15 +1286,17 @@ mod tests {
                 .zip(before)
                 .map(|(c, b)| energy(c) - b)
                 .collect();
-            (gains, cells[0].engine.meaning(FOOD)[0])
+            let fed: Vec<f32> = cells.iter().map(|cell| cell.member.fed).collect();
+            (gains, cells[0].engine.meaning(FOOD)[0], fed)
         };
         let food = sociable().food_gain;
-        let (gains, meaning) = gained(true, true);
+        let (gains, meaning, fed) = gained(true, true);
         for (gain, share) in gains.iter().zip([0.0, 0.0, 0.75, 0.75]) {
             assert!((gain - share * food).abs() < 0.01, "{gains:?}");
         }
+        assert_eq!(fed, [0.0, 0.0, 0.75 * food, 0.75 * food]);
         assert!(meaning > 1.0);
-        let (gains, meaning) = gained(false, false);
+        let (gains, meaning, _) = gained(false, false);
         assert_eq!(gains, [0.0; 4], "nobody digests for the one that ate");
         assert_eq!(meaning, 0.0);
     }
@@ -1414,5 +1500,41 @@ mod tests {
             ..CALLING
         };
         assert_eq!(covered(still), 0);
+    }
+
+    #[test]
+    fn watching_changes_nothing_and_shows_what_happens() {
+        let world = Bodies {
+            size: 16,
+            limit: 1_500,
+            ..trading(Trades {
+                calling: Some(CALLING),
+                ..TRADES
+            })
+        };
+        let mut scenes = Vec::new();
+        let (members, caught) = world.watch(3, |scene| scenes.push(scene));
+        assert_eq!((members.clone(), caught), world.live(3));
+        let last = scenes.last().unwrap();
+        assert_eq!(scenes.len() as u64, last.step);
+        assert!(scenes[0].plenty && !last.plenty);
+        assert!(scenes[0].foods.len() == world.pasture.foods && last.foods.is_empty());
+        for (member, look) in members.iter().zip(&last.amibes) {
+            assert_eq!(member.died, look.is_none());
+            if let Some(look) = look {
+                assert_eq!((look.foods, look.meals), (member.foods, member.meals));
+                assert_eq!(look.shares, member.shares);
+            }
+        }
+        let looks = || {
+            scenes
+                .iter()
+                .flat_map(|scene| scene.amibes.iter().flatten())
+        };
+        assert!(looks().any(|look| look.smells.iter().any(|&smell| smell > 0.3)));
+        assert!(looks().any(|look| look.active.contains(&true)));
+        assert!(looks().any(|look| look.pushes.iter().any(|&push| push != 0.0)));
+        assert!(looks().any(|look| look.expects[FOOD] > 1.0));
+        assert!(looks().any(|look| look.pushes == [0.0; SIZE] && look.follows != [0.0; SIZE]));
     }
 }
