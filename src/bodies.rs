@@ -102,6 +102,21 @@ pub struct Calling {
     pub leaning: f32,
 }
 
+/// What an amibe inherits, from 0 to 1, but for `mix` which only counts by its proportions.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Genes {
+    /// Two that touch stick at each step with the product of their genes as probability.
+    pub stick: f32,
+    /// Part of its meals it lets its body digest, and of its surplus of energy it lets go. Taking is free.
+    pub give: f32,
+    /// How much it follows its calling, against the full rate.
+    pub calling: f32,
+    /// Weight of each share at birth.
+    pub mix: Shares,
+    /// A control: what it keeps of a meal, it digests at least as well as a generalist, whatever its trade.
+    pub keeps_well: bool,
+}
+
 /// What does not depend on the amibes.
 #[derive(Debug, Clone, Copy)]
 pub struct Pasture {
@@ -143,6 +158,12 @@ pub struct Member {
     pub received: f32,
     /// Energy drawn from meals that others touched.
     pub fed: f32,
+    /// Energy others drew from meals it touched.
+    pub treated: f32,
+    /// Energy it let go.
+    pub given: f32,
+    /// Energy left at the end.
+    pub energy: f32,
     /// What it devoted itself to when it died, or at the end.
     pub shares: Shares,
     /// Sum of its shares over the steps it lived.
@@ -191,6 +212,7 @@ struct Cell {
     /// Displacement since the last stretch of 50 steps.
     stretch: (f32, f32),
     shares: Shares,
+    genes: Option<Genes>,
     member: Member,
 }
 
@@ -256,12 +278,12 @@ fn angle(place: usize) -> f32 {
 impl Bodies {
     /// What became of each amibe, and the number of prey caught.
     pub fn live(&self, seed: u64) -> (Vec<Member>, u32) {
-        self.run(seed, |_, _, _, _| ())
+        self.live_with(seed, None)
     }
 
     /// The same life, shown step by step.
     pub fn watch(&self, seed: u64, mut show: impl FnMut(Scene)) -> (Vec<Member>, u32) {
-        self.run(seed, |step, cells, foods, preys| {
+        self.run(seed, None, |step, cells, foods, preys| {
             let here = |items: &[Item]| {
                 let here = items.iter().filter(|item| item.here);
                 here.map(|item| item.at).collect()
@@ -296,9 +318,16 @@ impl Bodies {
         })
     }
 
+    /// Lives with these genes, one set per amibe. They then decide on sticking and sharing within groups,
+    /// so it takes `Tie::Bond` and `sharing`, which are what genes at 1 give.
+    pub fn live_with(&self, seed: u64, genes: Option<&[Genes]>) -> (Vec<Member>, u32) {
+        self.run(seed, genes, |_, _, _, _| ())
+    }
+
     fn run(
         &self,
         seed: u64,
+        genes: Option<&[Genes]>,
         mut observe: impl FnMut(u64, &[Cell], &[Item], &[Item]),
     ) -> (Vec<Member>, u32) {
         assert!(self.group > 0 && self.size.is_multiple_of(self.group));
@@ -313,6 +342,16 @@ impl Bodies {
         land.grow(&mut foods, 0, &mut rng);
         land.grow(&mut preys, 0, &mut rng);
         let mut cells = self.births(seed);
+        if let Some(genes) = genes {
+            assert!(genes.len() == self.size && self.tie == Tie::Bond && self.sharing);
+            for (cell, genes) in cells.iter_mut().zip(genes) {
+                // On top of the small differences of birth: without them, nobody would find a trade first.
+                let shares: Shares = std::array::from_fn(|i| cell.shares[i] * genes.mix[i]);
+                let sum: f32 = shares.iter().sum();
+                cell.shares = shares.map(|share| share / sum);
+                cell.genes = Some(*genes);
+            }
+        }
         if self.tie == Tie::Bond {
             self.stick(&mut cells);
         }
@@ -382,6 +421,7 @@ impl Bodies {
                     bonds: Vec::new(),
                     stretch: (0.0, 0.0),
                     shares: self.shares_at_birth(seed, i),
+                    genes: None,
                     member: Member::default(),
                 }
             })
@@ -509,6 +549,12 @@ impl Bodies {
                 }
                 let (x, y) = self.pasture.toward(cells[i].at, cells[j].at);
                 if x.hypot(y) <= TOUCH && !body_of(cells, i).contains(&j) {
+                    if let (Some(a), Some(b)) = (cells[i].genes, cells[j].genes) {
+                        let willing = f64::from(a.stick * b.stick);
+                        if !cells[i].rng.random_bool(willing) {
+                            continue;
+                        }
+                    }
                     cells[i].bonds.push(j);
                     cells[j].bonds.push(i);
                 }
@@ -607,12 +653,29 @@ impl Bodies {
             let energy = |i: usize| cells[i].engine.energy.iter().sum::<f32>();
             let each: Vec<f32> = group.iter().map(|&i| energy(i)).collect();
             let mean = each.iter().sum::<f32>() / each.len() as f32;
-            for (&i, energy) in group.iter().zip(each) {
-                let received = RATE * (mean - energy);
+            // What those above the mean let go, out of all they could: all of it without genes.
+            let surplus = |energy: f32| (energy - mean).max(0.0);
+            let give = |i: usize| cells[i].genes.map_or(1.0, |genes| genes.give);
+            let all: f32 = each.iter().map(|&energy| surplus(energy)).sum();
+            let let_go = group.iter().zip(&each);
+            let let_go: f32 = let_go.map(|(&i, &energy)| give(i) * surplus(energy)).sum();
+            let has_genes = cells[group[0]].genes.is_some();
+            let part = if has_genes && all > 0.0 {
+                let_go / all
+            } else {
+                1.0
+            };
+            let parts: Vec<f32> = group.iter().map(|&i| give(i)).collect();
+            for ((&i, energy), give) in group.iter().zip(each).zip(parts) {
+                let mut received = RATE * (mean - energy);
+                if has_genes {
+                    received *= if energy > mean { give } else { part };
+                }
                 for compound in &mut cells[i].engine.energy {
                     *compound += received / SIZE as f32;
                 }
                 cells[i].member.received += received.max(0.0);
+                cells[i].member.given += (-received).max(0.0);
             }
         }
     }
@@ -682,15 +745,28 @@ impl Bodies {
                 senses[eater].retain(|sense| sense.what != What::Food);
                 for _ in senses[eater].len()..all {
                     let one = [eater];
-                    let guests: &[usize] = if self.sharing { &circle } else { &one };
-                    for &i in guests {
-                        let part = gain * self.capacity(&cells[i], DIGESTING) / guests.len() as f32;
-                        for compound in &mut cells[i].engine.energy {
-                            let more = *compound + part / SIZE as f32;
-                            *compound = more.min(self.physiology.max_energy);
+                    let give = match cells[eater].genes {
+                        Some(genes) => genes.give,
+                        None => f32::from(u8::from(self.sharing)),
+                    };
+                    for (guests, meal) in [(&circle[..], give), (&one[..], 1.0 - give)] {
+                        if meal == 0.0 {
+                            continue;
                         }
-                        if i != eater {
-                            cells[i].member.fed += part;
+                        for &i in guests {
+                            let kept = guests.len() == 1 && give < 1.0;
+                            let well = kept && cells[i].genes.is_some_and(|genes| genes.keeps_well);
+                            let least = if well { 1.0 } else { 0.0 };
+                            let capacity = self.capacity(&cells[i], DIGESTING).max(least);
+                            let part = meal * gain * capacity / guests.len() as f32;
+                            for compound in &mut cells[i].engine.energy {
+                                let more = *compound + part / SIZE as f32;
+                                *compound = more.min(self.physiology.max_energy);
+                            }
+                            if i != eater {
+                                cells[i].member.fed += part;
+                                cells[eater].member.treated += part;
+                            }
                         }
                     }
                     let nerves = self.trades.is_some_and(|trades| trades.nerves);
@@ -726,6 +802,7 @@ impl Bodies {
             if cell.member.died {
                 continue;
             }
+            let rate = calling.rate * cell.genes.map_or(1.0, |genes| genes.calling);
             let around = others.len().max(1) as f32;
             let mut taste: Shares = std::array::from_fn(|trade| {
                 let theirs: f32 = others.iter().map(|&j| before[j][trade]).sum();
@@ -735,7 +812,7 @@ impl Bodies {
             taste[DIGESTING] += calling.leaning + calling.hunger * (1.0 - energy / born_with);
             let mean: f32 = taste.iter().zip(cell.shares).map(|(t, s)| t * s).sum();
             for (share, taste) in cell.shares.iter_mut().zip(taste) {
-                *share = (*share * (1.0 + calling.rate * (taste - mean))).max(1e-3);
+                *share = (*share * (1.0 + rate * (taste - mean))).max(1e-3);
             }
             let sum: f32 = cell.shares.iter().sum();
             cell.shares = cell.shares.map(|share| share / sum);
@@ -759,6 +836,7 @@ impl Bodies {
             }
             cell.member.age += 1;
             cell.member.shares = cell.shares;
+            cell.member.energy = cell.engine.energy.iter().sum();
             for (devoted, share) in cell.member.devoted.iter_mut().zip(cell.shares) {
                 *devoted += share;
             }
@@ -1536,5 +1614,124 @@ mod tests {
         assert!(looks().any(|look| look.pushes.iter().any(|&push| push != 0.0)));
         assert!(looks().any(|look| look.expects[FOOD] > 1.0));
         assert!(looks().any(|look| look.pushes == [0.0; SIZE] && look.follows != [0.0; SIZE]));
+    }
+
+    const GENES: Genes = Genes {
+        stick: 1.0,
+        give: 1.0,
+        calling: 1.0,
+        mix: [1.0; 3],
+        keeps_well: false,
+    };
+
+    #[test]
+    fn genes_at_one_change_nothing_and_at_zero_make_loners() {
+        let world = Bodies {
+            size: 16,
+            limit: 1_500,
+            ..trading(Trades {
+                born: &[],
+                calling: Some(CALLING),
+                ..TRADES
+            })
+        };
+        assert_eq!(world.live_with(3, Some(&[GENES; 16])), world.live(3));
+        let part = |stick| {
+            let (members, _) = world.live_with(3, Some(&[Genes { stick, ..GENES }; 16]));
+            let sum = |f: fn(&Member) -> u64| members.iter().map(f).sum::<u64>() as f32;
+            assert!(stick > 0.0 || members.iter().all(|m| m.received + m.fed == 0.0));
+            sum(|m| m.bonded) / sum(|m| m.age)
+        };
+        assert_eq!(part(0.0), 0.0);
+        let little = part(0.15);
+        assert!(little > 0.0 && little < part(0.5), "{little}");
+        // The calling is followed as much as the gene says.
+        let still = Genes {
+            calling: 0.0,
+            mix: [1.0, 1.0, 2.0],
+            ..GENES
+        };
+        let (members, _) = world.live_with(3, Some(&[still; 16]));
+        let near =
+            |m: &Member| (m.shares[DIGESTING] - 0.5).abs() < 0.03 && m.shares[SENSING] < 0.28;
+        assert!(members.iter().all(near));
+        assert!(members[0].shares != members[1].shares);
+    }
+
+    #[test]
+    fn a_cheat_takes_and_lets_nothing_go_and_no_energy_is_made() {
+        let world = trading(TRADES);
+        let mut cells = row(&world);
+        for (cell, give) in cells.iter_mut().zip([1.0, 0.5, 0.0, 1.0]) {
+            cell.genes = Some(Genes { give, ..GENES });
+        }
+        for (cell, level) in cells.iter_mut().zip([90.0, 80.0, 70.0, 10.0]) {
+            cell.engine.energy = [level; SIZE];
+        }
+        let all = |cells: &[Cell]| cells.iter().map(energy).sum::<f32>();
+        let before = all(&cells);
+        world.share(&mut cells);
+        assert!((all(&cells) - before).abs() < 0.01);
+        let given: Vec<f32> = cells.iter().map(|cell| cell.member.given).collect();
+        // The mean is 62.5: the surpluses are 27.5, 17.5 and 7.5 per compound.
+        let rate = 0.05 * SIZE as f32;
+        for (given, gives) in given.iter().zip([27.5, 0.5 * 17.5, 0.0, 0.0]) {
+            assert!((given - rate * gives).abs() < 0.01, "{given}");
+        }
+        let received = cells[3].member.received;
+        assert!((received - given.iter().sum::<f32>()).abs() < 0.01);
+        // The cheat takes when it has less.
+        cells[2].engine.energy = [5.0; SIZE];
+        world.share(&mut cells);
+        assert!(cells[2].member.received > 0.0 && cells[2].member.given == 0.0);
+    }
+
+    #[test]
+    fn a_meal_is_split_as_much_as_its_eater_gives() {
+        let food = sociable().food_gain;
+        for give in [0.0, 0.4, 1.0] {
+            let world = trading(Trades {
+                born: &[],
+                ..TRADES
+            });
+            let mut cells = row(&world);
+            for cell in &mut cells {
+                cell.genes = Some(Genes { give, ..GENES });
+                cell.engine.energy = [10.0; SIZE];
+            }
+            let mut senses = vec![Vec::new(); 4];
+            senses[1].push(meal(1.0, 0.0, 0));
+            world.digest(&mut cells, &mut senses);
+            for (i, cell) in cells.iter().enumerate() {
+                let own = if i == 1 { 1.0 - give } else { 0.0 };
+                let expected = (own + give / 4.0) * food;
+                let gain = energy(cell) - 10.0 * SIZE as f32;
+                assert!((gain - expected).abs() < 0.01, "{give}: {gain} {expected}");
+            }
+            assert!((cells[1].member.treated - 0.75 * give * food).abs() < 0.01);
+        }
+    }
+
+    #[test]
+    fn a_mover_wastes_what_it_keeps_unless_it_keeps_well() {
+        let gained = |keeps_well| {
+            // The second one of the row only moves.
+            let world = trading(TRADES);
+            let mut cells = row(&world);
+            for cell in &mut cells {
+                cell.genes = Some(Genes {
+                    give: 0.0,
+                    keeps_well,
+                    ..GENES
+                });
+                cell.engine.energy = [10.0; SIZE];
+            }
+            let mut senses = vec![Vec::new(); 4];
+            senses[1].push(meal(1.0, 0.0, 0));
+            world.digest(&mut cells, &mut senses);
+            energy(&cells[1]) - 10.0 * SIZE as f32
+        };
+        assert!(gained(false).abs() < 0.01);
+        assert!((gained(true) - sociable().food_gain).abs() < 0.01);
     }
 }

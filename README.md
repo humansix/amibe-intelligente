@@ -35,6 +35,7 @@ cargo run --release --example culture          # does its code outlive those who
 cargo run --release --example bodies           # does a body bring more than a group? (1 min)
 cargo run --release --example viewer           # writes target/viewer.html: watch amibes live, in a browser
 cargo run --release --example trades           # can the cells of a body divide labour? (1 min)
+cargo run --release --example heredity         # do bodies evolve, and resist cheats? (15 min)
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test
@@ -80,6 +81,9 @@ cargo test
 - **Trades**: the cells of a body, alike at birth, share out sensing, moving and digesting by a local rule. Where food is
   scarcest, 64% of them live (89% if trades are given at birth), against 47% of the best loners tried and none of the
   undivided bodies tried. Where food is less scarce, dividing labour brings little, or costs.
+- **Heredity**: from loners, and choosing each cell for its own life only, bodies evolve. Taking without giving then pays,
+  and giving disappears from bodies of mixed parents. With trades it evolves even there (0.65, against 0.12 on the same
+  land without them), in good part because a cell that digests badly wastes what it keeps.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments

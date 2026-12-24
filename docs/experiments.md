@@ -1156,3 +1156,145 @@ a body whose cells all have the same good mix does as well (-0.9 ±3.2).
 ```sh
 cargo run --release --example trades   # about 75 s; first seed and number of worlds as arguments
 ```
+
+## 15. Do cells evolve into bodies, and do bodies resist cheats?
+
+So far, we decided that amibes stick and share. Here each cell inherits it, and nobody is rewarded for its body.
+
+**Genes.** Two, from 0 to 1, both 0 in the ancestors, which are loners:
+
+- Stick: two amibes of a group that touch stick with the product of their genes as probability, at each step. For good.
+- Give: the part of its meals that a cell lets its body digest, and of its surplus of energy that it lets go. Taking is
+  free: a cell that gives nothing still receives. We call it a cheat.
+
+**Selection.** 64 cells per generation, in groups of 4, 16 to a world. Each lives two lives with the same mates. The
+quarter that lives longest (then, with equal lives, ends with the most energy) has four children each, which mutate
+(normal, 0.08). A cell is chosen for its own life only.
+
+**What changes: the mates.** *Kin*: the four children of a parent live together. *Mixed*: the same children, shuffled.
+*Chance*: parents drawn at random, which measures drift. Its genes do not depend on the land.
+
+**Lands**, 6,000 steps, a trade gain of 1.5:
+
+- Long famines (1,800 steps instead of 1,000), 8 prey and 10 places for small food; cells remain generalists.
+- Few prey: 4, and nothing else; cells remain generalists.
+- Few prey, with trades: the same, and cells follow the rule of experiment 14.
+
+**Tests.** Before evolution, one cheat among three givers, and the reverse, in each place in turn, over 300 worlds. After
+it, the last generation in 12 unseen worlds per 16 cells, against its ancestors, bodies made by hand and the best of 28
+mixes for loners. Last, 15 generations without mutation of cells that all stick, from 90% or 10% of givers.
+
+**Settled on practice seeds** (179000 to 179500): the lands, for the first gate was a bad one. There, a cheat lived
+better than its three givers, but four givers did not live either: giving was simply useless.
+
+**Predictions**, set before the official seeds (180000 to 180011: 12 lineages of 80 generations), after a rehearsal with
+6 lineages:
+
+1. With long famines, a cheat among givers lives better than four givers, which live better than four cheats, by at
+   least 5 points each time; less than 2% of the givers among cheats live.
+2. With trades, a cheat among givers does not do better than four givers, nor than its mates by more than 5 points.
+3. Bodies evolve: under selection, cells spend at least 95% of their life stuck on every land.
+4. With long famines, giving ends below 0.10 in mixed bodies, and at least 0.15 higher among kin.
+5. But kin only protect giving: with long famines, it does not end above chance (the 95% margin includes 0, or is below).
+6. With few prey, giving in mixed bodies ends at least 0.3 higher with trades than without.
+7. Evolved bodies live at least 20 points better than their ancestors, and better than the best loners, on every land.
+   Those of kin live less than 5 points better than mixed ones.
+8. Without mutation, from 90% of givers: at least 95% with trades for kin and mixed; at most 5% with long famines when
+   mixed, and more among kin. From 10%, givers disappear with long famines, even among kin.
+
+### Results
+
+The eight predictions hold; the rehearsal had shown most of them. An independent review then found three explanations
+that went too far. It led to these additions, with no prediction, on the same seeds:
+
+- A fourth land, *trades, keep well*: what a cell keeps of a meal, it digests at least as well as a generalist. Under
+  the rule, a cell that mostly moves or senses digests badly, and wastes what it does not give.
+- *Length only*: with long famines, most cells live to the end, so the energy they have left picks the parents. Here,
+  equal lives are drawn at random instead.
+- Chance over 1,000 lineages, and for longer.
+- A new start for the test without mutation. The first one put each rare giver alone among cheats, even for kin: givers
+  died before any body of kin existed. Kin now start in whole bodies. Prediction 8 bore on the first version,
+  which gave, for kin and mixed: from 90%, 76% and 0% with long famines, 100% and 100% with trades; from 10%, 0% and 0%
+  with long famines.
+
+Part alive at the end, 300 worlds, all margins at most 3 points:
+
+| One cell and its three mates | Long famines | Few prey | Few prey, trades | Trades, keep well |
+|---|---|---|---|---|
+| Loners | 52% | 10% | 0% | 1% |
+| Four givers | 87% | 49% | 53% | 53% |
+| Four cheats | 79% | 47% | 21% | 46% |
+| **Cheat among givers** | **96%** | **66%** | **48%** | **50%** |
+| Its three mates | 58% | 28% | 47% | 50% |
+| Giver among cheats | 0% | 0% | 26% | 34% |
+| Its three mates | 94% | 61% | 25% | 48% |
+
+Genes at the end, 12 lineages, means of the last 10 of 80 generations, with 95% margins between lineages. Chance leaves
+giving at 0.43 ±0.01 after 80 generations and at 0.50 from 160 on:
+
+| | Stick | Give, kin | Give, mixed | Kin - mixed |
+|---|---|---|---|---|
+| Long famines | 0.81, 0.83 | 0.23 ±0.15 | **0.05 ±0.01** | +0.17 ±0.14 |
+| Long famines, length only | 0.79, 0.75 | 0.56 ±0.18 | 0.19 ±0.08 | |
+| Few prey | 0.84, 0.80 | 0.41 ±0.18 | **0.12 ±0.03** | +0.29 ±0.19 |
+| Few prey, trades | 0.79, 0.78 | 0.75 ±0.09 | **0.65 ±0.08** | +0.10 ±0.15 |
+| Trades, keep well | 0.83, 0.80 | 0.39 ±0.10 | 0.41 ±0.12 | -0.02 ±0.12 |
+
+Evolved cells spend 98 to 99% of their life stuck; those left to chance, 80%.
+
+Alive in unseen worlds:
+
+| | Long famines | Few prey | Few prey, trades | Trades, keep well |
+|---|---|---|---|---|
+| Ancestors | 51% | 12% | 0% | 1% |
+| Best loners of 28 mixes | 57% | 16% | 16% | 21% |
+| Evolved by chance | 78% | 43% | 38% | 42% |
+| Evolved, kin | 84% | 49% | 54% | 55% |
+| Evolved, mixed | 83% | 48% | 55% | 55% |
+| Made by hand, all givers | 86% | 53% | 54% | 54% |
+| Made by hand, no giver | 80% | 49% | 18% | 44% |
+
+Part of givers after 15 generations without mutation:
+
+| Start | 7 in 8 | 4 in 8 | 1 in 8 |
+|---|---|---|---|
+| Long famines, kin | 81 ±22% | 50 ±30% | 11 ±15% |
+| Long famines, mixed | 0% | 0% | 0% |
+| Few prey, kin | 92 ±18% | 83 ±22% | 21 ±25% |
+| Few prey, mixed | 0% | 0% | 0% |
+| Few prey, trades, kin | 100% | 100% | 92 ±18% |
+| Few prey, trades, mixed | 99 ±2% | 72 ±23% | 25 ±29% |
+| Trades, keep well, kin | 94 ±14% | 62 ±31% | 50 ±33% |
+| Trades, keep well, mixed | 92 ±18% | 0% | 0% |
+
+### What this shows
+
+- **Bodies evolve from loners** on every land, though nobody is rewarded for its body. This one is easy: a bond is for
+  good, so even chance keeps cells stuck 80% of their life.
+- **Without trades, cheating pays, and giving disappears from mixed bodies.** Among kin it lasts. Whether kin also favour
+  it is not settled: no clear difference from chance with few prey; with long famines, less than chance, but no longer so
+  when equal lives are drawn at random.
+- **With trades, giving evolves even among cells of different parents**: 0.65, against 0.12 on the same land without
+  trades and 0.43 by chance.
+- **Much of it is plain self-interest.** A cell that has a trade other than digesting wastes the meals it keeps, so giving
+  serves it too. When what is kept is digested well, giving in mixed bodies falls from 0.65 to 0.41 on these seeds, and
+  to 0.31 ±0.05 over 48 lineages in the review: below chance. Without mutation, starting from half givers, none are left, against
+  72%. So a body does not resist a cheat here: with that waste, cheating does not pay in the first place.
+- **Trades still weaken the temptation without that waste.** A cheat among givers does no better than four givers (50%
+  against 53%), when without trades it does far better (66% against 49%).
+
+### What this does not show
+
+- That kin make better bodies: they live no better than mixed ones, by 1 point at most on every land.
+- That trades evolve. The rule of experiment 14 is given to all cells, and cannot be refused. It is also deadly for
+  loners, which makes sticking worth more there.
+- That 12 lineages are enough for a fine measure: without waste, ours give 0.41 ±0.12, and the 36 others of the review
+  0.27 ±0.04.
+- That giving starts easily: when mixed, givers from 1 in 8 disappear without trades, and seldom win with them.
+- That bodies punish cheats or shut them out: they cannot, and a bond cannot be undone. Nor do bodies reproduce as
+  bodies: each cell has its children on its own.
+- Anything about other sizes of bodies, other genes or stronger mutations. Mutation alone keeps giving a little above 0.
+
+```sh
+cargo run --release --example heredity   # about 15 min; first seed, lineages and generations as arguments
+```
