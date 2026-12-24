@@ -540,3 +540,33 @@ the time, both in the whole colony and among neighbours.
 cargo run --release --example regions                  # about a minute, 60 worlds
 cargo run --release --example regions -- 60000 100     # the first series above
 ```
+
+## 10. Can an amibe learn whom to listen to? (24 December 2026)
+
+**World.** 4 regions of 8 amibes, all with the 32 scents of experiment 8, but each region draws for itself which
+scent of each pair is food. Two regions agree on half of the pairs on average, more or less from one world to the
+next. Everyone hears everyone, 50 steps late.
+
+**Rule.** Each amibe keeps a second, small memory: what each scent announced when it touched something *itself*.
+Lessons never change it. When a lesson arrives, the amibe compares it with that memory. If they agree, its trust in
+the sender rises, otherwise it falls, and the lesson counts in proportion to trust. A sender right no more often
+than chance ends up ignored. Nobody is told who is kin, and there is no leader. See `src/trust.rs`.
+
+**Protocol.** Same territories in every condition. First part: nobody travels, 5,000 steps. Second part: at step
+3,000 one native of each region leaves for the next one, where its old neighbours are now wrong, up to step 6,000.
+Three series of 40 worlds (seeds 80000, 81000, 82000), so 1,280 amibes and 160 travellers per line and series. The
+world is the independent unit.
+
+The four settings of trust were chosen among 26 on 12 practice worlds (79000), mostly on survival. The example was
+then tried on 20 others (79100), which already showed that travellers do badly. The rule was kept as it was. These
+predictions were then set, before the official seeds:
+
+1. Believing everyone is worse for survival than hearing nobody, and trust brings at least 95% alive.
+2. Trust does less well than being told who the neighbours are, on early choices, by 5 to 10 points.
+3. It matters whom one trusts, not only how much: the same trust given to the wrong senders loses at least 20 points
+   of survival.
+4. In the last period, at least 60% of what an amibe listens to comes from its own region, against 23% if it listened
+   to everyone equally, and trust in another region grows with how often the two really agree.
+5. When all regions agree, caution costs 4 to 7 points on the first 30 items, and nothing in survival.
+6. **Expected failure:** travellers do not adapt in time. At most 65% survive the trip, against at least 95% if they are
+   told to listen to the locals, and they still give their old neighbours a third of full weight or more 1,000 steps later.

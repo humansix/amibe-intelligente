@@ -46,6 +46,8 @@ fn main() {
         trip: Some(TRIP),
         volume: None,
         rumination: 0,
+        caution: None,
+        scrambled: false,
         limit: LIMIT,
     };
     println!(

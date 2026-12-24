@@ -13,4 +13,5 @@ pub mod persistence;
 pub mod signals;
 pub mod soup;
 pub mod tank;
+pub mod trust;
 pub mod world;

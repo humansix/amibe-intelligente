@@ -240,9 +240,15 @@ mod tests {
                 pairs: 4,
                 code: 3,
             },
+            Scents::Contrary {
+                regions: 4,
+                here: 2,
+                pairs: 16,
+                code: 3,
+            },
         ];
         let mut steps = 0;
-        for seed in 0..100 {
+        for seed in 0..120 {
             let trial = Trial {
                 scents: worlds[seed as usize % worlds.len()],
                 physiology: genome.physiology(),

@@ -239,6 +239,8 @@ async fn first(first_seed: u64) -> Result<(), Error> {
             trip: None,
             volume: None,
             rumination: 0,
+            caution: None,
+            scrambled: false,
             limit: LIMIT,
         };
         let seeds: Vec<u64> = (first_seed..first_seed + COLONIES).collect();

@@ -44,6 +44,8 @@ fn main() {
         trip: None,
         volume: None,
         rumination: 0,
+        caution: None,
+        scrambled: false,
         limit: LIMIT,
     };
     println!(
