@@ -1060,8 +1060,8 @@ gave all three trades to 40 to 65% of the bodies: two amibes that do not touch c
 before. In points of survival, on the lean land unless stated otherwise:
 
 1. At most 5% of the generalists in bodies live. Trades given do at least 50 points better than each on its own.
-2. The rule gives all three trades to at least 95% of the bodies. It does at least 40 points better than generalists, but
-   at least 5 points worse than trades given.
+2. The rule gives all three trades to at least 95% of the bodies. It does at least 40 points better than generalists,
+   but at least 5 points worse than trades given.
 3. With a brake felt by touch only, less than 35% of the bodies have the three trades, and it does at least 10 points
    worse than the rule.
 4. Without hunger, the rule does at least 20 points worse.
@@ -1070,3 +1070,79 @@ before. In points of survival, on the lean land unless stated otherwise:
 7. On the rich land, the rule devotes at least 5 points less to digesting than on the lean one.
 8. On the middle land, trades given do at least 40 points better than generalists even with a gain of 1, when devoting
    oneself brings nothing by itself.
+
+### Results
+
+Lean land, 200 worlds per condition. "Three trades" is the part of bodies in which, at the end, each trade takes more
+than half of somebody.
+
+| | Alive | Steps lived | Three trades | Sensing, moving, digesting |
+|---|---|---|---|---|
+| Each on its own | 9% | 3,111 | 0% | 33, 33, 33% |
+| Body of generalists | 0% | 2,508 | 0% | 33, 33, 33% |
+| **Trades given** | **89%** | 5,919 | 100% | 25, 25, 50% |
+| Trades given, no nerves | 0% | 3,507 | 100% | 25, 25, 50% |
+| Trades given, no sharing | 0% | 2,786 | 100% | 25, 25, 50% |
+| Trades given, herd | 12% | 4,355 | 100% | 25, 25, 50% |
+| **The rule** | **64%** | 5,500 | 100% | 25, 25, 49% |
+| Brake by touch only | 32% | 3,854 | 4% | 25, 27, 48% |
+| No hunger | 20% | 4,011 | 100% | 33, 34, 33% |
+| No brake | 0% | 2,007 | 0% | 0, 0, 100% |
+| Habit alone | 28% | 3,529 | 43% | 34, 31, 34% |
+| Leaning instead of hunger | 77% | 5,763 | 100% | 25, 25, 50% |
+| The rule, herd | 6% | 3,910 | 100% | 25, 25, 50% |
+
+Differences in points of survival, with 95% margins: the rule does +64.4 ±2.1 against generalists and -24.5 ±2.7
+against trades given; against the rule, a brake by touch does -32.9 ±3.2, no hunger -44.6 ±3.0, a leaning +12.9 ±2.9.
+
+The same rule in other lands, all with a gain of 1.5 (survival, then shares):
+
+| | Lean (25) | Middle (50) | Rich (80) |
+|---|---|---|---|
+| Each on its own | 9% | not run | 98% |
+| Body of generalists | 0% | 3% | 97% |
+| Trades given | 89% | 100% | 100% |
+| The rule | 64% | 100% | 100% |
+| Its shares: sensing, moving, digesting | 25, 25, 49% | 30, 36, 34% | 37, 39, 25% |
+
+Survival on the middle land, by gain:
+
+| | 1 | 1.25 | 1.5 | 2 |
+|---|---|---|---|---|
+| Body of generalists | 3% | 3% | 3% | 3% |
+| Trades given | 62% | 99% | 100% | 100% |
+| The rule | 32% | 97% | 100% | 100% |
+
+Seven predictions hold. **The sixth fails:** on the lean land, a constant leaning to digestion does 12.9 points better
+than hunger, not within 10.
+
+### What this shows
+
+- **Amibes that start alike divide labour by a local rule**, with nobody to give them their trade. On the lean land they
+  reach by themselves the division found by hand: one senses, one moves, two digest.
+- **The division follows the land.** With the same rule, half of the work goes to digesting where food is scarce, a
+  quarter where it abounds. That is what hunger brings over a constant leaning, which does better on the lean land but
+  keeps the same shares everywhere.
+- **The brake must reach the whole body.** Felt by touch only, it lets most bodies miss a trade.
+- **Divided labour only pays with exchanges.** Without nerves or without sharing, the same trades are worth nothing on
+  the lean land.
+- **A body can now live where loners cannot:** 89% or 64% against 9%. In experiment 13, food small and scattered was
+  where bodies did worst.
+- Dividing labour pays even with a gain of 1. Four noses side by side smell nearly the same place, which may be why,
+  but this was not isolated.
+
+### What this does not show
+
+- That amibes invented this rule: it is ours, and so are the three trades, the exchanges and what each of them brings.
+  Nothing here evolves.
+- That trades are better than a herd in general. A herd fails here because it cannot carry those that do not move, which
+  is so by construction.
+- That the rule is as good as it could be. It takes time to divide labour, and does worse than trades given at birth.
+- That a body repairs itself when a cell dies: members that share die almost together, and it was not tested.
+- Anything about prey, other sizes of bodies or more trades.
+
+### Run it again
+
+```sh
+cargo run --release --example trades   # about a minute; first seed and number of worlds as arguments
+```

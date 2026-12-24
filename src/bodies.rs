@@ -1217,6 +1217,36 @@ mod tests {
         assert_eq!(felt(&numb), [5.0, 1.0, 0.0, 0.0]);
     }
 
+    #[test]
+    fn a_body_goes_where_its_nose_pushes() {
+        let world = trading(TRADES);
+        let mut cells = row(&world);
+        for cell in &mut cells {
+            cell.heading = 0.0;
+        }
+        cells[0].engine.pushes[SIZE / 4] = 1_000.0;
+        let before = cells[1].at;
+        world.walk(&mut cells);
+        let (x, y) = world.pasture.toward(before, cells[1].at);
+        assert!(y > 0.7 && x.abs() < 0.1);
+    }
+
+    #[test]
+    fn meals_count_only_for_what_is_digested_along_a_life() {
+        let lived = |born| {
+            let world = Bodies {
+                size: 16,
+                knowing: true,
+                limit: 4_000,
+                ..trading(Trades { born, ..TRADES })
+            };
+            let one = |seed| world.live(seed).0.iter().map(|m| m.age).sum::<u64>();
+            (0..5).map(one).sum::<u64>()
+        };
+        // Without anybody to digest, a body eats for nothing.
+        assert!(lived(&[S, M, D, D]) as f32 > 1.1 * lived(&[S, M, M, M]) as f32);
+    }
+
     const CALLING: Calling = Calling {
         rate: 0.2,
         habit: 0.0,
@@ -1260,6 +1290,26 @@ mod tests {
             ..CALLING
         };
         assert!((digests(near, born_with, far) - same).abs() < 1e-5);
+        let leaning = Calling {
+            leaning: 0.1,
+            ..CALLING
+        };
+        assert!(digests(leaning, born_with, even) > same + 0.001);
+        // Who does more of something does more still.
+        let habit = Calling {
+            habit: 1.0,
+            brake: 0.0,
+            hunger: 0.0,
+            ..CALLING
+        };
+        let world = trading(Trades {
+            calling: Some(habit),
+            ..TRADES
+        });
+        let mut cells = row(&world);
+        cells[0].shares = [0.4, 0.3, 0.3];
+        world.follow_callings(&mut cells);
+        assert!(cells[0].shares[SENSING] > 0.401);
     }
 
     #[test]

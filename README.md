@@ -33,6 +33,7 @@ cargo run --release --example trust            # can an amibe learn whom to list
 cargo run --release --example signals          # can a colony invent its own signals? (1 min)
 cargo run --release --example culture          # does its code outlive those who made it? (1 min)
 cargo run --release --example bodies           # does a body bring more than a group? (1 min)
+cargo run --release --example trades           # can the cells of a body divide labour? (1 min)
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test
@@ -75,6 +76,9 @@ cargo test
 - **Bodies**: amibes that stick together catch prey too big for one (85% alive, against 29% on their own), without
   seeing each other. A herd that sees where its members are and go does as well, and where food is small and scattered,
   a body is a handicap (58% against 95%).
+- **Trades**: the cells of a body, alike at birth, share out sensing, moving and digesting by a local rule. Where food is
+  so scarce that 9% of loners and no body of generalists live, 64% of them do (89% if trades are given at birth). The
+  division follows the land: more digest where food is scarce.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments
