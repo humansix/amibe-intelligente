@@ -26,10 +26,10 @@ fn main() {
     let (first, bodies) = (number(270_000), number(48));
     let seeds: Vec<u64> = (first..first + bodies).collect();
     println!(
-        "{bodies} bodies from seed {first}. Meals per 1,000 steps in the period before half-life, in the one"
+        "{bodies} bodies from seed {first}. Meals per 1,000 steps: in the 10,000 before half-life, the 1,000"
     );
     println!(
-        "after and in the last, poisons in the last, then meals in each period of {PERIOD} steps.\n"
+        "after, the 10,000 after and the last 10,000; poisons in the last 10,000; meals every 10,000.\n"
     );
     let show = |pair: Pair, event: Event| {
         let lives = in_parallel(&seeds, |&s| pair.live(&shore(), s, event, PERIODS, PERIOD));

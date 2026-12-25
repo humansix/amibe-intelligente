@@ -1585,3 +1585,38 @@ steps, over 10,000 steps unless said otherwise.
    steps of two newborns.
 
     cargo run --release --example talk
+
+### Results
+
+48 bodies per row, from seed 270000. Meals per 1,000 steps, with 95% margins.
+
+| Body | 10,000 steps before half-life | 1,000 after | 10,000 after | Last 10,000 |
+|---|---|---|---|---|
+| **Both cells learn** | **39.0 ±1.5** | 38.0 ±2.9 | 39.1 ±1.1 | 39.2 ±1.4 |
+| Only the mover learns | 3.1 ±0.2 | 3.1 ±0.7 | 3.1 ±0.2 | 2.9 ±0.2 |
+| Only the nose learns | 2.4 ±0.2 | 2.5 ±0.5 | 2.3 ±0.2 | 2.5 ±0.2 |
+| Packets lost | 2.3 ±0.2 | 2.4 ±0.4 | 2.3 ±0.2 | 2.4 ±0.2 |
+| Packets at random | 2.9 ±0.2 | 3.5 ±0.6 | 3.1 ±0.2 | 3.2 ±0.2 |
+| One cell does both | 41.7 ±1.6 | 40.9 ±3.1 | 42.7 ±1.4 | 42.3 ±1.5 |
+| Both learn, rewired | 39.0 | 7.8 ±2.9 | 17.2 ±3.3 | 39.7 ±1.4 |
+| Both learn, stranger | 39.0 | 6.8 ±2.7 | 17.1 ±3.2 | 39.2 ±1.5 |
+| Both learn, child | 39.0 | 9.3 ±2.5 | 24.5 ±2.8 | 40.5 ±1.2 |
+| One cell, stranger | 41.7 | 42.4 ±2.6 | 43.6 ±1.2 | 42.4 ±1.3 |
+
+All six predictions hold.
+
+- **Two cells invent how to talk.** From random links, one learns to speak and the other to listen, with nothing but a
+  shared reward. They end close to a single cell that needs no talk. If either does not learn, they hardly eat.
+- **Each body has its own code.** A mover that ate well in another body is almost lost with this nose, about as much as if
+  the wires had been drawn again. Between bodies of one cell, the same exchange changes nothing.
+- **They learn to understand each other again**, within 20,000 steps.
+- **A newborn learns faster beside a nose that already talks**: 24.5 meals in its first 10,000 steps, against 14 for two
+  newborns.
+
+### What this does not show
+
+- A language. The nose says at each step where to go, and there is nothing else to say. No packet stands for a
+  thing, and packets are not combined.
+- That cells would choose to talk. They share one reward by construction, so neither gains by lying or by staying silent.
+- That the parts could be invented: which cell smells, which one pushes, and the wires between them are given.
+- That it is fast enough for a real life. Eating well takes about 20,000 steps, and nobody dies here.
