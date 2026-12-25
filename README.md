@@ -37,6 +37,7 @@ cargo run --release --example viewer           # writes target/viewer.html: watc
 cargo run --release --example trades           # can the cells of a body divide labour? (1 min)
 cargo run --release --example heredity         # do bodies evolve, and resist cheats? (15 min)
 cargo run --release --example offspring        # and if a body reproduces through one cell? (15 min)
+cargo run --release --example gestures         # can an amibe learn what its own pushes do? (15 s)
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test
@@ -88,6 +89,8 @@ cargo test
 - **Offspring**: when a whole body is judged and one of its cells, drawn at random, founds the next, cells without trades
   give more than when each is judged alone (0.63 against 0.44, and 0.59 against 0.37). If the cells compete to
   found it, the one that lived best winning, giving disappears (0.09 and 0.06).
+- **Gestures**: from links drawn at random, an amibe learns what its own pushes do, and goes from 2 meals to 42. Reverse
+  its commands and it learns them again. The rule written by hand eats more (69), but does not recover.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments
