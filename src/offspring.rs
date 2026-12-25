@@ -67,53 +67,17 @@ impl Offspring {
             let lived = self.live(&population, &mut rng);
             observe(generation, &population, &lived);
             let candidates: Vec<usize> = lived.iter().map(|_| rng.random_range(0..CELLS)).collect();
-            let worth = |member: &Member| {
-                let energy = if self.energy_counts {
-                    member.energy.max(0.0)
-                } else {
-                    0.0
-                };
-                (member.age, energy)
-            };
-            let worths: Vec<(u64, f32)> = lived
-                .iter()
-                .zip(&candidates)
-                .map(|(cells, &candidate)| match self.judged {
-                    Judged::Cell => worth(&cells[candidate]),
-                    Judged::Body => cells
-                        .iter()
-                        .map(worth)
-                        .fold((0, 0.0), |sum, one| (sum.0 + one.0, sum.1 + one.1)),
-                    Judged::Nobody => (0, 0.0),
-                })
-                .collect();
-            let mut order: Vec<usize> = (0..population.len()).collect();
-            // Shuffle first: equal lives are drawn at random.
-            order.shuffle(&mut rng);
-            order.sort_by(|&a, &b| worths[b].partial_cmp(&worths[a]).expect("a number"));
             let mut next: Vec<Body> = Vec::with_capacity(population.len());
-            for &parent in &order[..population.len() / 4] {
-                let founders = match self.origin {
-                    Origin::Egg => [population[parent][candidates[parent]]; CELLS],
-                    Origin::BestCell => {
-                        let mut cells: Vec<usize> = (0..CELLS).collect();
-                        cells.shuffle(&mut rng);
-                        let better = |a: &usize, b: &usize| {
-                            let (a, b) = (worth(&lived[parent][*a]), worth(&lived[parent][*b]));
-                            a.partial_cmp(&b).expect("a number")
-                        };
-                        let best = cells.into_iter().max_by(better).expect("a cell");
-                        [population[parent][best]; CELLS]
-                    }
-                    Origin::Cutting | Origin::Mixture => population[parent],
+            for parent in self.parents(&lived, &candidates, &mut rng) {
+                let body = &population[parent];
+                let egg = match self.origin {
+                    Origin::BestCell => self.best_cell(&lived[parent], &mut rng),
+                    _ => candidates[parent],
                 };
                 for _ in 0..4 {
                     next.push(match self.origin {
-                        Origin::Egg | Origin::BestCell => divide(founders[0], &mut rng),
-                        // As many divisions, but each cell keeps to its own line.
-                        Origin::Cutting | Origin::Mixture => {
-                            founders.map(|cell| copy(&copy(&cell, &mut rng), &mut rng))
-                        }
+                        Origin::Egg | Origin::BestCell => divide(body[egg], &mut rng),
+                        Origin::Cutting | Origin::Mixture => cut(body, &mut rng),
                     });
                 }
             }
@@ -130,6 +94,47 @@ impl Offspring {
             population = next;
         }
         population
+    }
+
+    /// Length of a life, then the energy left if it counts.
+    fn worth(&self, member: &Member) -> (u64, f32) {
+        let counts = self.energy_counts;
+        let energy = if counts { member.energy.max(0.0) } else { 0.0 };
+        (member.age, energy)
+    }
+
+    /// The quarter of the bodies that have offspring.
+    fn parents(
+        &self,
+        lived: &[[Member; CELLS]],
+        candidates: &[usize],
+        rng: &mut StdRng,
+    ) -> Vec<usize> {
+        let worth = |(cells, &candidate): (&[Member; CELLS], &usize)| match self.judged {
+            Judged::Cell => self.worth(&cells[candidate]),
+            Judged::Body => {
+                let each = cells.iter().map(|cell| self.worth(cell));
+                each.fold((0, 0.0), |sum, one| (sum.0 + one.0, sum.1 + one.1))
+            }
+            Judged::Nobody => (0, 0.0),
+        };
+        let worths: Vec<(u64, f32)> = lived.iter().zip(candidates).map(worth).collect();
+        let mut order: Vec<usize> = (0..lived.len()).collect();
+        // Shuffle first: equal lives are drawn at random.
+        order.shuffle(rng);
+        order.sort_by(|&a, &b| worths[b].partial_cmp(&worths[a]).expect("a number"));
+        order.truncate(lived.len() / 4);
+        order
+    }
+
+    fn best_cell(&self, lived: &[Member; CELLS], rng: &mut StdRng) -> usize {
+        let mut cells: Vec<usize> = (0..CELLS).collect();
+        cells.shuffle(rng);
+        let better = |&a: &usize, &b: &usize| {
+            let (a, b) = (self.worth(&lived[a]), self.worth(&lived[b]));
+            a.partial_cmp(&b).expect("a number")
+        };
+        cells.into_iter().max_by(better).expect("a cell")
     }
 
     fn live(&self, population: &[Body], rng: &mut StdRng) -> Vec<[Member; CELLS]> {
@@ -154,6 +159,11 @@ impl Offspring {
 fn divide(egg: Genes, rng: &mut StdRng) -> Body {
     let halves = [copy(&egg, rng), copy(&egg, rng)];
     std::array::from_fn(|i| copy(&halves[i / 2], rng))
+}
+
+/// As many divisions as from an egg, but each cell keeps to its own line.
+fn cut(body: &Body, rng: &mut StdRng) -> Body {
+    body.map(|cell| copy(&copy(&cell, rng), rng))
 }
 
 fn copy(cell: &Genes, rng: &mut StdRng) -> Genes {
@@ -240,9 +250,9 @@ mod tests {
 
     #[test]
     fn the_best_bodies_have_four_offspring_each_from_one_egg() {
-        for hard in [true, false] {
+        for (hard, seed) in [(true, 1), (true, 2), (true, 3), (false, 1), (false, 2)] {
             for origin in [Origin::Egg, Origin::BestCell] {
-                let (next, lived) = one_generation(offspring(Judged::Body, origin, hard), 1);
+                let (next, lived) = one_generation(offspring(Judged::Body, origin, hard), seed);
                 let mut worths: Vec<(u64, f32)> = lived.iter().map(|body| worth(body)).collect();
                 let mut had = [0; 16];
                 for body in &next {
@@ -266,28 +276,123 @@ mod tests {
         }
     }
 
+    /// Bodies whose cells lived so long, all with that energy.
+    fn lives(ages: &[[u64; CELLS]], energy: f32) -> Lived {
+        let member = |age| Member {
+            age,
+            energy,
+            ..Member::default()
+        };
+        ages.iter().map(|body| body.map(member)).collect()
+    }
+
     #[test]
-    fn a_cell_judged_on_its_own_can_win_in_a_poor_body() {
-        let differ = (0..10).filter(|&seed| {
-            let parents = |judged| {
-                let (next, _) = one_generation(offspring(judged, Origin::Egg, true), seed);
-                let mut parents: Vec<usize> = next.iter().map(|body| body[0] / CELLS).collect();
-                parents.sort();
-                parents
+    fn a_body_is_worth_all_its_cells_and_a_candidate_only_itself() {
+        // Each body is the best by the cell of its rank; the last but one is the best by the sum.
+        let ages = [
+            [90, 1, 1, 1],
+            [1, 91, 1, 1],
+            [1, 1, 92, 1],
+            [1, 1, 1, 93],
+            [30, 30, 30, 30],
+            [5, 5, 5, 5],
+            [6, 6, 6, 6],
+            [7, 7, 7, 7],
+        ];
+        let lived = lives(&ages, 0.0);
+        let candidates = [3, 1, 0, 3, 0, 0, 0, 0];
+        for seed in 0..10 {
+            let mut rng = StdRng::seed_from_u64(seed);
+            let mut chosen = |judged| {
+                let offspring = offspring(judged, Origin::Egg, true);
+                offspring.parents(&lived, &candidates, &mut rng)
             };
-            parents(Judged::Cell) != parents(Judged::Body)
+            assert_eq!(chosen(Judged::Body), [4, 3]);
+            assert_eq!(chosen(Judged::Cell), [3, 1]);
+        }
+    }
+
+    #[test]
+    fn equals_are_drawn_at_random_and_debts_do_not_count() {
+        let lived = lives(&[[9; CELLS]; 16], 5.0);
+        let body = offspring(Judged::Body, Origin::BestCell, true);
+        let mut rng = StdRng::seed_from_u64(1);
+        let (mut bodies, mut cells) = ([0; 16], [0; CELLS]);
+        for _ in 0..400 {
+            for parent in body.parents(&lived, &[0; 16], &mut rng) {
+                bodies[parent] += 1;
+            }
+            cells[body.best_cell(&lived[0], &mut rng)] += 1;
+        }
+        assert!(
+            bodies.iter().all(|count| (60..140).contains(count)),
+            "{bodies:?}"
+        );
+        assert!(
+            cells.iter().all(|count| (60..140).contains(count)),
+            "{cells:?}"
+        );
+        let mut member = lived[0][0].clone();
+        member.energy = -3.0;
+        assert_eq!(body.worth(&member), (9, 0.0));
+    }
+
+    #[test]
+    fn the_candidate_that_was_judged_is_the_egg_and_any_cell_may_be_it() {
+        let mut places = [0; CELLS];
+        for seed in 0..12 {
+            let (next, lived) = one_generation(offspring(Judged::Cell, Origin::Egg, true), seed);
+            // Those drawn first by `run`, from the same seed, after the four worlds.
+            let mut rng = StdRng::seed_from_u64(seed);
+            for _ in 0..4 {
+                rng.random::<u32>();
+            }
+            let drawn: Vec<usize> = lived.iter().map(|_| rng.random_range(0..CELLS)).collect();
+            let mut best: Vec<usize> = (0..16).collect();
+            let own = |body: usize| worth(&lived[body][drawn[body]..][..1]);
+            best.sort_by(|&a, &b| own(b).partial_cmp(&own(a)).unwrap());
+            for body in &next {
+                assert_eq!(body[0] % CELLS, drawn[body[0] / CELLS]);
+                assert!(own(body[0] / CELLS) >= own(best[3]));
+                places[body[0] % CELLS] += 1;
+            }
+        }
+        // Places in a body are not equal, but none is left out.
+        assert!(places.iter().all(|&count| count > 0), "{places:?}");
+    }
+
+    #[test]
+    fn generations_follow_each_other_and_offspring_are_scattered() {
+        let long = Offspring {
+            generations: 3,
+            ..offspring(Judged::Nobody, Origin::Egg, false)
+        };
+        let mut seen = Vec::new();
+        let end = long.run(1, bodies(), |generation, now, _| {
+            assert_eq!(generation, seen.len());
+            seen.push(origins(now));
         });
-        assert!(differ.count() >= 5);
-        // The candidate found the body: its own life is among the best of the candidates that were drawn.
-        let (next, lived) = one_generation(offspring(Judged::Cell, Origin::Egg, true), 1);
-        let egg = |body: &[usize; CELLS]| worth(&lived[body[0] / CELLS][body[0] % CELLS..][..1]);
-        let all: Vec<(u64, f32)> = lived
-            .iter()
-            .flatten()
-            .map(|m| worth(std::slice::from_ref(m)))
-            .collect();
-        let better = |than: (u64, f32)| all.iter().filter(|one| **one > than).count();
-        assert!(next.iter().all(|body| better(egg(body)) < 40));
+        seen.push(origins(&end));
+        let parents = |bodies: &[[usize; CELLS]]| {
+            let mut all: Vec<usize> = bodies.iter().map(|body| body[0]).collect();
+            all.sort();
+            all.dedup();
+            all.len()
+        };
+        assert_eq!(seen.len(), 4);
+        assert_eq!([parents(&seen[0]), parents(&seen[1])], [16, 4]);
+        assert!(parents(&seen[2]) <= 4 && parents(&seen[3]) <= parents(&seen[2]));
+        // Four brothers in a row would live in one world.
+        let whole = seen[1]
+            .chunks(4)
+            .filter(|world| parents(world) == 1)
+            .count();
+        assert!(whole < 2);
+        assert!(
+            end.iter()
+                .flatten()
+                .all(|cell| (0.0..=1.0).contains(&cell.give))
+        );
     }
 
     #[test]
@@ -322,6 +427,12 @@ mod tests {
         };
         // Two divisions make the 0.08 of experiment 15.
         assert!((deviation(&|body| body[0].give - 0.5) - 0.08).abs() < 0.004);
+        let cuttings: Vec<Body> = (0..4_000).map(|_| cut(&[egg; CELLS], &mut rng)).collect();
+        let far = cuttings
+            .iter()
+            .map(|body| (body[3].give - 0.5).powi(2))
+            .sum::<f32>();
+        assert!(((far / 4_000.0).sqrt() - 0.08).abs() < 0.004);
         let sisters = deviation(&|body| body[0].give - body[1].give);
         let cousins = deviation(&|body| body[0].give - body[2].give);
         assert!((sisters - 0.08).abs() < 0.005 && (cousins - 0.114).abs() < 0.007);

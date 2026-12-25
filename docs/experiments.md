@@ -1313,7 +1313,7 @@ cells it becomes, and the egg divides twice before the body has to eat. Bodies s
 
 **Selection.** 32 bodies per generation, one life each, 4 to a world. A quarter have four offspring each, scattered over
 the worlds. One candidate cell is drawn in each body, so the number of parents and the severity are the same whoever is
-judged.
+judged. The best cell alone adds a contest within the body.
 
 | Condition | Whose life decides | The new body comes from |
 |---|---|---|
@@ -1379,21 +1379,36 @@ Part alive, over the last 10 generations, margins of 1 point:
 
 Seven predictions out of nine hold. The first fails in part: with long famines, judging the body adds 0.18 of giving, not
 0.2. The fourth fails: an egg is not shown to do better than cuttings. The rehearsal, with 6 lineages, had made both
-effects look larger.
+effects look larger. The second passes by a hair.
+
+An independent review ran these again on other seeds (from 210000), and added conditions of its own:
+
+| Giving | Lineages | Long famines | Few prey |
+|---|---|---|---|
+| Cell judged, egg | 32 | 0.42 ±0.09 | 0.36 ±0.08 |
+| Body judged, egg | 32 | 0.61 ±0.07 | 0.51 ±0.07 |
+| Judged on one cell, the egg being another draw | 32 | 0.49 ±0.08 | 0.39 ±0.07 |
+| Nobody judged, best cell | 16 | 0.06 ±0.01 | 0.06 ±0.00 |
+| Body judged, best of two cells | 16 | 0.30 ±0.06 | |
 
 ### What this shows
 
-- **Who becomes the egg decides most.** When the cell that lived best founds the next body, giving disappears on every
-  land, though it is the whole body that is judged: within a body, the one that keeps lives best. Drawn at random, the
-  egg removes that contest.
-- **Judging the whole body rather than one cell makes cells give more** on the two lands without trades, and there giving
-  ends above chance. With trades and good keeping it changes nothing, and giving stays below chance.
+- **A contest between the cells of a body removes giving, even when whole bodies are judged.** If the cell that lived best
+  founds the next body, giving disappears on every land: within a body, the one that keeps lives best. This contest is a
+  second selection, one cell out of four, on top of one body out of four. It is enough by itself, and a milder one, the
+  best of two, removes less. An egg drawn at random is one way to have no contest.
+- **Judging the whole body rather than one cell makes cells give more** on the two lands without trades. With trades and
+  good keeping it changes nothing, and giving stays below chance. Without trades it ends above what chance leaves at the
+  same time, but with few prey the review finds it level with the 0.50 of the long run.
 
 ### What this does not show
 
 - That passing through a single cell matters. Cells of a body are then much more alike, but giving does not end clearly
   higher than when the four cells are copied.
-- That giving makes better bodies: those that give live at most 3 points better than those that do not.
+- That it is because the interest of the body replaces that of the egg. The four cells together also tell better than one
+  whether a body is good: judged on a single cell other than the egg, bodies gain little (+0.07 ±0.12, +0.03 ±0.10).
+- That giving makes much better bodies: the conditions where cells give live at most 3 points better than those where
+  they do not. In experiment 15, four full givers did 8 points better than four cheats with long famines.
 - How such a rule could appear. We decide that the body is judged, that the egg is drawn at random, and that cells do not
   fight for it. Real animals had to evolve this.
 - That a body can grow by eating from a single cell: here the egg has all its reserves, and its divisions are not lived.

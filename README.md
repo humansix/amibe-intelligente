@@ -86,8 +86,8 @@ cargo test
   and giving disappears from bodies of mixed parents. With trades it evolves even there (0.65, against 0.12 on the same
   land without them), in good part because a cell that digests badly wastes what it keeps.
 - **Offspring**: when a whole body is judged and one of its cells, drawn at random, founds the next, cells without trades
-  give more than when each is judged alone (0.63 against 0.44, and 0.59 against 0.37). If the cell that lived best founds
-  it instead, giving disappears (0.09 and 0.06).
+  give more than when each is judged alone (0.63 against 0.44, and 0.59 against 0.37). If the cells compete to
+  found it, the one that lived best winning, giving disappears (0.09 and 0.06).
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments
