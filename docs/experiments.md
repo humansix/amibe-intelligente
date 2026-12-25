@@ -1418,3 +1418,59 @@ An independent review ran these again on other seeds (from 210000), and added co
 ```sh
 cargo run --release --example offspring   # about 15 min; first seed, lineages and generations as arguments
 ```
+
+## 17. Can an amibe learn its own gestures?
+
+*Run on 25 December 2026.*
+
+### Question
+
+Until now an amibe learned what a scent means, but a rule written by hand turned that meaning into movement. Here the
+rule is gone. Can an amibe find out what its own pushes do, and find out again when they change?
+
+### Setup
+
+An amibe lives alone among 8 foods and 8 poisons, each with its scent. What it takes comes back elsewhere.
+
+| Given | Learned |
+|---|---|
+| Each of the 12 compounds can push the amibe from its place | Which compounds push, and when |
+| Links from every compound to every compound, weak and drawn at random, for each scent | What each link does |
+| A reward: +1 after food, -1 after poison | That a scent is worth approaching or fleeing |
+| How links change: see below | |
+
+- **Release.** A compound releases one packet or none, by chance. What it receives through its links only changes the
+  odds, one in two when it receives nothing. The amibe moves by the sum of the packets, with some inertia.
+- **Brake.** Each scent also spreads through the whole amibe, and holds back what all the compounds smell alike. This is
+  not a rule between neighbours: it stands for a substance that mixes at once.
+- **Reward.** A link remembers for some ten steps that it took part in a release, or in a silence. A reward spreads
+  through the amibe, and each link changes by what it remembers. No error is computed or sent back.
+- **Forgetting.** A starving amibe loses 0.1% of its links at each step, one that has just eaten loses nothing.
+
+This is a small network of units that release at random, whose links follow a reward: a known method, reinforcement
+learning, and the closest this project has come to a neural network. It uses no backpropagation. The chance in a release is
+ordinary chance: nothing here is quantum computing.
+
+Lives last 60,000 steps, ten times those of the bodies. At half-life the pushes are **reversed**, **scrambled** (each goes
+the way of another), **crippled** (six drawn at random move nothing), or the two scents are **swapped**. Energy is refilled
+at each step, so nobody dies, except in the last test.
+
+The learner is compared with the engine's own rule, which learns scents but not pushes, with its steering and wandering
+tuned on the same practice seeds; with a learner that never forgets; with newborns that never learn; and with amibes
+rewarded or punished at random.
+
+### Predictions
+
+Written before the official seeds. Practice used seeds from 230000, where every change but "crippled" was seen.
+Meals are per 1,000 steps, over the last 5,000 steps before the change and the last 5,000 of life.
+
+1. Before the change the learner eats at least 30, newborns under 4, amibes rewarded at random under 10.
+2. The written rule, tuned, eats at least 1.4 times more than the learner.
+3. Reversed: the learner comes back to at least 80% of its meals, the written rule stays under 10.
+4. Scrambled: the same.
+5. Swapped: the learner comes back to at least 80%. The written rule, which can learn scents again, stays under 10.
+6. Reversed: the learner that never forgets stays under 5.
+7. Crippled, never tried: the learner comes back to at least 50%.
+8. When hunger kills, at least 70% of the learners live to the end, and no newborn.
+
+    cargo run --release --example gestures
