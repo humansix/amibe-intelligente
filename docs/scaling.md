@@ -85,6 +85,8 @@ short list of numbers, and scoring it is a separate function.
 - Bound what waits on a slow link, and handle a machine that disappears.
 - Try the soup between two real machines (done between two programs on one, [experiment 7](experiments.md)).
 - Play several amibes at once in the same instructions (SIMD), then measure whether a GPU is worth it.
+- Let links appear and disappear as an amibe learns. In `nerves` they all exist from birth and only their strength changes.
+- Let strong events, such as a large reward, a harm or a surprise, weigh more in what is kept, so that paths improve on what matters.
 
 - Profile the 10,000-compound case before optimising anything.
 - Reduce the number of signals per stimulus: most are duplicates in a dense network.

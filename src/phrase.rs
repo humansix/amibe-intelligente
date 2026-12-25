@@ -1,0 +1,325 @@
+//! Two things to say, where to go and what to do on arrival, with few substances to say them.
+//!
+//! The nose smells and tastes. The mover pushes and holds, and knows only the substances that reach it.
+//! There are two foods, which smell the same but taste different: one is eaten with an open grip, the
+//! other with a closed one.
+
+use std::cmp::Ordering;
+use std::f32::consts::TAU;
+
+use rand::{RngExt, SeedableRng, rngs::StdRng};
+
+use crate::engine::SIZE;
+use crate::gestures::{Change, INERTIA, Item, KINDS, REACH, SPEED, Shore};
+use crate::nerves::{Nerves, PLASTICITY, Plasticity, Senses};
+use crate::talk::{LINGERS, TOGETHER};
+
+/// The scent of food, the scent of poison, and the taste.
+const ROWS: usize = 3;
+/// Part of a meal left when the grip is wrong.
+const SPILLED: f32 = 0.3;
+/// A stronger taste drowns the scents.
+const TASTE: f32 = 0.4;
+/// What was done just before a meal matters more to the grip than to the pushes.
+const GRIP: Plasticity = Plasticity {
+    trace: 0.5,
+    ..PLASTICITY
+};
+
+/// What a part of the body goes by.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum By {
+    /// The substances released by the nose.
+    Substances,
+    /// Its own senses: no need to talk.
+    Senses,
+    /// Nothing: it is always right. For the grip only.
+    Nature,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Voice {
+    /// Any number of substances at once.
+    Free,
+    /// One substance at a time, drawn among those the nose would release.
+    OneAtATime,
+    /// Nothing passes.
+    Mute,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Phrase {
+    pub pushes: By,
+    pub grip: By,
+    /// How many there are, a divisor of 12. Each is released by one compound of the nose, and felt by
+    /// as many compounds of the mover as the others.
+    pub substances: usize,
+    pub voice: Voice,
+    /// Share of a substance still there one step later.
+    pub lingers: f32,
+}
+
+/// Counts for each period.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Told {
+    /// Foods reached, whatever the grip.
+    pub arrivals: Vec<u32>,
+    /// Foods reached with the right grip.
+    pub right: Vec<u32>,
+    pub poisons: Vec<u32>,
+    /// The nose at the end.
+    pub nose: Nerves,
+}
+
+/// Two things to say, with this many substances.
+pub fn both(substances: usize) -> Phrase {
+    Phrase {
+        pushes: By::Substances,
+        grip: By::Substances,
+        substances,
+        voice: Voice::Free,
+        lingers: LINGERS,
+    }
+}
+
+/// `foods` holds the two foods, told apart by the mark `food`, and `poisons` only poisons.
+fn senses(land: &Shore, at: (f32, f32), foods: &[Item], poisons: &[Item]) -> Senses {
+    let each = land.smells(at, foods, Change::Nothing);
+    let raw = |smell: f32| smell / (1.0 - smell);
+    let food = std::array::from_fn(|i| {
+        let sum = raw(each[0][i]) + raw(each[1][i]);
+        sum / (1.0 + sum)
+    });
+    // Half of the compounds taste one food, the others the other, wherever it is.
+    let near = each.map(|smells| smells.iter().sum::<f32>() / SIZE as f32);
+    let taste = std::array::from_fn(|i| TASTE * near[i % KINDS]);
+    let [_, poison] = land.smells(at, poisons, Change::Nothing);
+    vec![food, poison, taste]
+}
+
+impl Phrase {
+    /// Which substances the nose releases.
+    fn say(&self, mut released: [bool; SIZE], rng: &mut StdRng) -> [bool; SIZE] {
+        released[self.substances..].fill(false);
+        match self.voice {
+            Voice::Free => released,
+            Voice::Mute => [false; SIZE],
+            Voice::OneAtATime => {
+                let said: Vec<usize> = (0..SIZE).filter(|&i| released[i]).collect();
+                let kept = (!said.is_empty()).then(|| said[rng.random_range(0..said.len())]);
+                std::array::from_fn(|i| kept == Some(i))
+            }
+        }
+    }
+
+    /// Nobody dies.
+    pub fn live(&self, land: &Shore, seed: u64, periods: usize, period: usize) -> Told {
+        assert!(self.pushes != By::Nature && SIZE.is_multiple_of(self.substances));
+        let mut world = StdRng::seed_from_u64(seed);
+        let mut rng = StdRng::seed_from_u64(world.random());
+        let mut some = |alike: bool| -> Vec<Item> {
+            let item = |i| Item {
+                at: land.somewhere(&mut world),
+                food: !alike && i % 2 == 0,
+            };
+            (0..land.items).map(item).collect()
+        };
+        let (mut foods, mut poisons) = (some(false), some(true));
+        let rows = |by| if by == By::Senses { ROWS } else { 1 };
+        let mut nose = Nerves::new(TOGETHER, ROWS, &mut rng);
+        let mut pusher = Nerves::new(TOGETHER, rows(self.pushes), &mut rng);
+        let mut holder = Nerves::new(GRIP, rows(self.grip), &mut rng);
+        let mut between = [0.0f32; SIZE];
+        let mut at = (land.side / 2.0, land.side / 2.0);
+        let mut moving = (0.0f32, 0.0f32);
+        let mut open = None;
+        let mut arrivals = vec![0; periods];
+        let (mut right, mut poisoned) = (arrivals.clone(), arrivals.clone());
+        for step in 0..periods * period {
+            let now = step / period;
+            let felt = senses(land, at, &foods, &poisons);
+            let mut reward = 0.0;
+            let reached = |item: &Item| {
+                let (x, y) = land.toward(at, item.at);
+                x.hypot(y) <= REACH
+            };
+            for item in foods.iter_mut().filter(|item| reached(item)) {
+                let fits = self.grip == By::Nature || open == Some(item.food);
+                arrivals[now] += 1;
+                right[now] += u32::from(fits);
+                reward += if fits { 1.0 } else { SPILLED };
+                item.at = land.somewhere(&mut world);
+            }
+            for item in poisons.iter_mut().filter(|item| reached(item)) {
+                poisoned[now] += 1;
+                reward -= 1.0;
+                item.at = land.somewhere(&mut world);
+            }
+            for nerves in [&mut nose, &mut pusher, &mut holder] {
+                nerves.reward(reward);
+            }
+            let released = nose.act(&felt, &mut rng);
+            let said = self.say(released, &mut rng);
+            for (i, between) in between.iter_mut().enumerate() {
+                let new = f32::from(said[i % self.substances]);
+                *between = self.lingers * *between + (1.0 - self.lingers) * new;
+            }
+            let heard = vec![between];
+            let known = |by| if by == By::Senses { &felt } else { &heard };
+            let pushes = pusher.act(known(self.pushes), &mut rng);
+            let holds = holder.act(known(self.grip), &mut rng);
+            // The compounds pull the grip open or closed. As many on each side do neither.
+            open = match holds.iter().filter(|&&held| held).count().cmp(&(SIZE / 2)) {
+                Ordering::Greater => Some(true),
+                Ordering::Less => Some(false),
+                Ordering::Equal => None,
+            };
+            let mut push = (0.0, 0.0);
+            for place in (0..SIZE).filter(|&place| pushes[place]) {
+                let (sin, cos) = (TAU * place as f32 / SIZE as f32).sin_cos();
+                push = (push.0 + cos, push.1 + sin);
+            }
+            let kept = |old: f32, new: f32| INERTIA * old + (1.0 - INERTIA) * new;
+            moving = (kept(moving.0, push.0), kept(moving.1, push.1));
+            let slowed = SPEED / moving.0.hypot(moving.1).max(SPEED);
+            at.0 = (at.0 + slowed * moving.0).rem_euclid(land.side);
+            at.1 = (at.1 + slowed * moving.1).rem_euclid(land.side);
+        }
+        Told {
+            arrivals,
+            right,
+            poisons: poisoned,
+            nose,
+        }
+    }
+}
+
+/// How often a nose releases a substance before one food alone: `[food][way]`, over `tries` steps.
+pub fn odds(
+    nose: &Nerves,
+    land: &Shore,
+    far: f32,
+    substance: usize,
+    tries: u32,
+) -> [[f32; SIZE]; 2] {
+    // It learns nothing: no reward comes.
+    let mut nose = nose.clone();
+    let mut rng = StdRng::seed_from_u64(1);
+    let at = (land.side / 2.0, land.side / 2.0);
+    [true, false].map(|food| {
+        std::array::from_fn(|way| {
+            let (sin, cos) = (TAU * way as f32 / SIZE as f32).sin_cos();
+            let item = Item {
+                at: (at.0 + far * cos, at.1 + far * sin),
+                food,
+            };
+            let felt = senses(land, at, &[item], &[]);
+            let times = (0..tries).filter(|_| nose.act(&felt, &mut rng)[substance]);
+            times.count() as f32 / tries as f32
+        })
+    })
+}
+
+/// How much a substance says of where and of what: how far its odds stray from their mean, on average,
+/// because of the way (whatever the food), then because of the food (whatever the way).
+pub fn says(odds: &[[f32; SIZE]; 2]) -> (f32, f32) {
+    let of = |food: usize| odds[food].iter().sum::<f32>() / SIZE as f32;
+    let mean = (of(0) + of(1)) / 2.0;
+    let wide = (0..SIZE).map(|way| ((odds[0][way] + odds[1][way]) / 2.0 - mean).powi(2));
+    (
+        (wide.sum::<f32>() / SIZE as f32).sqrt(),
+        (of(0) - of(1)).abs() / 2.0,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::gestures::shore;
+
+    /// Arrivals and right grips in the last quarter of four lives.
+    fn end(phrase: Phrase) -> [u32; 2] {
+        (0..4).fold([0, 0], |sum, seed| {
+            let told = phrase.live(&shore(), seed, 4, 15_000);
+            [sum[0] + told.arrivals[3], sum[1] + told.right[3]]
+        })
+    }
+
+    #[test]
+    fn a_body_learns_to_say_where_and_what_if_substances_pass() {
+        let [arrivals, right] = end(both(SIZE));
+        assert!(right * 10 > arrivals * 6, "{arrivals} {right}");
+        let mute = Phrase {
+            voice: Voice::Mute,
+            ..both(SIZE)
+        };
+        let [few, lucky] = end(mute);
+        assert!(arrivals > 4 * few && lucky * 10 < few * 6, "{few} {lucky}");
+    }
+
+    #[test]
+    fn two_substances_are_enough_for_what_but_not_for_where() {
+        let what = Phrase {
+            pushes: By::Senses,
+            ..both(2)
+        };
+        let [arrivals, right] = end(what);
+        assert!(right * 10 > arrivals * 6, "{arrivals} {right}");
+        let place = |substances| Phrase {
+            grip: By::Nature,
+            ..both(substances)
+        };
+        let [reached, right] = end(place(4));
+        assert_eq!(reached, right);
+        assert!(reached > 4 * end(place(2))[0]);
+    }
+
+    #[test]
+    fn a_voice_passes_only_what_it_can() {
+        let mut rng = StdRng::seed_from_u64(1);
+        let mut said = |voice| {
+            let phrase = Phrase { voice, ..both(4) };
+            let mut sum = [0; SIZE];
+            for _ in 0..300 {
+                let once = phrase.say([true; SIZE], &mut rng).map(usize::from);
+                if voice == Voice::OneAtATime {
+                    assert_eq!(once.iter().sum::<usize>(), 1);
+                }
+                sum = std::array::from_fn(|i| sum[i] + once[i]);
+            }
+            sum
+        };
+        assert_eq!(said(Voice::Free)[..5], [300, 300, 300, 300, 0]);
+        assert_eq!(said(Voice::Mute), [0; SIZE]);
+        let one = said(Voice::OneAtATime);
+        assert!(one[..4].iter().all(|&n| n > 40) && one[4..] == [0; 8]);
+    }
+
+    #[test]
+    fn senses_tell_where_and_what_apart() {
+        let land = shore();
+        let felt = |x: f32, food| {
+            let item = Item {
+                at: (x, 40.0),
+                food,
+            };
+            senses(&land, (40.0, 40.0), &[item], &[])
+        };
+        let (east, west, other) = (felt(46.0, true), felt(34.0, true), felt(46.0, false));
+        assert!(east[0][0] > east[0][6] && west[0][6] > west[0][0]);
+        assert_eq!(east[0], other[0]);
+        assert!(east[2][0] > 0.0 && east[2][1] == 0.0);
+        assert!((west[2][0] - east[2][0]).abs() < 1e-5);
+        assert_eq!([other[2][0], other[2][1]], [0.0, east[2][0]]);
+        assert_eq!(east[1], [0.0; SIZE]);
+    }
+
+    #[test]
+    fn what_a_substance_says_is_split_between_where_and_what() {
+        let half = |i| if i < SIZE / 2 { 0.9 } else { 0.1 };
+        let near =
+            |(a, b): (f32, f32), c: f32, d: f32| (a - c).abs() < 1e-5 && (b - d).abs() < 1e-5;
+        assert!(near(says(&[std::array::from_fn(half); 2]), 0.4, 0.0));
+        assert!(near(says(&[[0.8; SIZE], [0.2; SIZE]]), 0.0, 0.3));
+    }
+}
