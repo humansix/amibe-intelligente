@@ -17,6 +17,7 @@ pub mod nerves;
 pub mod offspring;
 pub mod organism;
 pub mod persistence;
+pub mod phrase;
 pub mod signals;
 pub mod soup;
 pub mod talk;

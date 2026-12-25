@@ -10,7 +10,7 @@ use crate::gestures::{Change, INERTIA, Item, KINDS, REACH, SPEED, Shore};
 use crate::nerves::{Nerves, PLASTICITY, Plasticity};
 
 /// Share of what is left between the cells that is still there one step later.
-const LINGERS: f32 = 0.5;
+pub(crate) const LINGERS: f32 = 0.5;
 
 /// The best of those tried on practice seeds, for two cells that learn together.
 pub const TOGETHER: Plasticity = Plasticity {

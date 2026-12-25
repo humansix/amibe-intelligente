@@ -1646,3 +1646,146 @@ The review ran more controls, on other seeds (from 280000):
 - That cells would choose to talk. They share one reward by construction, so neither gains by lying or by staying silent.
 - That the parts could be invented: which cell smells, which one pushes, and the wires between them are given.
 - That it is fast enough for a real life. Eating well takes about 20,000 steps, and nobody dies here.
+
+## 19. Can two cells say two things at once with few substances?
+
+*Run on 25 December 2026.*
+
+### Question
+
+In experiment 18 there was one thing to say: where to go. Here there are two, and too few substances to give each
+message its own. Do the cells learn to combine them?
+
+### Setup
+
+The nose and the mover of experiment 18, on the same land. There are now two foods, four of each, and eight poisons. The
+foods smell the same but **taste** different: one is eaten with an open grip, the other with a closed one. With the
+wrong grip, or none, the reward is 0.3 instead of 1. Taste carries as far as scent, but tells nothing of the way. So the nose must tell **where** to go and **what** to do on arrival.
+
+The mover has two groups of 12 compounds: one pushes; the other holds, and its majority opens or closes the grip.
+
+There are 2, 3, 4, 6 or 12 **substances**. Each is released by one compound of the nose and felt by as many compounds of
+the mover as the others. With 12 ways and 2 foods there are 24 messages, so one substance per message is never possible.
+
+| Given | Learned |
+|---|---|
+| Two foods, a scent, a taste, a grip, and which cell has what | When each substance is released |
+| Which compounds of the mover feel each substance | What the mover does with it, for the pushes and for the grip |
+| Links that add up: each compound sums what it receives | Which substances speak of where, of what, or of both |
+| One reward, shared | |
+
+The third given matters. Because links add up, a compound can speak of two things at once without inventing how.
+What is asked is whether two cells that share only a reward find such a code, not whether they invent the principle.
+
+Compared with: where only (the grip is always right), what only (the mover smells and tastes its way by itself, and only the grip
+depends on substances), one substance at a time, substances that do not linger, a mute nose, and one cell that does it all.
+
+Lives last 240,000 steps and nobody dies. Numbers are taken over the last 20,000. A body **does both** if it reaches 20 foods per 1,000
+steps with at least 65 right grips in 100. A grip that never changes is right 50 times in 100; one drawn at random about 40, since
+it is sometimes neither open nor closed.
+
+Practice, on seeds from 500000, went through several failures. Without poison, or with a separate scent for each food,
+even one cell learned badly. A strong taste drowned the scents. With wires that touch nothing, all failed below 12 substances.
+The strengths of learning are the best of 15 tried with 4 substances; one substance at a time had the same 15 tries.
+
+### Predictions
+
+Written before the official seeds.
+
+1. With 12 substances, two cells do both: at least 30 foods, 75 right grips in 100, and at least 40 bodies in 48.
+2. Where alone works with 3 substances and more (at least 25 foods), not with 2 (under 8). What alone works from 2 (at
+   least 75 right).
+3. Both together fail with 3 substances (at most 5 bodies in 48) although each alone works with 3.
+4. With 4, part of the bodies do both: between 14 and 36 in 48. With 6, at least 36.
+5. With 4 and one substance at a time, no more than 3 bodies do both, although each thing alone still works (at least 15
+   foods; at least 65 right).
+6. In the bodies that do both with 4 substances, at least 0.5 substance per body speaks of both where and what, before a
+   food at 5.
+
+    cargo run --release --example phrase
+
+### Results
+
+48 bodies per row, from seed 300000. Last 20,000 of 240,000 steps, with 95% margins. "Foods" are reached per 1,000 steps,
+"right" is right grips in 100 foods, "able" the bodies that do both.
+
+| Substances | Where only: foods | What only: right | Both: foods | Both: right | Able, in 48 |
+|---|---|---|---|---|---|
+| 2 | 3.6 ±0.2 | 88.0 ±1.0 | 2.9 ±0.2 | 40.5 ±1.9 | 0 |
+| 3 | 38.1 ±1.6 | 88.0 ±1.0 | 7.7 ±2.1 | 42.3 ±2.3 | 0 |
+| **4** | 38.5 ±1.5 | 86.5 ±1.1 | **25.3 ±3.5** | **65.8 ±4.6** | **28** |
+| 6 | 37.5 ±1.4 | 86.0 ±1.1 | 32.7 ±2.0 | 76.1 ±2.6 | 42 |
+| 12 | 39.4 ±1.1 | 84.9 ±1.4 | 36.2 ±1.4 | 79.4 ±1.7 | 46 |
+
+| Body | Foods | Right | Able, in 48 |
+|---|---|---|---|
+| 4 substances, both, one at a time | 3.8 ±0.3 | 39.7 ±1.9 | 0 |
+| 4 substances, where only, one at a time | 21.5 ±3.0 | given | |
+| 4 substances, what only, one at a time | 39.2 ±1.1 | 76.3 ±1.4 | |
+| 4 substances, both, nothing lingers | 5.0 ±1.6 | 39.4 ±2.2 | 0 |
+| 4 substances, both, mute | 2.3 ±0.1 | 38.9 ±2.1 | 0 |
+| One cell | 41.7 ±1.2 | 86.9 ±0.9 | 48 |
+
+What each substance says in the bodies that do both. The nose is put before one food alone, in each of the 12 ways, and
+learns nothing meanwhile. A substance speaks of where, or of what, if its odds of being released stray by 0.1 or more from
+their mean because of it. Substances per body:
+
+| Substances | Food at | Nothing | Only where | Only what | Both |
+|---|---|---|---|---|---|
+| 4 (28 bodies) | 5 | 0.04 | 1.75 | 0.64 | **1.57** |
+| | 12 | 0.07 | 2.61 | 0.61 | 0.71 |
+| 6 (42 bodies) | 5 | 0.00 | 2.36 | 0.88 | 2.76 |
+| | 12 | 0.17 | 3.43 | 1.02 | 1.38 |
+| 12 (46 bodies) | 5 | 0.04 | 4.76 | 1.91 | 5.28 |
+| | 12 | 0.93 | 6.72 | 2.02 | 2.33 |
+
+All six predictions hold.
+
+- **Two cells say two things at once with four substances**, but only 28 bodies in 48 do it at the end.
+- **Three substances are enough for each thing alone, and not for both.** A likely reason: a compound compares what it feels to the
+  mean of its group, which uses up one substance; where needs two more, and what needs one more. See below for
+  what supports it.
+- **What the nose releases must pass together.** One substance at a time, each thing can still be learned alone, where less
+  well, but no body learns both.
+- **Without lingering, almost no body does both** with four (none here, 2 in 48 on the seeds of the review). The mover probably needs to average a few steps of noisy releases.
+- **What is already said from afar**, not only on arrival, though by fewer substances. Taste carries that far.
+
+Prediction 6 holds, but proves nothing: see the first point below.
+
+### Added after the review
+
+**Noses with one thing to say also have substances that speak of both.** The same count, same seeds, food at 5, in all the bodies that
+learned only one thing, and in those that do both:
+
+| Substances | Where only | What only | Both |
+|---|---|---|---|
+| 4 | 1.27 | 1.23 | 1.57 |
+| 6 | 2.12 | 2.46 | 2.76 |
+| 12 | 4.85 | 5.00 | 5.28 |
+
+So mixed substances are mostly a by-product of how links learn. They do not show that the cells combine messages because they
+have two, nor because substances are few. What shows that both things pass is what the bodies do.
+
+The review ran more controls, on other seeds (48 bodies from 310000), where 29 bodies do both with 4 substances:
+
+- **With 4 substances, bodies find the code but do not keep it.** Over 960,000 steps, all 48 do both in at least one
+  period of 20,000 steps, but none in every period after 240,000: 71% of those periods on average, against 91% with 6
+  substances, 98% with 12 and 100% for one cell. So 28 in 48 counts a moment, not two kinds of bodies. With 3
+  substances, or 4 one at a time, no body does both in any period. Why the code is lost was not measured.
+- **Why three are not enough**: with three substances and a fourth that never changes, 18 bodies do both if the fourth stays at half
+  strength, none if it is always on or always off. So giving back what the mean uses up helps, but it is not the
+  whole story.
+- **It is not a matter of quantity**: if all that is released passes, but weakened so that the total is always that of one substance,
+  19 bodies do both. If one of those released passes, none.
+- **Directions are rough**: before a food at 5, over 10 steps, the pushes of an able body with 4 substances point to the right way among
+  12 in 38% of cases (chance: 8%), and miss by 0.84 way on average. One cell: 66%, and 0.43. So the 24 messages are
+  not told apart exactly.
+
+### What this does not show
+
+- A grammar. Links add up, so saying two things at once comes almost free once each is learned: that is given, as said
+  above. There is no order, no word, and nothing that stands for a thing out of sight.
+- That substances that speak of both are needed: a body could in principle keep three for where and one for what.
+- That learning is reliable. With 4 substances, 20 bodies in 48 do not do both after 240,000 steps, and one that does may stop.
+- That it is fast enough for a real life: bodies in the earlier experiments live about 6,000 steps.
+- That new links can appear. Here every link exists from birth, and only its strength changes.
