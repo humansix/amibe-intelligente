@@ -1741,13 +1741,13 @@ their mean because of it. Substances per body:
 
 All six predictions hold.
 
-- **Two cells say two things at once with four substances**, but only 28 bodies in 48 manage it.
+- **Two cells say two things at once with four substances**, but only 28 bodies in 48 do it at the end.
 - **Three substances are enough for each thing alone, and not for both.** A likely reason: a compound compares what it feels to the
   mean of its group, which uses up one substance; where needs two more, and what needs one more. See below for
   what supports it.
 - **What the nose releases must pass together.** One substance at a time, each thing can still be learned alone, where less
   well, but no body learns both.
-- **Without lingering, no body does both** with four. The mover probably needs to average a few steps of noisy releases.
+- **Without lingering, almost no body does both** with four (none here, 2 in 48 on the seeds of the review). The mover probably needs to average a few steps of noisy releases.
 - **What is already said from afar**, not only on arrival, though by fewer substances. Taste carries that far.
 
 Prediction 6 holds, but proves nothing: see the first point below.
@@ -1768,8 +1768,10 @@ have two, nor because substances are few. What shows that both things pass is wh
 
 The review ran more controls, on other seeds (48 bodies from 310000), where 29 bodies do both with 4 substances:
 
-- **Living longer hardly helps**: after 960,000 steps, 31 bodies do both with 4 substances, and still none with 3. The others are
-  stuck, not late.
+- **With 4 substances, bodies find the code but do not keep it.** Over 960,000 steps, all 48 do both in at least one
+  period of 20,000 steps, but none in every period after 240,000: 71% of those periods on average, against 91% with 6
+  substances, 98% with 12 and 100% for one cell. So 28 in 48 counts a moment, not two kinds of bodies. With 3
+  substances, or 4 one at a time, no body does both in any period. Why the code is lost was not measured.
 - **Why three are not enough**: with three substances and a fourth that never changes, 18 bodies do both if the fourth stays at half
   strength, none if it is always on or always off. So giving back what the mean uses up helps, but it is not the
   whole story.
@@ -1784,6 +1786,6 @@ The review ran more controls, on other seeds (48 bodies from 310000), where 29 b
 - A grammar. Links add up, so saying two things at once comes almost free once each is learned: that is given, as said
   above. There is no order, no word, and nothing that stands for a thing out of sight.
 - That substances that speak of both are needed: a body could in principle keep three for where and one for what.
-- That learning is reliable. With 4 substances, 20 bodies in 48 do not do both after 240,000 steps.
+- That learning is reliable. With 4 substances, 20 bodies in 48 do not do both after 240,000 steps, and one that does may stop.
 - That it is fast enough for a real life: bodies in the earlier experiments live about 6,000 steps.
 - That new links can appear. Here every link exists from birth, and only its strength changes.
