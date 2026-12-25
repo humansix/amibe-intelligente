@@ -41,7 +41,7 @@ fn show(name: &str, land: &Shore, mind: Mind, change: Change, seeds: &[u64]) {
     let per_thousand = |count: u32| count as f32 * 1_000.0 / PERIOD as f32;
     let of = |value: &dyn Fn(&Days) -> f32| mean(&lives.iter().map(value).collect::<Vec<_>>());
     let last = PERIODS / 2 - 1;
-    print!("{name:<24}");
+    print!("{name:<26}");
     for period in [last, PERIODS - 1] {
         let meals = of(&|days| per_thousand(days.meals[period]));
         let poisons = of(&|days| per_thousand(days.poisons[period]));
@@ -103,9 +103,9 @@ fn main() {
         Change::Crippled,
         Change::Swapped,
     ] {
-        println!("\n{change:?}: hunger does not kill, then kills twice");
+        println!("\n{change:?}");
         show("written, forgets", &land, WRITTEN_FORGETS, change, &seeds);
-        show("written, forgets", &mortal, WRITTEN_FORGETS, change, &seeds);
-        show("learned", &mortal, LEARNED, change, &seeds);
+        show("written, forgets, mortal", &mortal, WRITTEN_FORGETS, change, &seeds);
+        show("learned, mortal", &mortal, LEARNED, change, &seeds);
     }
 }

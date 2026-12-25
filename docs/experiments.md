@@ -1453,7 +1453,7 @@ ordinary chance: nothing here is quantum computing.
 
 Lives last 60,000 steps, ten times those of the bodies. At half-life the pushes are **reversed**, **scrambled** (their
 ways are dealt out again at random), **crippled** (six drawn at random move nothing), or the two scents are **swapped**. Energy is refilled
-at each step, so nobody dies, except in the last test.
+at each step, so nobody dies, except where hunger kills.
 
 The learner is compared with the engine's own rule, which learns scents but not pushes, with its steering and wandering
 tuned on the same practice seeds; with a learner that never forgets; with newborns that never learn; and with amibes
@@ -1534,9 +1534,9 @@ birth reach 28.8, so about 30 seems to be what such a body can do.
 ### What this does not show
 
 - That learning is fast enough for a real life. It takes about 15,000 steps to eat well; the bodies of experiments 13 to
-  16 live 6,000. Food here is close, and hunger, in the last test, is a third of what it is there.
+  16 live 6,000. Food here is close, and hunger, where it kills, is a third of what it is there.
 - That nothing is given. The reward, the brake, the inertia, the forgetting and the rule by which links change are mine,
   and their strengths were tuned on practice seeds.
 - That the written rule could not be repaired: turning its pushes back is one more rule.
-- That a learner survives any change. When hunger kills, none survives a swap (see below).
+- That a learner survives any change. When hunger kills, none survives a swap (see above).
 - A choice between many gestures. There is one kind here, a push, and one reward follows it within a few steps.
