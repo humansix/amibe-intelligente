@@ -1540,3 +1540,48 @@ birth reach 28.8, so about 30 seems to be what such a body can do.
 - That the written rule could not be repaired: turning its pushes back is one more rule.
 - That a learner survives any change. When hunger kills, none survives a swap (see above).
 - A choice between many gestures. There is one kind here, a push, and one reward follows it within a few steps.
+
+## 18. Can two cells invent how to talk to each other?
+
+*Run on 25 December 2026.*
+
+### Question
+
+In experiment 11 a colony agreed on a code, but that an amibe leaves a signal when it touches something, and how it picks
+one, was written by hand. Here neither speaking nor listening is given. Can two cells learn both, together?
+
+### Setup
+
+A body is made of two cells, on the land of experiment 17. The **nose** smells but cannot push. The **mover** pushes but
+cannot smell. Each compound of the nose touches one compound of the mover: a packet it releases is sensed there, and
+half of it is still there at the next step. The body eats only if what the nose releases tells the mover where to go.
+
+| Given | Learned |
+|---|---|
+| Which cell smells, which one pushes, and what touches what | When the nose releases a packet, and where |
+| Weak random links in both cells, and how they change (experiment 17) | What the mover does with it |
+| One reward, shared by the two cells when the body eats | That packets are worth anything |
+
+Neither cell knows what the other did, only that the body ate. Lives last 120,000 steps and nobody dies. The two
+strengths of learning (rate 2, trace 0.8) are the best of twelve on practice seeds.
+
+Compared with: only the mover learns, only the nose learns, packets lost, packets at random, and one cell that smells and
+pushes by itself. At half-life, the body is left alone, or **rewired** (each compound of the nose touches another compound
+of the mover), or its mover is replaced by a **stranger** (the mover of another body, as old), or by a **child** (a newborn).
+
+### Predictions
+
+Written before the official seeds. Practice used seeds from 260000. "Stranger" was never tried, "child" only in a test on four bodies written with these predictions. Meals are per 1,000
+steps, over 10,000 steps unless said otherwise.
+
+1. Before half-life, two cells that both learn eat at least 30. The four bodies where one does not learn, or where
+   packets do not pass, eat under 6.
+2. They eat at least 80% of what one cell does.
+3. Rewired: meals fall by at least half in the next 1,000 steps, then come back to at least 80%.
+4. Stranger: the two do not understand each other. Meals fall by at least half in the next 1,000 steps, then
+   come back to at least 80%.
+5. A stranger that needs no talk, in a body of one cell, changes nothing: within 10% over 10,000 steps.
+6. Child: with a nose that already talks, the first 10,000 steps give at least 1.5 times the meals of the first 10,000
+   steps of two newborns.
+
+    cargo run --release --example talk
