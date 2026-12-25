@@ -1703,3 +1703,59 @@ Written before the official seeds.
    food at 5.
 
     cargo run --release --example phrase
+
+### Results
+
+48 bodies per row, from seed 300000. Last 20,000 of 240,000 steps, with 95% margins. "Foods" are reached per 1,000 steps,
+"right" is right grips in 100 foods, "able" the bodies that do both.
+
+| Substances | Where only: foods | What only: right | Both: foods | Both: right | Able, in 48 |
+|---|---|---|---|---|---|
+| 2 | 3.6 ±0.2 | 88.0 ±1.0 | 2.9 ±0.2 | 40.5 ±1.9 | 0 |
+| 3 | 38.1 ±1.6 | 88.0 ±1.0 | 7.7 ±2.1 | 42.3 ±2.3 | 0 |
+| **4** | 38.5 ±1.5 | 86.5 ±1.1 | **25.3 ±3.5** | **65.8 ±4.6** | **28** |
+| 6 | 37.5 ±1.4 | 86.0 ±1.1 | 32.7 ±2.0 | 76.1 ±2.6 | 42 |
+| 12 | 39.4 ±1.1 | 84.9 ±1.4 | 36.2 ±1.4 | 79.4 ±1.7 | 46 |
+
+| Body | Foods | Right | Able, in 48 |
+|---|---|---|---|
+| 4 substances, both, one at a time | 3.8 ±0.3 | 39.7 ±1.9 | 0 |
+| 4 substances, where only, one at a time | 21.5 ±3.0 | given | |
+| 4 substances, what only, one at a time | 39.2 ±1.1 | 76.3 ±1.4 | |
+| 4 substances, both, nothing lingers | 5.0 ±1.6 | 39.4 ±2.2 | 0 |
+| 4 substances, both, mute | 2.3 ±0.1 | 38.9 ±2.1 | 0 |
+| One cell | 41.7 ±1.2 | 86.9 ±0.9 | 48 |
+
+What each substance says in the bodies that do both. The nose is put before one food alone, in each of the 12 ways, and
+learns nothing meanwhile. A substance speaks of where, or of what, if its odds of being released stray by 0.1 or more from
+their mean because of it. Substances per body:
+
+| Substances | Food at | Nothing | Only where | Only what | Both |
+|---|---|---|---|---|---|
+| 4 (28 bodies) | 5 | 0.04 | 1.75 | 0.64 | **1.57** |
+| | 12 | 0.07 | 2.61 | 0.61 | 0.71 |
+| 6 (42 bodies) | 5 | 0.00 | 2.36 | 0.88 | 2.76 |
+| | 12 | 0.17 | 3.43 | 1.02 | 1.38 |
+| 12 (46 bodies) | 5 | 0.04 | 4.76 | 1.91 | 5.28 |
+| | 12 | 0.93 | 6.72 | 2.02 | 2.33 |
+
+All six predictions hold.
+
+- **Two cells say two things at once with four substances**, for 24 messages. But only 28 bodies in 48 manage it, and they
+  are slow.
+- **Three substances are enough for each thing alone, and not for both.** A likely reason: a compound compares what it feels to the
+  mean of its group, which uses up one substance; where needs two more, and what needs one more.
+- **Several substances must pass together.** One at a time, each thing can still be learned alone, where less well, but no body learns
+  both.
+- **Many substances speak of both things.** This is not caused by scarcity: they are as common with 12 substances (44% of
+  them) as with 4 (39%).
+- **What is already said from afar**, not only on arrival, though by fewer substances: a food at 12 is out of reach.
+
+### What this does not show
+
+- A grammar. Links add up, so saying two things at once comes almost free once each is learned: that is given, as said
+  above. There is no order, no word, and nothing that stands for a thing out of sight.
+- That the substances that speak of both are needed: a body could in principle keep three for where and one for what.
+- That learning is reliable. With 4 substances, 20 bodies in 48 do not do both after 240,000 steps.
+- That it is fast enough for a real life: bodies in the earlier experiments live about 6,000 steps.
+- That new links can appear. Here every link exists from birth, and only its strength changes.
