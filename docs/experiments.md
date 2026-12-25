@@ -1474,3 +1474,48 @@ Meals are per 1,000 steps, over the last 5,000 steps before the change and the l
 8. When hunger kills, at least 70% of the learners live to the end, and no newborn.
 
     cargo run --release --example gestures
+
+### Results
+
+48 amibes per row, from seed 240000. Meals per 1,000 steps, with 95% margins.
+
+| At half-life | Mind | Before | End of life | In the 5,000 steps after the change |
+|---|---|---|---|---|
+| Nothing | Written rule | 69.1 ±0.6 | 69.1 ±0.7 | |
+| | Learned | 41.6 ±1.7 | 42.3 ±1.7 | |
+| | Newborn for life | 2.2 ±0.2 | 2.3 ±0.2 | |
+| | Rewarded at random | 3.8 ±1.2 | 2.8 ±0.7 | |
+| Reversed | Written rule | 69.1 | 2.2 ±0.3 | 1 |
+| | Learned | 41.6 | 41.3 ±1.7 | 0 |
+| | Learned, never forgets | 44.4 ±1.9 | 0.0 ±0.0 | 0 |
+| Scrambled | Written rule | 69.1 | 7.4 ±4.2 | 9 |
+| | Learned | 41.6 | 44.2 ±1.6 | 9 |
+| | Learned, never forgets | 44.4 | 12.9 ±5.5 | 6 |
+| Crippled | Written rule | 69.1 | 1.5 ±2.4 | 6 |
+| | Learned | 41.6 | 29.6 ±2.7 | 20 |
+| | Learned, never forgets | 44.4 | 30.1 ±3.4 | 21 |
+| Swapped | Written rule | 69.1 | 0.0 ±0.0 | 0 |
+| | Learned | 41.6 | 42.6 ±1.4 | 4 |
+| | Learned, never forgets | 44.4 | 7.5 ±4.2 | 4 |
+
+When hunger kills, 46 learners out of 48 live to the end, all 48 with the written rule, and no newborn.
+
+All eight predictions hold.
+
+- **An amibe learns its own gestures.** From links drawn at random it goes from 2 meals to 42, ten foods for one poison,
+  and nobody told it which compound pushes where.
+- **It learns them again.** After each change its meals fall, then come back within 15,000 to 20,000 steps. Without
+  six of its pushes it recovers in part only, 30 meals.
+- **Forgetting when hungry is what saves it from a reversal.** An amibe that never forgets flees food for the rest of its
+  life: it meets none, so nothing corrects it. Forgetting costs little while nothing changes (42 against 44).
+- **The written rule is better as long as the world is the one it was written for**: 69 meals, and it reaches them at once.
+
+### What this does not show
+
+- That learning is fast enough for a real life. It takes about 15,000 steps to eat well; the bodies of experiments 13 to
+  16 live 6,000. Food here is close, and hunger, in the last test, is a third of what it is there.
+- That nothing is given. The reward, the brake, the inertia, the forgetting and the rule by which links change are mine,
+  and their strengths were tuned on practice seeds.
+- That the written rule could not be repaired: turning its pushes back is one more rule. Its zero after a swap or a
+  crippling was not looked into.
+- A choice between many gestures. There is one kind here, a push, and one reward follows it within a few steps.
