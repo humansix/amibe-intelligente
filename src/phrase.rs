@@ -97,6 +97,15 @@ fn senses(land: &Shore, at: (f32, f32), foods: &[Item], poisons: &[Item]) -> Sen
     vec![food, poison, taste]
 }
 
+/// The compounds pull the grip open or closed. As many on each side do neither.
+fn pull(holds: &[bool; SIZE]) -> Option<bool> {
+    match holds.iter().filter(|&&held| held).count().cmp(&(SIZE / 2)) {
+        Ordering::Greater => Some(true),
+        Ordering::Less => Some(false),
+        Ordering::Equal => None,
+    }
+}
+
 impl Phrase {
     /// Which substances the nose releases.
     fn say(&self, mut released: [bool; SIZE], rng: &mut StdRng) -> [bool; SIZE] {
@@ -109,6 +118,14 @@ impl Phrase {
                 let kept = (!said.is_empty()).then(|| said[rng.random_range(0..said.len())]);
                 std::array::from_fn(|i| kept == Some(i))
             }
+        }
+    }
+
+    /// What was said a step ago fades, and what is said now joins it.
+    fn reach(&self, between: &mut [f32; SIZE], said: &[bool; SIZE]) {
+        for (i, between) in between.iter_mut().enumerate() {
+            let new = f32::from(said[i % self.substances]);
+            *between = self.lingers * *between + (1.0 - self.lingers) * new;
         }
     }
 
@@ -160,20 +177,12 @@ impl Phrase {
             }
             let released = nose.act(&felt, &mut rng);
             let said = self.say(released, &mut rng);
-            for (i, between) in between.iter_mut().enumerate() {
-                let new = f32::from(said[i % self.substances]);
-                *between = self.lingers * *between + (1.0 - self.lingers) * new;
-            }
+            self.reach(&mut between, &said);
             let heard = vec![between];
             let known = |by| if by == By::Senses { &felt } else { &heard };
             let pushes = pusher.act(known(self.pushes), &mut rng);
             let holds = holder.act(known(self.grip), &mut rng);
-            // The compounds pull the grip open or closed. As many on each side do neither.
-            open = match holds.iter().filter(|&&held| held).count().cmp(&(SIZE / 2)) {
-                Ordering::Greater => Some(true),
-                Ordering::Less => Some(false),
-                Ordering::Equal => None,
-            };
+            open = pull(&holds);
             let mut push = (0.0, 0.0);
             for place in (0..SIZE).filter(|&place| pushes[place]) {
                 let (sin, cos) = (TAU * place as f32 / SIZE as f32).sin_cos();
@@ -237,24 +246,33 @@ mod tests {
     use super::*;
     use crate::gestures::shore;
 
-    /// Arrivals and right grips in the last quarter of four lives.
-    fn end(phrase: Phrase) -> [u32; 2] {
-        (0..4).fold([0, 0], |sum, seed| {
-            let told = phrase.live(&shore(), seed, 4, 15_000);
-            [sum[0] + told.arrivals[3], sum[1] + told.right[3]]
+    /// Arrivals, right grips and poisons in the last quarter of four lives.
+    fn end(phrase: Phrase, period: usize) -> [u32; 3] {
+        (0..4).fold([0; 3], |sum, seed| {
+            let told = phrase.live(&shore(), seed, 4, period);
+            let last = [told.arrivals[3], told.right[3], told.poisons[3]];
+            std::array::from_fn(|i| sum[i] + last[i])
         })
     }
 
     #[test]
     fn a_body_learns_to_say_where_and_what_if_substances_pass() {
-        let [arrivals, right] = end(both(SIZE));
+        let [arrivals, right, poisons] = end(both(SIZE), 15_000);
         assert!(right * 10 > arrivals * 6, "{arrivals} {right}");
+        assert!(arrivals > 4 * poisons, "{arrivals} {poisons}");
         let mute = Phrase {
             voice: Voice::Mute,
             ..both(SIZE)
         };
-        let [few, lucky] = end(mute);
+        let [few, lucky, poisons] = end(mute, 15_000);
         assert!(arrivals > 4 * few && lucky * 10 < few * 6, "{few} {lucky}");
+        assert!(poisons * 2 > few, "it does not avoid them: {few} {poisons}");
+    }
+
+    #[test]
+    fn both_things_need_one_more_substance_than_where_alone() {
+        let [three, four] = [3, 4].map(|substances| end(both(substances), 50_000)[1]);
+        assert!(four > 3 * three, "{three} {four}");
     }
 
     #[test]
@@ -263,15 +281,15 @@ mod tests {
             pushes: By::Senses,
             ..both(2)
         };
-        let [arrivals, right] = end(what);
+        let [arrivals, right, _] = end(what, 15_000);
         assert!(right * 10 > arrivals * 6, "{arrivals} {right}");
         let place = |substances| Phrase {
             grip: By::Nature,
             ..both(substances)
         };
-        let [reached, right] = end(place(4));
+        let [reached, right, _] = end(place(4), 15_000);
         assert_eq!(reached, right);
-        assert!(reached > 4 * end(place(2))[0]);
+        assert!(reached > 4 * end(place(2), 15_000)[0]);
     }
 
     #[test]
@@ -293,6 +311,38 @@ mod tests {
         assert_eq!(said(Voice::Mute), [0; SIZE]);
         let one = said(Voice::OneAtATime);
         assert!(one[..4].iter().all(|&n| n > 40) && one[4..] == [0; 8]);
+    }
+
+    #[test]
+    fn a_grip_follows_most_compounds_and_a_tie_does_nothing() {
+        let holds = |held| std::array::from_fn(|i| i < held);
+        assert_eq!(
+            [5, 6, 7].map(|n| pull(&holds(n))),
+            [Some(false), None, Some(true)]
+        );
+    }
+
+    #[test]
+    fn a_substance_reaches_its_compounds_and_lingers() {
+        let phrase = both(4);
+        let mut between = [0.0; SIZE];
+        phrase.reach(&mut between, &std::array::from_fn(|i| i == 1));
+        let felt = |level: f32| std::array::from_fn(|i| if i % 4 == 1 { level } else { 0.0 });
+        assert_eq!(between, felt(0.5));
+        phrase.reach(&mut between, &[false; SIZE]);
+        assert_eq!(between, felt(0.25));
+    }
+
+    #[test]
+    fn odds_are_those_of_the_substance_and_of_the_food() {
+        let what = Phrase {
+            pushes: By::Senses,
+            ..both(2)
+        };
+        let nose = what.live(&shore(), 0, 1, 60_000).nose;
+        let odds = [0, 1].map(|substance| odds(&nose, &shore(), 5.0, substance, 400));
+        assert_ne!(odds[0], odds[1]);
+        assert!(odds.iter().any(|odds| says(odds).1 > 0.1), "{odds:?}");
     }
 
     #[test]

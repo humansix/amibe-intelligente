@@ -76,10 +76,11 @@ fn main() {
             pushes: By::Senses,
             ..phrase
         };
-        show(&format!("{substances} substances, where"), place);
-        show(&format!("{substances} substances, what"), food);
-        let lives = show(&format!("{substances} substances, both"), phrase);
-        talkers.push((substances, lives));
+        for (thing, phrase) in [("where", place), ("what", food), ("both", phrase)] {
+            let name = format!("{substances} substances, {thing}");
+            let lives = show(&name, phrase);
+            talkers.push((name, substances, lives));
+        }
     }
     println!();
     let four = both(4);
@@ -126,29 +127,28 @@ fn main() {
     );
 
     println!(
-        "\nWhat each substance says, in the bodies that do both: number of substances per body that"
+        "\nWhat each substance says, in the bodies counted as able: number of substances per body"
     );
-    println!("say nothing, only where, only what, and both, before a food at 5 then at 12.\n");
-    for (substances, (lives, able)) in &talkers {
+    println!("that say nothing, only where, only what, and both, before a food at 5 then at 12.\n");
+    for (name, substances, (lives, able)) in &talkers {
+        let bodies = able.iter().filter(|&&able| able).count();
+        if bodies == 0 {
+            continue;
+        }
+        print!("{name:<22}{bodies:>3} bodies");
         for far in [5.0, 12.0] {
             let mut kinds = [0; 4];
-            for life in lives
-                .iter()
-                .zip(able)
-                .filter(|life| *life.1)
-                .map(|life| life.0)
-            {
+            for (life, _) in lives.iter().zip(able).filter(|(_, able)| **able) {
                 for substance in 0..*substances {
                     let (place, food) = says(&odds(&life.nose, &shore(), far, substance, 400));
                     kinds[usize::from(place >= HEARD) + 2 * usize::from(food >= HEARD)] += 1;
                 }
             }
-            let bodies = able.iter().filter(|&&able| able).count();
-            print!("{substances:>2} substances, {bodies:>2} bodies, at {far:>2}:");
+            print!("   ");
             for kind in kinds {
-                print!("{:>6.2}", kind as f32 / bodies.max(1) as f32);
+                print!("{:>6.2}", kind as f32 / bodies as f32);
             }
-            println!();
         }
+        println!();
     }
 }
