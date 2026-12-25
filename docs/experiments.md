@@ -1341,3 +1341,64 @@ where what a cell keeps is digested well.
 7. Part alive: body judged with an egg is less than 4 points above cell judged on every land.
 8. With length only, body judged is still above cell judged, but by less than when energy counts.
 9. With trades and good keeping, giving stays below chance in all five conditions.
+
+### Results
+
+Giving at the end, 16 lineages, means of the last 10 of 80 generations, with 95% margins between lineages. Chance leaves
+it at 0.45 ±0.02 after 80 generations and near 0.50 from 160 on, whatever a new body comes from:
+
+| | Long famines | Few prey | Trades, keep well |
+|---|---|---|---|
+| Cell judged, egg | 0.44 ±0.14 | 0.37 ±0.13 | 0.27 ±0.04 |
+| **Body judged, egg** | **0.63 ±0.10** | **0.59 ±0.10** | 0.28 ±0.03 |
+| **Body judged, best cell** | **0.09 ±0.02** | **0.06 ±0.01** | **0.05 ±0.00** |
+| Body judged, cutting | 0.54 ±0.06 | 0.49 ±0.06 | 0.35 ±0.04 |
+| Body judged, mixture | 0.56 ±0.06 | 0.57 ±0.08 | 0.31 ±0.04 |
+| Cell judged, egg, length only | 0.44 ±0.10 | | |
+| Body judged, egg, length only | 0.53 ±0.09 | | |
+
+| Giving, difference by lineage | Long famines | Few prey | Trades, keep well |
+|---|---|---|---|
+| Body - cell judged, egg | +0.18 ±0.16 | +0.22 ±0.15 | +0.01 ±0.05 |
+| The same, length only | +0.09 ±0.09 | | |
+| Drawn egg - best cell | +0.54 ±0.10 | +0.54 ±0.10 | +0.23 ±0.04 |
+| Egg - cutting | +0.09 ±0.11 | +0.11 ±0.11 | -0.07 ±0.07 |
+| Cutting - mixture | -0.03 ±0.09 | -0.08 ±0.09 | +0.05 ±0.06 |
+
+Within a body, giving differs by 0.06 from cell to cell with an egg, by 0.21 to 0.24 with a cutting.
+
+Part alive, over the last 10 generations, margins of 1 point:
+
+| | Long famines | Few prey | Trades, keep well |
+|---|---|---|---|
+| Cell judged, egg | 86% | 50% | 55% |
+| Body judged, egg | 87% | 49% | 55% |
+| Body judged, best cell | 85% | 49% | 52% |
+| Body judged, cutting | 88% | 49% | 54% |
+| Body judged, mixture | 86% | 49% | 54% |
+
+Seven predictions out of nine hold. The first fails in part: with long famines, judging the body adds 0.18 of giving, not
+0.2. The fourth fails: an egg is not shown to do better than cuttings. The rehearsal, with 6 lineages, had made both
+effects look larger.
+
+### What this shows
+
+- **Who becomes the egg decides most.** When the cell that lived best founds the next body, giving disappears on every
+  land, though it is the whole body that is judged: within a body, the one that keeps lives best. Drawn at random, the
+  egg removes that contest.
+- **Judging the whole body rather than one cell makes cells give more** on the two lands without trades, and there giving
+  ends above chance. With trades and good keeping it changes nothing, and giving stays below chance.
+
+### What this does not show
+
+- That passing through a single cell matters. Cells of a body are then much more alike, but giving does not end clearly
+  higher than when the four cells are copied.
+- That giving makes better bodies: those that give live at most 3 points better than those that do not.
+- How such a rule could appear. We decide that the body is judged, that the egg is drawn at random, and that cells do not
+  fight for it. Real animals had to evolve this.
+- That a body can grow by eating from a single cell: here the egg has all its reserves, and its divisions are not lived.
+- Anything about the land with trades where kept meals are wasted: giving already evolved there by itself.
+
+```sh
+cargo run --release --example offspring   # about 15 min; first seed, lineages and generations as arguments
+```
