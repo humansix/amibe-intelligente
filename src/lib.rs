@@ -12,6 +12,7 @@ pub mod heredity;
 pub mod lab;
 pub mod language;
 pub mod link;
+pub mod offspring;
 pub mod organism;
 pub mod persistence;
 pub mod signals;

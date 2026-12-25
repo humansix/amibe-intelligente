@@ -1298,3 +1298,46 @@ Part of givers after 15 generations without mutation:
 ```sh
 cargo run --release --example heredity   # about 15 min; first seed, lineages and generations as arguments
 ```
+
+## 16. When a whole body reproduces through a single cell, do its cells give more?
+
+In experiment 15, each cell had its own children, and giving disappeared where cheating paid. Animals do otherwise: the
+whole body lives or fails, and a new one starts from one cell.
+
+**An egg with reserves.** A cell alone hardly ever finds enough to divide on these lands: out of 400, less than 5% ever
+pass 800 of energy from 600 at birth, and none or 1% live to the end. So a parent gives its egg the reserves of the four
+cells it becomes, and the egg divides twice before the body has to eat. Bodies start as in experiment 15.
+
+**Genes.** Only giving evolves, from 0. Cells are stuck from birth. Each division mutates (normal, 0.057), which makes
+0.08 from egg to cell, as before: cheats appear within a body, even from one egg.
+
+**Selection.** 32 bodies per generation, one life each, 4 to a world. A quarter have four offspring each, scattered over
+the worlds. One candidate cell is drawn in each body, so the number of parents and the severity are the same whoever is
+judged.
+
+| Condition | Whose life decides | The new body comes from |
+|---|---|---|
+| Cell judged, egg | the candidate's | the candidate |
+| Body judged, egg | the four cells' | the candidate, drawn at random |
+| Body judged, best cell | the four cells' | the cell that lived best in the body |
+| Body judged, cutting | the four cells' | the four cells, each giving one |
+| Body judged, mixture | the four cells' | four cells of any of the chosen bodies |
+
+A life is worth its length, then the energy left. With long famines, where most live to the end, *length only* draws
+equal lengths at random instead. Chance judges nobody, over 500 lineages.
+
+**Lands**: those of experiment 15 where giving did not evolve among unrelated cells: long famines, few prey, and trades
+where what a cell keeps is digested well.
+
+**Predictions**, set before the official seeds (200000 to 200015: 16 lineages of 80 generations), after a rehearsal with
+6 lineages:
+
+1. With long famines, body judged with an egg gives at least 0.6, at least 0.2 more than cell judged, and more than chance.
+2. With few prey, it gives at least 0.2 more than cell judged.
+3. When the best cell is the egg, giving stays below 0.12 on every land.
+4. With long famines, an egg gives at least 0.1 more than cuttings. On the other lands, the 95% margin includes 0.
+5. Giving differs at least 3 times less within a body from an egg than within a cutting.
+6. Cuttings and mixtures differ by less than 0.15 on every land.
+7. Part alive: body judged with an egg is less than 4 points above cell judged on every land.
+8. With length only, body judged is still above cell judged, but by less than when energy counts.
+9. With trades and good keeping, giving stays below chance in all five conditions.
