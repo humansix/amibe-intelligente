@@ -1608,7 +1608,8 @@ All six predictions hold.
 - **Two cells invent how to talk.** From random links, one learns to speak and the other to listen, with nothing but a
   shared reward. They end close to a single cell that needs no talk.
 - **It does not take two learners.** Beside a cell that stays as it was born, the other hardly eats, but only because
-  newborn links are too weak to say or do much. With strong random links it can eat as well (see below).
+  newborn links are too weak to say or do much. With strong random links, a nose alone eats as well,
+  and a mover alone up to 29 (see below).
 - **Each body has its own code.** A mover that ate well in another body is almost lost with this nose, about as much as if
   the wires had been drawn again. Between bodies of one cell, the same exchange changes nothing.
 - **The talk comes back**: most of it within 20,000 steps, all of it by the end.
@@ -1630,9 +1631,10 @@ speaks at random does less well.
 
 The review ran more controls, on other seeds (from 280000):
 
-- Replacing both cells by those of another body costs nothing (40.5). A stranger that no longer learns stays at 6.0. This
-  supports that the code belongs to the pair.
-- The code drifts: the mover the same body had 30,000 steps earlier falls to 27.9.
+- Replacing both cells by those of another body costs nothing (40.5 in the next 1,000 steps). If neither cell learns
+  after the swap, a body with a stranger stays at 6.0. This supports that the code belongs to the pair.
+- The code drifts: the mover the same body had 30,000 steps earlier falls to 27.9 in the
+  next 1,000 steps, then learns again.
 - A child beside a nose that talks eats 28.0 in its first 10,000 steps, 17.1 beside a random nose just as strong, and 13.5
   if both are newborn. About a quarter of the gain is thus the strength of the links, the rest what the nose knows.
 - After a stranger, the talk comes back as fast if only the mover learns.
