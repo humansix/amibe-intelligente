@@ -1395,7 +1395,7 @@ An independent review ran these again on other seeds (from 210000), and added co
 
 - **A contest between the cells of a body removes giving, even when whole bodies are judged.** If the cell that lived best
   founds the next body, giving disappears on every land: within a body, the one that keeps lives best. This contest is a
-  second selection, one cell out of four, on top of one body out of four. It is enough by itself, and a milder one, the
+  second selection, one cell out of four, on top of one body out of four. On the two lands without trades, it is enough by itself, and a milder one, the
   best of two, removes less. An egg drawn at random is one way to have no contest.
 - **Judging the whole body rather than one cell makes cells give more** on the two lands without trades. With trades and
   good keeping it changes nothing, and giving stays below chance. Without trades it ends above what chance leaves at the
@@ -1406,7 +1406,8 @@ An independent review ran these again on other seeds (from 210000), and added co
 - That passing through a single cell matters. Cells of a body are then much more alike, but giving does not end clearly
   higher than when the four cells are copied.
 - That it is because the interest of the body replaces that of the egg. The four cells together also tell better than one
-  whether a body is good: judged on a single cell other than the egg, bodies gain little (+0.07 ±0.12, +0.03 ±0.10).
+  whether a body is good: judged on a single cell drawn independently of the egg, bodies gain little over cell judged
+  (+0.07 ±0.12, +0.03 ±0.10).
 - That giving makes much better bodies: the conditions where cells give live at most 3 points better than those where
   they do not. In experiment 15, four full givers did 8 points better than four cheats with long famines.
 - How such a rule could appear. We decide that the body is judged, that the egg is drawn at random, and that cells do not
