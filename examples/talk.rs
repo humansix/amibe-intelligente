@@ -54,8 +54,8 @@ fn main() {
     };
     for pair in [
         Pair::BothLearn,
-        Pair::MoverLearns,
-        Pair::NoseLearns,
+        Pair::MoverLearns(0.3),
+        Pair::NoseLearns(0.3),
         Pair::Silent,
         Pair::Noise,
         Pair::OneCell,
@@ -67,4 +67,9 @@ fn main() {
         show(Pair::BothLearn, event);
     }
     show(Pair::OneCell, Event::Stranger);
+    println!("\nAdded after the review: links of the cell that does not learn\n");
+    for strength in [2.0, 4.0, 8.0] {
+        show(Pair::MoverLearns(strength), Event::Nothing);
+        show(Pair::NoseLearns(strength), Event::Nothing);
+    }
 }

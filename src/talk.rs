@@ -22,10 +22,10 @@ pub const TOGETHER: Plasticity = Plasticity {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Pair {
     BothLearn,
-    /// The nose stays as it was born.
-    MoverLearns,
-    /// The mover stays as it was born.
-    NoseLearns,
+    /// The nose stays as it was born, with links up to this strong.
+    MoverLearns(f32),
+    /// The mover stays as it was born, with links up to this strong.
+    NoseLearns(f32),
     /// Packets are lost.
     Silent,
     /// Packets are drawn at random.
@@ -74,11 +74,19 @@ impl Pair {
             })
             .collect();
         let one = self == Pair::OneCell;
-        let born = |rng: &mut StdRng| match one {
-            true => Nerves::new(PLASTICITY, KINDS, rng),
-            false => Nerves::new(TOGETHER, 1, rng),
+        let with = |newborn| Plasticity {
+            newborn,
+            ..TOGETHER
         };
-        let mut nose = Nerves::new(TOGETHER, KINDS, &mut rng);
+        let born = |rng: &mut StdRng| match self {
+            Pair::OneCell => Nerves::new(PLASTICITY, KINDS, rng),
+            Pair::NoseLearns(newborn) => Nerves::new(with(newborn), 1, rng),
+            _ => Nerves::new(TOGETHER, 1, rng),
+        };
+        let mut nose = match self {
+            Pair::MoverLearns(newborn) => Nerves::new(with(newborn), KINDS, &mut rng),
+            _ => Nerves::new(TOGETHER, KINDS, &mut rng),
+        };
         let mut mover = born(&mut rng);
         let mut between = [0.0f32; SIZE];
         let mut at = (land.side / 2.0, land.side / 2.0);
@@ -113,10 +121,10 @@ impl Pair {
                 }
             }
             // The two cells share what the body eats, and nothing else about it.
-            if self != Pair::MoverLearns {
+            if !matches!(self, Pair::MoverLearns(_)) {
                 nose.reward(reward);
             }
-            if self != Pair::NoseLearns {
+            if !matches!(self, Pair::NoseLearns(_)) {
                 mover.reward(reward);
             }
             let released = nose.act(&smells, &mut rng);
@@ -168,33 +176,39 @@ mod tests {
     }
 
     #[test]
-    fn a_body_eats_only_if_both_cells_learn_and_packets_pass() {
+    fn a_body_eats_if_packets_pass_and_a_cell_learns_beside_one_that_is_not_mute() {
         let both = meals(Pair::BothLearn, Event::Nothing)[3];
         for pair in [
-            Pair::MoverLearns,
-            Pair::NoseLearns,
+            Pair::MoverLearns(0.3),
+            Pair::NoseLearns(0.3),
             Pair::Silent,
             Pair::Noise,
         ] {
             let other = meals(pair, Event::Nothing)[3];
             assert!(both > 4 * other, "{pair:?} {both} {other}");
         }
-        assert!(meals(Pair::OneCell, Event::Nothing)[1] > both / 2);
+        for pair in [Pair::OneCell, Pair::NoseLearns(8.0)] {
+            assert!(meals(pair, Event::Nothing)[3] > both / 2, "{pair:?}");
+        }
     }
 
     #[test]
     fn new_wires_stop_the_talk_until_it_is_learned_again() {
-        let meals = |event, from: usize| -> u32 {
-            let life = |seed| Pair::BothLearn.live(&shore(), seed, event, 40, 1_000).meals;
+        let of = |pair: Pair, event, from: usize| -> u32 {
+            let life = |seed| pair.live(&shore(), seed, event, 40, 1_000).meals;
             (0..4)
                 .flat_map(|seed| life(seed)[from..][..2].to_vec())
                 .sum()
         };
+        let meals = |event, from| of(Pair::BothLearn, event, from);
         assert_eq!(meals(Event::Rewired, 18), meals(Event::Nothing, 18));
-        for event in [Event::Rewired, Event::Child] {
+        for event in [Event::Rewired, Event::Stranger, Event::Child] {
             let fallen = meals(event, 20);
             assert!(fallen * 2 < meals(Event::Nothing, 20), "{event:?}");
             assert!(meals(event, 38) > 2 * fallen, "{event:?}");
         }
+        // A stranger that needs no talk is as good at once: it is skilled, and only the code is missing.
+        let steady = of(Pair::OneCell, Event::Nothing, 20);
+        assert!(of(Pair::OneCell, Event::Stranger, 20) * 10 > steady * 7);
     }
 }

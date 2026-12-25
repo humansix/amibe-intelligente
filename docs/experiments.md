@@ -1606,12 +1606,36 @@ steps, over 10,000 steps unless said otherwise.
 All six predictions hold.
 
 - **Two cells invent how to talk.** From random links, one learns to speak and the other to listen, with nothing but a
-  shared reward. They end close to a single cell that needs no talk. If either does not learn, they hardly eat.
+  shared reward. They end close to a single cell that needs no talk.
+- **It does not take two learners.** Beside a cell that stays as it was born, the other hardly eats, but only because
+  newborn links are too weak to say or do much. With strong random links it can eat as well (see below).
 - **Each body has its own code.** A mover that ate well in another body is almost lost with this nose, about as much as if
   the wires had been drawn again. Between bodies of one cell, the same exchange changes nothing.
-- **They learn to understand each other again**, within 20,000 steps.
+- **The talk comes back**: most of it within 20,000 steps, all of it by the end.
 - **A newborn learns faster beside a nose that already talks**: 24.5 meals in its first 10,000 steps, against 14 for two
-  newborns.
+  newborns (the 14 is the first period of the rows above, printed by the example).
+
+### Added after the review
+
+No prediction was made for these rows. Same 48 seeds, meals in the last 10,000 steps, by the strength of the links the
+cell that does not learn is born with:
+
+| | ±0.3 | ±2 | ±4 | ±8 |
+|---|---|---|---|---|
+| Only the nose learns | 2.5 ±0.2 | 29.4 ±2.2 | 38.0 ±1.5 | 40.5 ±1.5 |
+| Only the mover learns | 2.9 ±0.2 | 6.7 ±1.0 | 18.4 ±1.9 | 28.8 ±2.1 |
+
+So a nose can find out how to drive a mover that reacts at random, as well as when both learn. A mover beside a nose that
+speaks at random does less well.
+
+The review ran more controls, on other seeds (from 280000):
+
+- Replacing both cells by those of another body costs nothing (40.5). A stranger that no longer learns stays at 6.0. This
+  supports that the code belongs to the pair.
+- The code drifts: the mover the same body had 30,000 steps earlier falls to 27.9.
+- A child beside a nose that talks eats 28.0 in its first 10,000 steps, 17.1 beside a random nose just as strong, and 13.5
+  if both are newborn. About a quarter of the gain is thus the strength of the links, the rest what the nose knows.
+- After a stranger, the talk comes back as fast if only the mover learns.
 
 ### What this does not show
 
