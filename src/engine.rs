@@ -128,6 +128,13 @@ impl Engine {
         self.meaning[scent] = [meaning; SIZE];
     }
 
+    /// Every compound keeps only this share of what it expects from scents.
+    pub fn fade(&mut self, kept: f32) {
+        for meaning in self.meaning.iter_mut().flatten() {
+            *meaning *= kept;
+        }
+    }
+
     pub fn scent_count(&self) -> usize {
         self.meaning.len()
     }

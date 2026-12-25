@@ -20,7 +20,14 @@ const KINDS: usize = 2;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Mind {
     /// Turns towards the scents it expects good and away from the others. It learns which are good.
-    Written { steering: f32, wander: f32 },
+    Written {
+        steering: f32,
+        wander: f32,
+        /// Forgets what scents mean when hungry, as learners forget their links.
+        forgets: bool,
+    },
+    /// Wanders at full speed and senses nothing.
+    Blind,
     /// Learns what to do from its own acts.
     Learned(Plasticity),
     /// The same links as a newborn, for life.
@@ -33,6 +40,7 @@ pub enum Mind {
 pub const WRITTEN: Mind = Mind::Written {
     steering: 0.1,
     wander: 0.3,
+    forgets: false,
 };
 pub const LEARNED: Mind = Mind::Learned(PLASTICITY);
 
@@ -48,6 +56,18 @@ pub enum Change {
     Crippled,
     /// Food takes the scent of poison, and poison that of food.
     Swapped,
+}
+
+impl Change {
+    /// The way a compound pushes, as the place that faces it. `routes` is a random order of the places.
+    fn route(self, compound: usize, routes: &[usize; SIZE]) -> Option<usize> {
+        match self {
+            Change::Reversed => Some((compound + SIZE / 2) % SIZE),
+            Change::Scrambled => Some(routes[compound]),
+            Change::Crippled => (routes[compound] >= SIZE / 2).then_some(compound),
+            Change::Nothing | Change::Swapped => Some(compound),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -164,6 +184,9 @@ impl Shore {
             if mind != Mind::Newborn {
                 nerves.reward(reward);
             }
+            if let Mind::Written { forgets: true, .. } = mind {
+                engine.fade(nerves.kept());
+            }
             if !self.mortal {
                 engine.energy = [self.physiology.initial_energy; SIZE];
             }
@@ -172,27 +195,26 @@ impl Shore {
                 break;
             }
             days.age = step + 1;
-            let route = |compound: usize| {
-                let to = match change {
-                    Change::Reversed => (compound + SIZE / 2) % SIZE,
-                    Change::Scrambled => routes[compound],
-                    _ => compound,
-                };
-                (TAU * to as f32 / SIZE as f32).sin_cos()
-            };
             let sum = |pushes: [f32; SIZE]| {
                 pushes
                     .iter()
                     .enumerate()
                     .fold((0.0, 0.0), |sum, (i, push)| {
-                        if change == Change::Crippled && routes[i] < SIZE / 2 {
+                        let Some(way) = change.route(i, &routes) else {
                             return sum;
-                        }
-                        let (sin, cos) = route(i);
+                        };
+                        let (sin, cos) = (TAU * way as f32 / SIZE as f32).sin_cos();
                         (sum.0 + push * cos, sum.1 + push * sin)
                     })
             };
-            moving = if let Mind::Written { steering, wander } = mind {
+            let turning = match mind {
+                Mind::Written {
+                    steering, wander, ..
+                } => Some((steering, wander)),
+                Mind::Blind => Some((0.0, 0.3)),
+                _ => None,
+            };
+            moving = if let Some((steering, wander)) = turning {
                 let push = sum(engine.pushes);
                 heading += rng.random_range(-wander..=wander);
                 let (sin, cos) = heading.sin_cos();
@@ -289,6 +311,50 @@ mod tests {
         // A rule sure of its scents goes to the poison at first.
         let swapped = shore().live(0, WRITTEN, Change::Swapped, 60, 100);
         assert!(swapped.poisons[30..36].iter().sum::<u32>() > swapped.meals[30..36].iter().sum());
+    }
+
+    #[test]
+    fn each_change_sends_pushes_its_own_way() {
+        let routes = [3, 0, 7, 11, 5, 1, 2, 10, 9, 4, 8, 6];
+        let ways =
+            |change: Change| -> [_; SIZE] { std::array::from_fn(|i| change.route(i, &routes)) };
+        assert_eq!(ways(Change::Swapped), std::array::from_fn(Some));
+        assert_eq!(ways(Change::Reversed)[..2], [Some(6), Some(7)]);
+        assert_eq!(ways(Change::Scrambled), routes.map(Some));
+        let left: Vec<usize> = ways(Change::Crippled).into_iter().flatten().collect();
+        assert_eq!(left, [2, 3, 7, 8, 10, 11]);
+    }
+
+    #[test]
+    fn only_an_amibe_that_forgets_learns_again_after_a_reversal() {
+        let ends = |mind| {
+            (0..4).fold([0, 0], |sum, seed| {
+                let meals = shore().live(seed, mind, Change::Reversed, 4, 8_000).meals;
+                [sum[0] + meals[1], sum[1] + meals[3]]
+            })
+        };
+        let [before, after] = ends(LEARNED);
+        // It has not had time to recover all.
+        assert!(after * 2 > before, "{before} {after}");
+        let lasting = Mind::Learned(Plasticity {
+            forgetting: 0.0,
+            ..PLASTICITY
+        });
+        let [before, after] = ends(lasting);
+        assert!(after * 20 < before, "{before} {after}");
+    }
+
+    #[test]
+    fn a_written_rule_that_forgets_learns_swapped_scents_again() {
+        let meals = |forgets| {
+            let mind = Mind::Written {
+                steering: 0.1,
+                wander: 0.3,
+                forgets,
+            };
+            shore().live(5, mind, Change::Swapped, 4, 5_000).meals[3]
+        };
+        assert!(meals(true) > 200 && meals(false) < 20);
     }
 
     #[test]

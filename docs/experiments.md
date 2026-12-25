@@ -1443,7 +1443,7 @@ An amibe lives alone among 8 foods and 8 poisons, each with its scent. What it t
   odds, one in two when it receives nothing. The amibe moves by the sum of the packets, with some inertia.
 - **Brake.** Each scent also spreads through the whole amibe, and holds back what all the compounds smell alike. This is
   not a rule between neighbours: it stands for a substance that mixes at once.
-- **Reward.** A link remembers for some ten steps that it took part in a release, or in a silence. A reward spreads
+- **Reward.** A link remembers for some ten steps how unexpected the release, or the silence, it took part in was. A reward spreads
   through the amibe, and each link changes by what it remembers. No error is computed or sent back.
 - **Forgetting.** A starving amibe loses 0.1% of its links at each step, one that has just eaten loses nothing.
 
@@ -1451,8 +1451,8 @@ This is a small network of units that release at random, whose links follow a re
 learning, and the closest this project has come to a neural network. It uses no backpropagation. The chance in a release is
 ordinary chance: nothing here is quantum computing.
 
-Lives last 60,000 steps, ten times those of the bodies. At half-life the pushes are **reversed**, **scrambled** (each goes
-the way of another), **crippled** (six drawn at random move nothing), or the two scents are **swapped**. Energy is refilled
+Lives last 60,000 steps, ten times those of the bodies. At half-life the pushes are **reversed**, **scrambled** (their
+ways are dealt out again at random), **crippled** (six drawn at random move nothing), or the two scents are **swapped**. Energy is refilled
 at each step, so nobody dies, except in the last test.
 
 The learner is compared with the engine's own rule, which learns scents but not pushes, with its steering and wandering
@@ -1508,7 +1508,28 @@ All eight predictions hold.
   six of its pushes it recovers in part only, 30 meals.
 - **Forgetting when hungry is what saves it from a reversal.** An amibe that never forgets flees food for the rest of its
   life: it meets none, so nothing corrects it. Forgetting costs little while nothing changes (42 against 44).
+- **The written rule cannot learn pushes again, but it can learn scents again if it forgets too** (see below). Its zero
+  after a swap comes from the lack of forgetting, not from being written by hand.
 - **The written rule is better as long as the world is the one it was written for**: 69 meals, and it reaches them at once.
+
+### Added after the review
+
+No prediction was made for these rows. Same 48 seeds, meals per 1,000 steps at the end of life. "Forgets" gives the
+written rule the same forgetting when hungry, on what scents mean.
+
+| | Written rule, forgets | The same, hunger kills | Learned, hunger kills |
+|---|---|---|---|
+| Reversed | 4.5 ±0.1 | 0 alive | 32.7 ±5.0, 38 alive |
+| Scrambled | 12.4 ±4.2 | 9.2 ±4.6, 14 alive | 40.3 ±3.8, 44 alive |
+| Crippled | 11.0 ±3.5 | 9.8 ±3.7, 35 alive | 28.2 ±3.2, 45 alive |
+| Swapped | 69.6 ±0.7 | 62.3 ±6.1, 43 alive | 0 alive |
+
+A blind amibe that wanders at full speed eats 10.8 foods and 10.2 poisons. Newborns eat less because they tremble on the
+spot: part of what a learner learns is to travel.
+
+The review ran more controls on other seeds (from 250000). Learners that stop learning at half-life do not recover (0.0
+reversed, 2.6 scrambled, 4.3 swapped, 16.2 crippled). Without the brake, a learner eats 6 meals. Amibes crippled from
+birth reach 28.8, so about 30 seems to be what such a body can do.
 
 ### What this does not show
 
@@ -1516,6 +1537,6 @@ All eight predictions hold.
   16 live 6,000. Food here is close, and hunger, in the last test, is a third of what it is there.
 - That nothing is given. The reward, the brake, the inertia, the forgetting and the rule by which links change are mine,
   and their strengths were tuned on practice seeds.
-- That the written rule could not be repaired: turning its pushes back is one more rule. Its zero after a swap or a
-  crippling was not looked into.
+- That the written rule could not be repaired: turning its pushes back is one more rule.
+- That a learner survives any change. When hunger kills, none survives a swap (see below).
 - A choice between many gestures. There is one kind here, a push, and one reward follows it within a few steps.

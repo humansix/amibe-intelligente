@@ -1,7 +1,8 @@
 //! Links between compounds that learn which acts to do. Nothing says what an act is for.
 //!
 //! A compound that receives enough releases one packet, or none: chance decides, and what it receives only
-//! changes the odds: one in two when it receives nothing. A link remembers for a while that it took part in a release, or in a silence. When a
+//! changes the odds: one in two when it receives nothing. A link remembers for a while how unexpected the
+//! release, or the silence, it took part in was. When a
 //! reward spreads through the amibe, each link changes by what it remembers, whatever the others do.
 
 use rand::{RngExt, rngs::StdRng};
@@ -97,12 +98,17 @@ impl Nerves {
         } else {
             self.satiety * self.p.satiety
         };
-        let kept = 1.0 - self.p.forgetting * (1.0 - self.satiety);
+        let kept = self.kept();
         let traces = self.traces.iter().flatten().flatten();
         for (link, trace) in self.links.iter_mut().flatten().flatten().zip(traces) {
             let changed = *link * kept + self.p.rate * reward * trace;
             *link = changed.clamp(-self.p.strongest, self.p.strongest);
         }
+    }
+
+    /// Share of what it knows that an amibe keeps at this step.
+    pub fn kept(&self) -> f32 {
+        1.0 - self.p.forgetting * (1.0 - self.satiety)
     }
 
     /// `[kind][from][to]`.
@@ -180,6 +186,9 @@ mod tests {
                 .sum::<f32>()
         };
         let mut fed = hungry.clone();
+        let mut poisoned = hungry.clone();
+        poisoned.reward(-1.0);
+        assert!(poisoned.kept() < 0.9991, "poison does not feed");
         let born = size(&hungry);
         for step in 0..1_000 {
             hungry.reward(0.0);

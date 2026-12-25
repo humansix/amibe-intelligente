@@ -20,6 +20,12 @@ const MINDS: [(&str, Mind); 5] = [
     ("rewarded at random", Mind::Misled),
 ];
 
+const WRITTEN_FORGETS: Mind = Mind::Written {
+    steering: 0.1,
+    wander: 0.3,
+    forgets: true,
+};
+
 /// Mean and 95% margin.
 fn mean(values: &[f32]) -> (f32, f32) {
     let n = values.len() as f32;
@@ -87,5 +93,19 @@ fn main() {
     println!("\nHunger kills, nothing changes");
     for (name, mind) in &MINDS[..4] {
         show(name, &mortal, *mind, Change::Nothing, &seeds);
+    }
+
+    println!("\nAdded after the review\n\nNothing");
+    show("blind walker", &land, Mind::Blind, Change::Nothing, &seeds);
+    for change in [
+        Change::Reversed,
+        Change::Scrambled,
+        Change::Crippled,
+        Change::Swapped,
+    ] {
+        println!("\n{change:?}: hunger does not kill, then kills twice");
+        show("written, forgets", &land, WRITTEN_FORGETS, change, &seeds);
+        show("written, forgets", &mortal, WRITTEN_FORGETS, change, &seeds);
+        show("learned", &mortal, LEARNED, change, &seeds);
     }
 }
