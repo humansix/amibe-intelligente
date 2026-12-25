@@ -39,6 +39,7 @@ cargo run --release --example heredity         # do bodies evolve, and resist ch
 cargo run --release --example offspring        # and if a body reproduces through one cell? (15 min)
 cargo run --release --example gestures         # can an amibe learn what its own pushes do? (15 s)
 cargo run --release --example talk             # can two cells invent how to talk? (10 s)
+cargo run --release --example phrase           # can they say two things at once with few substances? (1 min)
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test
@@ -96,6 +97,8 @@ cargo test
 - **Talk**: in a body where one cell smells and the other pushes, both can learn to speak and to listen: 39 meals,
   against 2 when nothing passes, and 42 for one cell that does both. Each body invents its own code: a mover from
   another body understands almost nothing at first.
+- **Phrase**: two cells can learn to say at once where to go and what to do on arrival, with 4 substances for 24
+  messages. With 4, 28 bodies in 48 manage it, with 12, 46; none with 3, or with 4 if they pass one at a time.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments
