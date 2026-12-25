@@ -11,11 +11,11 @@ use crate::engine::{Engine, SIZE, Sense, What};
 use crate::nerves::{Nerves, PLASTICITY, Plasticity};
 
 const RADIUS: f32 = 3.0;
-const REACH: f32 = 4.0;
-const SPEED: f32 = 1.0;
+pub(crate) const REACH: f32 = 4.0;
+pub(crate) const SPEED: f32 = 1.0;
 /// Share of its movement kept from one step to the next.
-const INERTIA: f32 = 0.8;
-const KINDS: usize = 2;
+pub(crate) const INERTIA: f32 = 0.8;
+pub(crate) const KINDS: usize = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Mind {
@@ -100,9 +100,9 @@ pub struct Days {
     pub age: usize,
 }
 
-struct Item {
-    at: (f32, f32),
-    food: bool,
+pub(crate) struct Item {
+    pub at: (f32, f32),
+    pub food: bool,
 }
 
 impl Shore {
@@ -233,7 +233,7 @@ impl Shore {
         days
     }
 
-    fn somewhere(&self, rng: &mut StdRng) -> (f32, f32) {
+    pub(crate) fn somewhere(&self, rng: &mut StdRng) -> (f32, f32) {
         (
             rng.random_range(0.0..self.side),
             rng.random_range(0.0..self.side),
@@ -241,12 +241,17 @@ impl Shore {
     }
 
     /// The shortest way: the land has no edge.
-    fn toward(&self, a: (f32, f32), b: (f32, f32)) -> (f32, f32) {
+    pub(crate) fn toward(&self, a: (f32, f32), b: (f32, f32)) -> (f32, f32) {
         let wrap = |d: f32| (d + self.side / 2.0).rem_euclid(self.side) - self.side / 2.0;
         (wrap(b.0 - a.0), wrap(b.1 - a.1))
     }
 
-    fn smells(&self, at: (f32, f32), items: &[Item], change: Change) -> [[f32; SIZE]; KINDS] {
+    pub(crate) fn smells(
+        &self,
+        at: (f32, f32),
+        items: &[Item],
+        change: Change,
+    ) -> [[f32; SIZE]; KINDS] {
         let mut smells = [[0.0f32; SIZE]; KINDS];
         for item in items {
             let (x, y) = self.toward(at, item.at);

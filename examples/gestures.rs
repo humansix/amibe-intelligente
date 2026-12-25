@@ -105,7 +105,13 @@ fn main() {
     ] {
         println!("\n{change:?}");
         show("written, forgets", &land, WRITTEN_FORGETS, change, &seeds);
-        show("written, forgets, mortal", &mortal, WRITTEN_FORGETS, change, &seeds);
+        show(
+            "written, forgets, mortal",
+            &mortal,
+            WRITTEN_FORGETS,
+            change,
+            &seeds,
+        );
         show("learned, mortal", &mortal, LEARNED, change, &seeds);
     }
 }

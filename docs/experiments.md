@@ -1540,3 +1540,109 @@ birth reach 28.8, so about 30 seems to be what such a body can do.
 - That the written rule could not be repaired: turning its pushes back is one more rule.
 - That a learner survives any change. When hunger kills, none survives a swap (see above).
 - A choice between many gestures. There is one kind here, a push, and one reward follows it within a few steps.
+
+## 18. Can two cells invent how to talk to each other?
+
+*Run on 25 December 2026.*
+
+### Question
+
+In experiment 11 a colony agreed on a code, but that an amibe leaves a signal when it touches something, and how it picks
+one, was written by hand. Here neither speaking nor listening is given. Can two cells learn both, together?
+
+### Setup
+
+A body is made of two cells, on the land of experiment 17. The **nose** smells but cannot push. The **mover** pushes but
+cannot smell. Each compound of the nose touches one compound of the mover: a packet it releases is sensed there, and
+half of it is still there at the next step. The body eats only if what the nose releases tells the mover where to go.
+
+| Given | Learned |
+|---|---|
+| Which cell smells, which one pushes, and what touches what | When the nose releases a packet, and where |
+| Weak random links in both cells, and how they change (experiment 17) | What the mover does with it |
+| One reward, shared by the two cells when the body eats | That packets are worth anything |
+
+Neither cell knows what the other did, only that the body ate. Lives last 120,000 steps and nobody dies. The two
+strengths of learning (rate 2, trace 0.8) are the best of twelve on practice seeds.
+
+Compared with: only the mover learns, only the nose learns, packets lost, packets at random, and one cell that smells and
+pushes by itself. At half-life, the body is left alone, or **rewired** (each compound of the nose touches another compound
+of the mover), or its mover is replaced by a **stranger** (the mover of another body, as old), or by a **child** (a newborn).
+
+### Predictions
+
+Written before the official seeds. Practice used seeds from 260000. "Stranger" was never tried, "child" only in a test on four bodies written with these predictions. Meals are per 1,000
+steps, over 10,000 steps unless said otherwise.
+
+1. Before half-life, two cells that both learn eat at least 30. The four bodies where one does not learn, or where
+   packets do not pass, eat under 6.
+2. They eat at least 80% of what one cell does.
+3. Rewired: meals fall by at least half in the next 1,000 steps, then come back to at least 80%.
+4. Stranger: the two do not understand each other. Meals fall by at least half in the next 1,000 steps, then
+   come back to at least 80%.
+5. A stranger that needs no talk, in a body of one cell, changes nothing: within 10% over 10,000 steps.
+6. Child: with a nose that already talks, the first 10,000 steps give at least 1.5 times the meals of the first 10,000
+   steps of two newborns.
+
+    cargo run --release --example talk
+
+### Results
+
+48 bodies per row, from seed 270000. Meals per 1,000 steps, with 95% margins.
+
+| Body | 10,000 steps before half-life | 1,000 after | 10,000 after | Last 10,000 |
+|---|---|---|---|---|
+| **Both cells learn** | **39.0 ±1.5** | 38.0 ±2.9 | 39.1 ±1.1 | 39.2 ±1.4 |
+| Only the mover learns | 3.1 ±0.2 | 3.1 ±0.7 | 3.1 ±0.2 | 2.9 ±0.2 |
+| Only the nose learns | 2.4 ±0.2 | 2.5 ±0.5 | 2.3 ±0.2 | 2.5 ±0.2 |
+| Packets lost | 2.3 ±0.2 | 2.4 ±0.4 | 2.3 ±0.2 | 2.4 ±0.2 |
+| Packets at random | 2.9 ±0.2 | 3.5 ±0.6 | 3.1 ±0.2 | 3.2 ±0.2 |
+| One cell does both | 41.7 ±1.6 | 40.9 ±3.1 | 42.7 ±1.4 | 42.3 ±1.5 |
+| Both learn, rewired | 39.0 | 7.8 ±2.9 | 17.2 ±3.3 | 39.7 ±1.4 |
+| Both learn, stranger | 39.0 | 6.8 ±2.7 | 17.1 ±3.2 | 39.2 ±1.5 |
+| Both learn, child | 39.0 | 9.3 ±2.5 | 24.5 ±2.8 | 40.5 ±1.2 |
+| One cell, stranger | 41.7 | 42.4 ±2.6 | 43.6 ±1.2 | 42.4 ±1.3 |
+
+All six predictions hold.
+
+- **Two cells invent how to talk.** From random links, one learns to speak and the other to listen, with nothing but a
+  shared reward. They end close to a single cell that needs no talk.
+- **It does not take two learners.** Beside a cell that stays as it was born, the other hardly eats, but only because
+  newborn links are too weak to say or do much. With strong random links, a nose alone eats as well,
+  and a mover alone up to 29 (see below).
+- **Each body has its own code.** A mover that ate well in another body is almost lost with this nose, about as much as if
+  the wires had been drawn again. Between bodies of one cell, the same exchange changes nothing.
+- **The talk comes back**: most of it within 20,000 steps, all of it by the end.
+- **A newborn learns faster beside a nose that already talks**: 24.5 meals in its first 10,000 steps, against 14 for two
+  newborns (the 14 is the first period of the rows above, printed by the example).
+
+### Added after the review
+
+No prediction was made for these rows. Same 48 seeds, meals in the last 10,000 steps, by the strength of the links the
+cell that does not learn is born with:
+
+| | ±0.3 | ±2 | ±4 | ±8 |
+|---|---|---|---|---|
+| Only the nose learns | 2.5 ±0.2 | 29.4 ±2.2 | 38.0 ±1.5 | 40.5 ±1.5 |
+| Only the mover learns | 2.9 ±0.2 | 6.7 ±1.0 | 18.4 ±1.9 | 28.8 ±2.1 |
+
+So a nose can find out how to drive a mover that reacts at random, as well as when both learn. A mover beside a nose that
+speaks at random does less well.
+
+The review ran more controls, on other seeds (from 280000):
+
+- Replacing both cells by those of another body costs nothing (40.5 in the next 1,000 steps). If neither cell learns
+  after the swap, a body with a stranger stays at 6.0. This supports that the code belongs to the pair.
+- The code drifts: the mover the same body had 30,000 steps earlier falls to 27.9 in the
+  next 1,000 steps, then learns again.
+- A child beside a nose that talks eats 28.0 in its first 10,000 steps, 17.1 beside a random nose just as strong, and 13.5
+  if both are newborn. About a quarter of the gain is thus the strength of the links, the rest what the nose knows.
+- After a stranger, the talk comes back as fast if only the mover learns.
+
+### What this does not show
+
+- A language. The nose says at each step where to go, and there is nothing else to say. No packet stands for a
+  thing, and packets are not combined.
+- That cells would choose to talk. They share one reward by construction, so neither gains by lying or by staying silent.
+- That the parts could be invented: which cell smells, which one pushes, and the wires between them are given.
+- That it is fast enough for a real life. Eating well takes about 20,000 steps, and nobody dies here.

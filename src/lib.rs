@@ -19,6 +19,7 @@ pub mod organism;
 pub mod persistence;
 pub mod signals;
 pub mod soup;
+pub mod talk;
 pub mod tank;
 pub mod trust;
 pub mod world;
