@@ -1418,3 +1418,125 @@ An independent review ran these again on other seeds (from 210000), and added co
 ```sh
 cargo run --release --example offspring   # about 15 min; first seed, lineages and generations as arguments
 ```
+
+## 17. Can an amibe learn its own gestures?
+
+*Run on 25 December 2026.*
+
+### Question
+
+Until now an amibe learned what a scent means, but a rule written by hand turned that meaning into movement. Here the
+rule is gone. Can an amibe find out what its own pushes do, and find out again when they change?
+
+### Setup
+
+An amibe lives alone among 8 foods and 8 poisons, each with its scent. What it takes comes back elsewhere.
+
+| Given | Learned |
+|---|---|
+| Each of the 12 compounds can push the amibe from its place | Which compounds push, and when |
+| Links from every compound to every compound, weak and drawn at random, for each scent | What each link does |
+| A reward: +1 after food, -1 after poison | That a scent is worth approaching or fleeing |
+| How links change: see below | |
+
+- **Release.** A compound releases one packet or none, by chance. What it receives through its links only changes the
+  odds, one in two when it receives nothing. The amibe moves by the sum of the packets, with some inertia.
+- **Brake.** Each scent also spreads through the whole amibe, and holds back what all the compounds smell alike. This is
+  not a rule between neighbours: it stands for a substance that mixes at once.
+- **Reward.** A link remembers for some ten steps how unexpected the release, or the silence, it took part in was. A reward spreads
+  through the amibe, and each link changes by what it remembers. No error is computed or sent back.
+- **Forgetting.** A starving amibe loses 0.1% of its links at each step, one that has just eaten loses nothing.
+
+This is a small network of units that release at random, whose links follow a reward: a known method, reinforcement
+learning, and the closest this project has come to a neural network. It uses no backpropagation. The chance in a release is
+ordinary chance: nothing here is quantum computing.
+
+Lives last 60,000 steps, ten times those of the bodies. At half-life the pushes are **reversed**, **scrambled** (their
+ways are dealt out again at random), **crippled** (six drawn at random move nothing), or the two scents are **swapped**. Energy is refilled
+at each step, so nobody dies, except where hunger kills.
+
+The learner is compared with the engine's own rule, which learns scents but not pushes, with its steering and wandering
+tuned on the same practice seeds; with a learner that never forgets; with newborns that never learn; and with amibes
+rewarded or punished at random.
+
+### Predictions
+
+Written before the official seeds. Practice used seeds from 230000, where every change but "crippled" was seen.
+Meals are per 1,000 steps, over the last 5,000 steps before the change and the last 5,000 of life.
+
+1. Before the change the learner eats at least 30, newborns under 4, amibes rewarded at random under 10.
+2. The written rule, tuned, eats at least 1.4 times more than the learner.
+3. Reversed: the learner comes back to at least 80% of its meals, the written rule stays under 10.
+4. Scrambled: the same.
+5. Swapped: the learner comes back to at least 80%. The written rule, which can learn scents again, stays under 10.
+6. Reversed: the learner that never forgets stays under 5.
+7. Crippled, never tried: the learner comes back to at least 50%.
+8. When hunger kills, at least 70% of the learners live to the end, and no newborn.
+
+    cargo run --release --example gestures
+
+### Results
+
+48 amibes per row, from seed 240000. Meals per 1,000 steps, with 95% margins.
+
+| At half-life | Mind | Before | End of life | In the 5,000 steps after the change |
+|---|---|---|---|---|
+| Nothing | Written rule | 69.1 ±0.6 | 69.1 ±0.7 | |
+| | Learned | 41.6 ±1.7 | 42.3 ±1.7 | |
+| | Newborn for life | 2.2 ±0.2 | 2.3 ±0.2 | |
+| | Rewarded at random | 3.8 ±1.2 | 2.8 ±0.7 | |
+| Reversed | Written rule | 69.1 | 2.2 ±0.3 | 1 |
+| | Learned | 41.6 | 41.3 ±1.7 | 0 |
+| | Learned, never forgets | 44.4 ±1.9 | 0.0 ±0.0 | 0 |
+| Scrambled | Written rule | 69.1 | 7.4 ±4.2 | 9 |
+| | Learned | 41.6 | 44.2 ±1.6 | 9 |
+| | Learned, never forgets | 44.4 | 12.9 ±5.5 | 6 |
+| Crippled | Written rule | 69.1 | 1.5 ±2.4 | 6 |
+| | Learned | 41.6 | 29.6 ±2.7 | 20 |
+| | Learned, never forgets | 44.4 | 30.1 ±3.4 | 21 |
+| Swapped | Written rule | 69.1 | 0.0 ±0.0 | 0 |
+| | Learned | 41.6 | 42.6 ±1.4 | 4 |
+| | Learned, never forgets | 44.4 | 7.5 ±4.2 | 4 |
+
+When hunger kills, 46 learners out of 48 live to the end, all 48 with the written rule, and no newborn.
+
+All eight predictions hold.
+
+- **An amibe learns its own gestures.** From links drawn at random it goes from 2 meals to 42, ten foods for one poison,
+  and nobody told it which compound pushes where.
+- **It learns them again.** After each change its meals fall, then come back within 15,000 to 20,000 steps. Without
+  six of its pushes it recovers in part only, 30 meals.
+- **Forgetting when hungry is what saves it from a reversal.** An amibe that never forgets flees food for the rest of its
+  life: it meets none, so nothing corrects it. Forgetting costs little while nothing changes (42 against 44).
+- **The written rule cannot learn pushes again, but it can learn scents again if it forgets too** (see below). Its zero
+  after a swap comes from the lack of forgetting, not from being written by hand.
+- **The written rule is better as long as the world is the one it was written for**: 69 meals, and it reaches them at once.
+
+### Added after the review
+
+No prediction was made for these rows. Same 48 seeds, meals per 1,000 steps at the end of life. "Forgets" gives the
+written rule the same forgetting when hungry, on what scents mean.
+
+| | Written rule, forgets | The same, hunger kills | Learned, hunger kills |
+|---|---|---|---|
+| Reversed | 4.5 ±0.1 | 0 alive | 32.7 ±5.0, 38 alive |
+| Scrambled | 12.4 ±4.2 | 9.2 ±4.6, 14 alive | 40.3 ±3.8, 44 alive |
+| Crippled | 11.0 ±3.5 | 9.8 ±3.7, 35 alive | 28.2 ±3.2, 45 alive |
+| Swapped | 69.6 ±0.7 | 62.3 ±6.1, 43 alive | 0 alive |
+
+A blind amibe that wanders at full speed eats 10.8 foods and 10.2 poisons. Newborns eat less because they tremble on the
+spot: part of what a learner learns is to travel.
+
+The review ran more controls on other seeds (from 250000). Learners that stop learning at half-life do not recover (0.0
+reversed, 2.6 scrambled, 4.3 swapped, 16.2 crippled). Without the brake, a learner eats 6 meals. Amibes crippled from
+birth reach 28.8, so about 30 seems to be what such a body can do.
+
+### What this does not show
+
+- That learning is fast enough for a real life. It takes about 15,000 steps to eat well; the bodies of experiments 13 to
+  16 live 6,000. Food here is close, and hunger, where it kills, is a third of what it is there.
+- That nothing is given. The reward, the brake, the inertia, the forgetting and the rule by which links change are mine,
+  and their strengths were tuned on practice seeds.
+- That the written rule could not be repaired: turning its pushes back is one more rule.
+- That a learner survives any change. When hunger kills, none survives a swap (see above).
+- A choice between many gestures. There is one kind here, a push, and one reward follows it within a few steps.
