@@ -1965,12 +1965,13 @@ dies.
 
 Lineages pass on **genes only** (a body keeps the links of its birth), **learning only** (links drawn at random at each
 birth, settings inherited), or **both**. Two worlds: one that **never changes**, and one where **each life draws** which
-grip suits which food. No parent can know what its child will need there, but where to push stays the same.
+grip suits which food (in evolution, one of the two lives of each body goes one way, the other the other way). No parent can know what its child will need there, but where to push stays the same.
 
 What is given: the two cells, their 4 substances, what is worth eating, the learning rule and which settings exist. What
 evolves: the links at birth and the settings. What is learned: the links that change during a life.
 
-The last generation is judged on lands never seen, 4 lives per body. Margins are over lineages, not over bodies. The best mutations were
+The last generation is judged on lands never seen, 4 lives per body. Margins are over lineages, not over bodies
+(Student's, for 8). Lineages of the same rank start from the same seed in every row. The best mutations were
 chosen on practice seeds (720000 and 730000), for genes only and for both: the same suit them.
 
 ### Predictions
@@ -1998,54 +1999,66 @@ Two cells, seeds 330000 to 330007:
 
 | World where each life draws the grips | Worth | Right grips in 100 | First sixth of life | Last sixth |
 |---|---|---|---|---|
-| Genes only | 28.7 ±0.3 | 48 | 28.6 | 28.6 |
-| Learning only | 1.9 ±0.1 | 45 | -0.9 | 3.9 |
-| **Both** | **34.2 ±2.0** | 70 | 28.5 | 36.6 |
-| — the same bodies, unable to learn | 22.5 ±1.5 | 36 | 22.3 | 22.5 |
+| Genes only | 28.7 ±0.4 | 48 | 28.6 | 28.6 |
+| Learning only | 1.9 ±0.2 | 45 | -0.9 | 3.9 |
+| **Both** | **34.2 ±2.4** | 70 | 28.5 | 36.6 |
+| — the same bodies, unable to learn | 22.5 ±1.9 | 36 | 22.3 | 22.5 |
+| — the same, grip unable to learn | 22.6 ±1.8 | 36 | 22.6 | 22.6 |
+| — the same, nose and pushes unable to learn | 34.4 ±2.4 | 70 | 28.4 | 37.1 |
 | — the same, without their sketch | -1.1 ±0.0 | 39 | -1.1 | -1.0 |
-| — the same, in the world that never changes | 34.3 ±1.7 | 70 | 28.1 | 37.0 |
-| — the same, pushes turned | -3.5 ±0.3 | 38 | -8.7 | -1.6 |
-| Both, learning set by hand | 29.7 ±1.1 | 63 | 26.5 | 31.1 |
-| Both, parents drawn at random | -0.5 ±0.7 | 41 | -1.3 | -0.2 |
+| — the same, in the world that never changes | 34.3 ±2.1 | 70 | 28.1 | 37.0 |
+| — the same, pushes turned | -3.5 ±0.4 | 38 | -8.7 | -1.6 |
+| Both, learning set by hand | 29.7 ±1.4 | 63 | 26.5 | 31.1 |
+| Both, parents drawn at random | -0.5 ±0.8 | 41 | -1.3 | -0.2 |
 
 | World that never changes | Worth | Right grips in 100 | First sixth of life | Last sixth |
 |---|---|---|---|---|
-| Genes only | 44.3 ±0.5 | 92 | 44.1 | 44.4 |
+| Genes only | 44.3 ±0.6 | 92 | 44.1 | 44.4 |
 | Learning only | 2.2 ±0.2 | 46 | -0.9 | 4.3 |
-| Both | 43.6 ±0.6 | 91 | 43.6 | 43.6 |
-| — the same bodies, unable to learn | 43.9 ±0.6 | 91 | 43.7 | 43.8 |
-| — the same, in the world where each life draws | 27.8 ±0.5 | 50 | 27.8 | 27.9 |
+| Both | 43.6 ±0.8 | 91 | 43.6 | 43.6 |
+| — the same bodies, unable to learn | 43.9 ±0.7 | 91 | 43.7 | 43.8 |
+| — the same, in the world where each life draws | 27.8 ±0.6 | 50 | 27.8 | 27.9 |
+| — the same, pushes turned | -2.8 ±0.2 | 40 | -7.3 | -1.4 |
 
 One cell, seeds 340000 to 340007:
 
 | | Each life draws the grips | Never changes |
 |---|---|---|
-| Genes only | 27.8 ±0.5 | 45.4 ±0.5 |
-| Learning only | 8.1 ±0.3 | 8.2 ±0.3 |
-| **Both** | **36.7 ±0.5** | 43.8 ±0.7 |
+| Genes only | 27.8 ±0.6 | 45.4 ±0.7 |
+| Learning only | 8.1 ±0.4 | 8.2 ±0.4 |
+| **Both** | **36.7 ±0.6** | 43.8 ±0.9 |
+| — the same bodies, unable to learn | 24.1 ±0.5 | 44.0 ±0.9 |
 | Both, learning set by hand | 32.5 ±0.4 | |
 
-Learning settings of the lineages that pass on both, two cells. They start at 2 for the pushes and the nose, 3 for the grip:
+The eight lineages of two cells that pass on both, in the world where each life draws:
 
-| World | Rate of the pushes and the nose | Rate of the grip |
-|---|---|---|
-| Each life draws the grips | 0.29 ±0.08 | 3.93 ±1.26 |
-| Never changes | 0.26 ±0.04 | 0.56 ±0.23 |
+| | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| Worth | 35.1 | 34.3 | 34.1 | 35.3 | 36.1 | 35.4 | 36.0 | **27.5** |
+| Rate of the nose and the pushes (2 at the start) | 0.28 | 0.35 | 0.56 | 0.20 | 0.26 | 0.22 | 0.27 | 0.19 |
+| Rate of the grip (3 at the start) | 6.61 | 2.69 | 5.05 | 4.87 | 3.76 | 2.91 | 4.86 | 0.70 |
 
-The nine predictions hold; the practice had shown most of them. Prediction 3 only just does: 70 right grips, once rounded.
+Mean rates of the lineages that pass on both in the world that never changes: 0.26 ±0.05 for the nose and the pushes and 0.56 ±0.28 for the
+grip with two cells, 0.58 ±0.12 and 4.9 ±2.0 with one.
+
+On these seeds the nine predictions hold, but 1, 3, 6 and 8 by less than their margins. An independent review evolved 14 more lineages of
+"both" (two cells, seeds from 910000 and 920000): 32.7 and 33.7, against 28.4 for genes only. There both beats genes only by about 4.7, not 5, and
+prediction 5 fails: 4 lineages lowered the rate of the grip and kept that of the nose and the pushes.
 
 - **Where something changes from life to life, both together beat each alone.** Genes bring a body that feeds from its first steps.
   Learning adds in a lifetime what no parent could know: which grip.
-- **Nobody said what to inherit and what to learn: selection shared it out.** It nearly stopped learning where the
-  world is always the same, and kept it where the world varies. Bodies that pass on both are born holding right less often (36
-  against 48) than those that cannot learn: their genes leave the grip open.
-- **In a world that never changes, learning goes away.** It adds nothing there, and those lineages no longer know
-  how to learn a grip when put in the other world.
+- **Selection chose where to keep learning, between the two rates I gave it.** Here 7 lineages in 8 kept that of the grip, and one learned no
+  grip (27.5). In the review, of 14 more, 9 kept that of the grip, 4 that of the nose and the pushes, and one learned no grip. Without
+  learning, the same bodies hold right less often (36 against 48) than those of genes only: their genes leave the choice of grip partly
+  undecided.
+- **In a world that never changes, learning no longer does anything.** Without it the same bodies do as well, and they do not learn the grip
+  when put in the other world. With two cells both rates fall; with one cell that of the grip does not (4.9 ±2.0, from 3).
 - **Settings found by selection beat mine** by 4.5 with two cells and 4.2 with one.
 
 ### What this does not show
 
-- That bodies can face anything new. They learn again only what kept varying for their ancestors. Turn their pushes, and they are lost for life.
+- That bodies can face anything new. They learn again only what kept varying for their ancestors. Turn their pushes, and
+  they do not recover within a life of 6,000 steps.
 - That learning is cheap overall. A lineage lives 115 million steps to write its genes; experiment 20 learned nearly all of it in one
   life of 240,000. What is short is the life of each body, not the history of its lineage.
 - That learning only is hopeless: here it has 6,000 steps, and starts from weak random links.

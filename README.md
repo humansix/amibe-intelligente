@@ -106,9 +106,9 @@ cargo test
   shaken by harms that strike when hungry do both, and better after a reversal with a lasting copy engraved at meals. Links can be
   born and die meanwhile, but at random: they do not yet grow where they are useful.
 - **Lineages**: when bodies inherit a sketch of their links and learn during a life of 6,000 steps, they do better than
-  with genes alone (34 against 29) or learning alone (2) if which grip suits which food changes from life to life. Selection itself
-  shares out the work: genes write where to go, learning keeps the grip. In a world that never changes, genes suffice and learning
-  goes away.
+  with genes alone (34 against 29) or learning alone (2) if which grip suits which food changes from life to life. Genes write
+  where to go; the grip is learned in life, in most lineages by the cells that hold, in some through the nose and the pushes. In a
+  world that never changes, genes suffice and learning adds nothing.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments
