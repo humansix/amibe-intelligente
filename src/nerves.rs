@@ -460,6 +460,61 @@ mod tests {
     }
 
     #[test]
+    fn what_is_engraved_depends_on_the_outcome() {
+        let after = |engraved, usual, outcome| {
+            let memory = Memory {
+                engraved,
+                engraves: 0.5,
+                ..ENGRAVED
+            };
+            let p = Plasticity {
+                memory,
+                ..PLASTICITY
+            };
+            let mut rng = StdRng::seed_from_u64(10);
+            let mut nerves = Nerves::new(p, 1, &mut rng);
+            nerves.act(&one_side(), &mut rng);
+            nerves.usual = usual;
+            nerves.reward(outcome);
+            nerves
+        };
+        let engraved = |mode, usual, outcome| total(&after(mode, usual, outcome).engraved);
+        use Engraved::{Always, AtMeals, BySurprise};
+        assert!(engraved(AtMeals, 0.0, 1.0) > 0.0);
+        assert_eq!(engraved(AtMeals, 0.0, 0.0), 0.0);
+        assert_eq!(engraved(AtMeals, 0.0, -1.0), 0.0);
+        assert!(engraved(Always, 0.0, 0.0) > 0.0);
+        assert_eq!(engraved(BySurprise, 1.0, 1.0), 0.0);
+        let [small, large] = [0.5, 0.0].map(|usual| engraved(BySurprise, usual, 1.0));
+        assert!((large / small - 2.0).abs() < 1e-3, "{small} {large}");
+        assert!((after(AtMeals, 0.0, 1.0).usual - USUAL).abs() < 1e-6);
+        // The link is engraved as the meal has just made it.
+        let nerves = after(AtMeals, 0.0, 1.0);
+        let share = 0.5 * nerves.traces[0][2][5].abs();
+        let expected = share * nerves.links[0][2][5];
+        assert!((nerves.engraved[0][2][5] - expected).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_weak_link_engraved_deeply_does_not_die() {
+        let memory = Memory {
+            dies: 1.0,
+            ..ENGRAVED
+        };
+        let p = Plasticity {
+            memory,
+            ..PLASTICITY
+        };
+        let mut rng = StdRng::seed_from_u64(11);
+        let mut nerves = Nerves::new(p, 1, &mut rng);
+        nerves.engraved[0][3][4] = 1.0;
+        nerves.rewire(0.0, &mut rng);
+        let exist = nerves.exist().iter().flatten().flatten();
+        assert_eq!(exist.filter(|&&exists| exists).count(), 1);
+        assert!(nerves.exist()[0][3][4]);
+    }
+
+    #[test]
     fn a_poor_meal_leaves_hungry_if_tasted() {
         let after = |tasted, meals: &[f32]| {
             let memory = Memory { tasted, ..FADING };

@@ -334,6 +334,56 @@ mod tests {
     }
 
     #[test]
+    fn an_upset_changes_nothing_before_half_life() {
+        let live = |upset| {
+            // One cell learns faster.
+            let phrase = Phrase {
+                pushes: By::Senses,
+                grip: By::Senses,
+                upset,
+                ..both(SIZE)
+            };
+            phrase.live(&shore(), 1, 4, 10_000)
+        };
+        let calm = live(Upset::Nothing);
+        let upsets = [Upset::Turned, Upset::Swapped, Upset::Famine(1)].map(live);
+        for upset in &upsets {
+            assert_eq!(upset.arrivals[..2], calm.arrivals[..2]);
+            assert_eq!(upset.right[..2], calm.right[..2]);
+        }
+        let [turned, swapped, famine] = upsets;
+        assert!(calm.arrivals[2] > 5 * turned.arrivals[2]);
+        // It learns the new grips before the period ends.
+        let grips = |told: &Told| 100 * told.right[2] / told.arrivals[2];
+        let (calm, swapped) = (grips(&calm), grips(&swapped));
+        assert!(calm > swapped + 10, "{calm} {swapped}");
+        assert_eq!(famine.arrivals[2], 0);
+        assert!(famine.arrivals[3] > 0);
+    }
+
+    #[test]
+    fn links_follow_the_memory_of_the_body() {
+        let live = |memory| {
+            let phrase = Phrase { memory, ..both(4) };
+            phrase.live(&shore(), 1, 2, 2_000)
+        };
+        // The nose: 3 rows of 12 to 4 substances. The mover: twice 12 to 12.
+        let all = 3 * SIZE * 4 + 2 * SIZE * SIZE;
+        assert_eq!(live(FADING).links, all);
+        let few = Memory {
+            born: 0.125,
+            ..FADING
+        };
+        let born = live(few).links;
+        assert!((30..90).contains(&born), "{born}");
+        let grown = live(Memory {
+            sprouts: 30.0,
+            ..few
+        });
+        assert!(grown.links > 2 * born, "{born} {}", grown.links);
+    }
+
+    #[test]
     fn a_voice_passes_only_what_it_can() {
         let mut rng = StdRng::seed_from_u64(1);
         let mut said = |voice| {

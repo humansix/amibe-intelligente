@@ -82,9 +82,23 @@ fn main() {
                 ..FADING
             },
         ),
+        (
+            "Fades thirty times slower",
+            Memory {
+                forgetting: 0.00003,
+                ..FADING
+            },
+        ),
         ("Never fades", NEVER),
         ("Long hunger, any meal sates", sated(PATIENT)),
         ("Long hunger", PATIENT),
+        (
+            "Never fades, harms shake, any meal sates",
+            Memory {
+                shaken: 0.15,
+                ..NEVER
+            },
+        ),
         (
             "Never fades, harms shake links",
             Memory {
@@ -110,7 +124,33 @@ fn main() {
                 ..ENGRAVED
             },
         ),
+        (
+            "Engraved ten times less",
+            Memory {
+                engraves: 0.1,
+                ..ENGRAVED
+            },
+        ),
+        (
+            "Engraved ten times less, by surprise",
+            Memory {
+                engraves: 0.1,
+                engraved: Engraved::BySurprise,
+                ..ENGRAVED
+            },
+        ),
         ("Engraved, links born and die", GROWN),
+        (
+            "Engraved, links born, none dies",
+            Memory { dies: 0.0, ..GROWN },
+        ),
+        (
+            "Engraved, 3 links in 4 for life",
+            Memory {
+                born: 0.75,
+                ..ENGRAVED
+            },
+        ),
         (
             "Engraved, 1 link in 8 for life",
             Memory {
@@ -136,7 +176,7 @@ fn main() {
             },
         )
     });
-    let one = [0, 2, 4, 6, 7].map(|row| {
+    let one = [0, 3, 5, 8, 9].map(|row| {
         let (name, memory) = rows[row];
         let phrase = Phrase {
             pushes: By::Senses,

@@ -86,6 +86,8 @@ short list of numbers, and scoring it is a separate function.
 - Try the soup between two real machines (done between two programs on one, [experiment 7](experiments.md)).
 - Play several amibes at once in the same instructions (SIMD), then measure whether a GPU is worth it.
 - Make links that appear and disappear save time. They can ([experiment 20](experiments.md)), but the program still goes through every place where one could be.
+- Test whether strong events should be engraved more deeply, on a land where some meals and harms are far stronger than others. Experiment 20 did not.
+- Grow links where they are useful: so far they are born anywhere.
 - Let genes set how links are born, engraved and erased, instead of strengths tuned by hand.
 - Keep several memories, so that a world that comes back is not learned again.
 
