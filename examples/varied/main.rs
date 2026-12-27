@@ -112,6 +112,17 @@ fn main() {
         },
     ));
 
+    // Doubt evolves too, after alertness and focus.
+    rows.push((
+        "attention and doubt",
+        Some(2),
+        Lineage {
+            world,
+            settings: lineage::DOUBT + 1,
+            ..base
+        },
+    ));
+
     if only < rows.len() {
         rows = vec![rows[only]];
     }
@@ -178,7 +189,7 @@ fn main() {
         for p in 0..parts / shown {
             print!("{:>6.1}", part(&lives, p * shown..(p + 1) * shown));
         }
-        println!("  {each:.0?}");
+        println!("  {each:.1?}");
     };
     let famine = |all: &[Vec<Genes>], lineage: &Lineage| {
         // The usual world otherwise, after 6,000 steps without food.
@@ -198,13 +209,21 @@ fn main() {
         );
         judge("what its ancestors met", &mine, lineage, STEPS);
         let at = |world| Lineage { world, ..*lineage };
+        // One thing reversed, and nothing varies.
+        let alone = |new: usize| World::Varied {
+            varies: [false; 3],
+            reversed: std::array::from_fn(|i| i == new),
+        };
+        let with = |setting: usize, value: f32| {
+            let mut mine = mine.clone();
+            let all = mine.iter_mut().flatten();
+            all.for_each(|genes| genes.settings[setting] = value);
+            mine
+        };
         for new in (0..3).filter(|&m| missing.is_none_or(|missing| missing == m)) {
             let world = match missing {
                 Some(_) => without(new, true),
-                None => World::Varied {
-                    varies: [false; 3],
-                    reversed: std::array::from_fn(|i| i == new),
-                },
+                None => alone(new),
             };
             judge(
                 &format!("never met: {}", CHANGES[new]),
@@ -218,22 +237,34 @@ fn main() {
                 let world = without(new, true);
                 judge("   and the others vary", &mine, &at(world), STEPS);
                 judge("   and the others vary, longer", &mine, &at(world), LONG);
+            } else {
+                // As specialists meet it.
+                let world = alone(new);
+                judge("   and nothing varies", &mine, &at(world), STEPS);
+                judge("   and nothing varies, longer", &mine, &at(world), LONG);
             }
         }
         judge("pushes scrambled", &mine, &at(World::Scrambled), STEPS);
         famine(&mine, lineage);
-        let doubts: &[f32] = match lineage.way.learns && lineage.selected {
-            true => &[0.3, 1.0],
-            false => &[],
+        let learned = lineage.way == BOTH && lineage.selected;
+        let last = missing.map_or(alone(2), |m| without(m, true));
+        if learned {
+            println!("   Without the sketch they inherited:");
+            let mine = with(lineage::STRENGTH - 1, 0.0);
+            judge("what its ancestors met", &mine, lineage, STEPS);
+            judge("the last one never met, longer", &mine, &at(last), LONG);
+            judge("pushes scrambled", &mine, &at(World::Scrambled), STEPS);
+        }
+        let doubts: &[f32] = match lineage.settings {
+            _ if !learned => &[],
+            settings if settings > lineage::DOUBT => &[0.0],
+            _ => &[0.3, 1.0],
         };
         for &doubt in doubts {
-            let mut mine = mine.clone();
-            let all = mine.iter_mut().flatten();
-            all.for_each(|genes| genes.settings[lineage::DOUBT] = doubt);
+            let mine = with(lineage::DOUBT, doubt);
             println!("   With a doubt of {doubt}, set by hand:");
             judge("what its ancestors met", &mine, lineage, STEPS);
-            let new = missing.map_or(World::Turned, |m| without(m, true));
-            judge("the last one never met, longer", &mine, &at(new), LONG);
+            judge("the last one never met, longer", &mine, &at(last), LONG);
             famine(&mine, lineage);
         }
         print!("  ");

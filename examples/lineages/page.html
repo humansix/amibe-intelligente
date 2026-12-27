@@ -172,7 +172,14 @@ function lands() {
 }
 let last = 0;
 function frame(time) { if (playing) clock += Math.min(100, time - last) * .03 * SPEED; last = time; if (data) lands(); requestAnimationFrame(frame); }
-window.lineages = d => { data = d; curves(); };
+window.lineages = d => {
+  const first = !data;
+  data = d;
+  // Open on a world that was run.
+  const run = WORLDS.filter(w => WAYS.some(way => row(w, way)));
+  if (first && run.length && !run.includes(world)) { world = run[0]; texts(); }
+  curves();
+};
 function load() {
   const s = document.createElement("script"); s.src = `${FILE}?${Date.now()}`;
   s.onload = s.onerror = () => { s.remove(); setTimeout(load, 3000); }; document.head.append(s);

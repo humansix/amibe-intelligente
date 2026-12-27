@@ -30,7 +30,7 @@ pub const SETTINGS: [(&str, f32, f32); 11] = [
 pub const LEARNING: usize = 7;
 pub const STRENGTH: usize = 8;
 pub const ATTENTION: usize = 10;
-/// Which one is the doubt. It does not evolve: no ancestor needs it, but it can be set by hand.
+/// Which one is the doubt, the last. It evolves only if all settings do, and can be set by hand.
 pub const DOUBT: usize = 10;
 
 type Links = Vec<[[f32; SIZE]; SIZE]>;
@@ -61,7 +61,7 @@ pub enum World {
     Turned,
     /// Each push goes the way of another, drawn at each life.
     Scrambled,
-    /// There is no food for this many periods, from birth.
+    /// There is no food for this many periods, from birth. A life of the selection is a single period.
     Famine(usize),
     /// The grips, the scents and the pushes, in this order. Those that vary are reversed in one life out of
     /// two: with two of them, four lives whose seeds follow each other meet all four worlds.
@@ -382,6 +382,8 @@ mod tests {
         let links = |told: &Told| told.mover[0].links().to_vec();
         assert_eq!(links(&live(GENES)), genes.sketch[1]);
         assert_ne!(links(&live(BOTH)), genes.sketch[1]);
+        // Nobody hears the nose: it learns nothing.
+        assert_eq!(live(BOTH).nose.links(), genes.sketch[0]);
         let without = |learns| Way {
             sketch: false,
             learns,
@@ -522,8 +524,7 @@ mod tests {
 
     #[test]
     fn four_lives_meet_the_four_worlds_and_the_third_change_is_apart() {
-        let changed = |reversed, seed| {
-            let varies = [true, false, true];
+        let turned = |varies, reversed, seed| {
             let world = World::Varied { varies, reversed };
             let Upset::Changed(changed) = world.upset(seed) else {
                 panic!("something may change");
@@ -535,17 +536,33 @@ mod tests {
             };
             (changed.grips, changed.scents, turned)
         };
+        let changed = |reversed, seed| turned([true, false, true], reversed, seed);
         let met: Vec<_> = (8..12).map(|seed| changed([false; 3], seed)).collect();
         for (grips, turned) in [(false, false), (false, true), (true, false), (true, true)] {
             assert!(met.contains(&(grips, false, turned)));
         }
         assert!((8..12).all(|seed| changed([false, true, false], seed).1));
+        // Grips, scents and pushes, in this order.
+        let first = |seed| turned([true, true, false], [false; 3], seed);
+        assert!((8..12).all(|seed| !first(seed).2));
+        assert!((8..12).any(|seed| first(seed).0) && (8..12).any(|seed| first(seed).1));
+        let never = [false; 3];
+        assert_eq!(turned(never, [true, false, false], 9), (true, false, false));
+        assert_eq!(turned(never, [false, false, true], 9), (false, false, true));
+        for seed in [3, 4] {
+            let Upset::Changed(changed) = World::Scrambled.upset(seed) else {
+                panic!("pushes change");
+            };
+            assert!(!changed.grips && !changed.scents);
+            assert_eq!(changed.pushes, Pushes::Scrambled(seed));
+        }
         assert_eq!(World::Famine(2).upset(1), Upset::Famine(2));
     }
 
     #[test]
     fn the_strength_of_the_sketch_and_attention_reach_the_nerves() {
         let mut genes = Genes::ancestor(&lineage(BOTH).phrase, &mut StdRng::seed_from_u64(7));
+        assert_eq!(genes.settings[7..], [1.0, 0.0, 0.0, 0.0]);
         genes.settings[7..].copy_from_slice(&[0.5, 0.2, 1.5, 0.4]);
         for (part, nerves) in genes
             .born(BOTH, &mut StdRng::seed_from_u64(1))

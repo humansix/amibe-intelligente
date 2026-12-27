@@ -554,23 +554,46 @@ mod tests {
         let [half, whole] = [0.5, 1.0].map(|doubt| after(doubt, false));
         assert!(whole < 0.1 && whole < half && half < 0.5, "{half} {whole}");
         assert!(after(1.0, true) > 0.95);
+        // One step, starving or fed, and with a harm that shakes too.
+        let step = |satiety, reward| {
+            let memory = Memory {
+                doubt: 0.5,
+                ..ENGRAVED
+            };
+            let p = Plasticity {
+                memory,
+                ..PLASTICITY
+            };
+            let mut nerves = Nerves::inborn(p, vec![[[1.0; SIZE]; SIZE]]);
+            nerves.satiety = satiety;
+            nerves.reward(reward);
+            nerves.engraved[0][0][0]
+        };
+        let lost = 0.5 * ENGRAVED.forgetting;
+        assert!((step(0.0, 0.0) - (1.0 - lost)).abs() < 1e-5);
+        assert!(step(1.0, 0.0) > 1.0 - 1e-5);
+        let shaken = 1.0 - ENGRAVED.shaken;
+        assert!((step(0.0, -1.0) - shaken * (1.0 - lost)).abs() < 1e-5);
     }
 
     #[test]
     fn an_alert_body_learns_less_from_a_meal_when_it_is_fed() {
-        let learned = |alert, fed: bool| {
+        let learned = |alert, fed: bool, reward| {
             let p = Plasticity { alert, ..LASTING };
             let mut rng = StdRng::seed_from_u64(12);
             let mut nerves = Nerves::new(p, 1, &mut rng);
             nerves.satiety = f32::from(u8::from(fed));
             let before = nerves.links()[0][2];
             nerves.act(&one_side(), &mut rng);
-            nerves.reward(0.1);
+            nerves.reward(reward);
             let after = nerves.links()[0][2];
             (0..SIZE).map(|i| (after[i] - before[i]).abs()).sum::<f32>()
         };
-        assert_eq!(learned(0.5, false), learned(0.0, false));
-        assert!((learned(0.5, true) / learned(0.0, true) - 0.5).abs() < 1e-3);
+        for reward in [0.1, -0.1] {
+            let learned = |alert, fed| learned(alert, fed, reward);
+            assert_eq!(learned(0.5, false), learned(0.0, false));
+            assert!((learned(0.5, true) / learned(0.0, true) - 0.5).abs() < 1e-3);
+        }
     }
 
     #[test]
@@ -596,6 +619,7 @@ mod tests {
             nerves.traces
         };
         assert_ne!(said(0.0), said(1.0));
+        assert_ne!(said(1.0), said(2.0));
     }
 
     #[test]
