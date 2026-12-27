@@ -1,6 +1,7 @@
 //! Amibe intelligente: artificial life made of actors, without tensors or backpropagation.
 
 pub mod amibe;
+pub mod attention;
 pub mod bodies;
 pub mod body;
 pub mod commons;

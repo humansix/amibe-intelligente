@@ -246,6 +246,25 @@ impl Shore {
         (wrap(b.0 - a.0), wrap(b.1 - a.1))
     }
 
+    /// What each place smells of things that are all alike.
+    pub(crate) fn smell(&self, at: (f32, f32), things: &[(f32, f32)]) -> [f32; SIZE] {
+        let mut smell = [0.0f32; SIZE];
+        let ways: [_; SIZE] =
+            std::array::from_fn(|place| (TAU * place as f32 / SIZE as f32).sin_cos());
+        for &thing in things {
+            let (x, y) = self.toward(at, thing);
+            // Beyond, it is too faint to matter.
+            if x.hypot(y) > RADIUS + 4.0 * self.range {
+                continue;
+            }
+            for ((sin, cos), smell) in ways.iter().zip(&mut smell) {
+                let far = (x - RADIUS * cos).hypot(y - RADIUS * sin);
+                *smell += (-far / self.range).exp();
+            }
+        }
+        smell.map(|smell| smell / (1.0 + smell))
+    }
+
     pub(crate) fn smells(
         &self,
         at: (f32, f32),

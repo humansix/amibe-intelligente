@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amibe attention</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f5f5f3; --surface: #ffffff; --ink: #191919; --soft: #666666; --line: #dddddb;
+  --genes: #257de0; --learning: #f47230; --both: #00b894; --attention: #ee7fac; --food: #6a4ce2; --poison: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #101010; --surface: #191919; --ink: #efefef; --soft: #9c9c9c; --line: #333333;
+    --genes: #338ced; --learning: #e76624; --both: #00a888; --attention: #e24d8b; --food: #9887ef; --poison: #eb6263;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 14px; margin: 0; }
+p { margin: 0; max-width: 80ch; }
+.soft { color: var(--soft); font-size: 13px; }
+header, .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+header { margin-bottom: 8px; }
+button { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; min-height: 36px; cursor: pointer; }
+button[aria-pressed=true] { background: var(--ink); color: var(--surface); }
+:focus-visible { outline: 2px solid var(--genes); outline-offset: 2px; }
+.two, .three { display: grid; gap: 12px; margin-top: 12px; }
+.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.card { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; min-width: 0; }
+canvas { display: block; width: 100%; margin-top: 8px; }
+.curve { height: 260px; }
+.land { aspect-ratio: 1; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; font-size: 13px; color: var(--soft); }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 860px) { .two, .three { grid-template-columns: minmax(0, 1fr); } }
+.pair { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; margin-top: 8px; }
+.pair canvas { margin-top: 0; }
+.bar { display: grid; grid-template-columns: 20px 1fr 40px; gap: 6px; align-items: center; margin-bottom: 7px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--soft); }
+.bar.on { color: var(--ink); font-weight: 600; }
+.bar i { display: block; height: 14px; border-radius: 0 4px 4px 0; background: var(--line); }
+.bar.on i { background: var(--food); }
+input[type=range] { flex: 1 1 240px; accent-color: var(--ink); }
+@media (max-width: 520px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <header><h1 id="title"></h1><button id="language"></button></header>
+  <p id="about"></p>
+  <div class="row" style="margin-top: 14px"><button id="play"></button><div class="row" id="parts" role="group"></div><input type="range" id="time" min="0" value="0"><span class="soft" id="state" role="status"></span></div>
+  <div class="two" id="bodies"></div>
+  <div class="legend" id="marks"></div>
+  <section class="card" style="margin-top: 12px"><h2 id="curvesTitle"></h2><div class="soft" id="axis"></div><canvas class="curve" id="curve"></canvas><div class="tip" id="tip" hidden></div><div class="legend" id="legend"></div></section>
+</main>
+<script>
+const D = /* data */ null;
+const T = {
+  en: {
+    other: "Français", title: "Learning what to smell", play: "Play", pause: "Pause", time: "Moment of the life",
+    about: "A body has 8 senses, and each smells one kind of thing. At any moment one kind only feeds. The body feels which moment it is, but nothing says what to smell then. The bars show how much of each sense gets through. At half-life, everything changes: each moment gets another food.",
+    names: ["With attention", "Listens to all"], parts: ["Birth", "Learned", "All changes", "Later"],
+    state: (s, late) => `step ${s.toLocaleString("en")}${late ? ", foods have changed" : ""}`, meals: n => `${n} meals`,
+    marks: ["the body", "what feeds now", "what does nothing now"], bars: "sense",
+    curves: "What bodies find along a life", axis: "Meals per 1,000 steps. Foods change after the fifth period.",
+    rows: ["Attention", "Listens to all", "Learns each case by rote", "Told what to smell"], period: "Period",
+  },
+  fr: {
+    other: "English", title: "Apprendre quoi sentir", play: "Lire", pause: "Pause", time: "Moment de la vie",
+    about: "Un corps a 8 sens, et chacun sent une sorte de chose. À chaque moment, une seule sorte nourrit. Le corps perçoit quel moment il est, mais rien ne lui dit quoi sentir. Les barres montrent ce qui passe de chaque sens. À mi-vie, tout change : chaque moment reçoit une autre nourriture.",
+    names: ["Avec attention", "Écoute tout"], parts: ["Naissance", "A appris", "Tout change", "Plus tard"],
+    state: (s, late) => `pas ${s.toLocaleString("fr")}${late ? ", les nourritures ont changé" : ""}`, meals: n => `${n} repas`,
+    marks: ["le corps", "ce qui nourrit maintenant", "ce qui ne fait rien maintenant"], bars: "sens",
+    curves: "Ce que trouvent les corps au fil d'une vie", axis: "Repas pour 1 000 pas. Les nourritures changent après la cinquième période.",
+    rows: ["Attention", "Écoute tout", "Apprend chaque cas par cœur", "On lui dit quoi sentir"], period: "Période",
+  },
+};
+const COLORS = ["--both", "--genes", "--learning", "--soft"];
+const $ = id => document.getElementById(id), css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const frames = D.films[0].frames, SIDE = 80, starts = [0, 25500, 29400, 40000].map(s => frames.findIndex(f => f[0] >= s));
+let lang = navigator.language.startsWith("fr") ? "fr" : "en", at = 0, playing = !matchMedia("(prefers-reduced-motion: reduce)").matches, over = null;
+const world = D.films.map(f => ({ next: 0, shown: -1, things: f.start.map(p => p.slice()) }));
+
+// Things where they are at frame n.
+function things(b, n) {
+  const w = world[b], f = D.films[b];
+  if (n < w.shown) { w.next = 0; w.things = f.start.map(p => p.slice()); }
+  while (w.next < f.moves.length && f.moves[w.next][0] <= n) { const [, i, x, y] = f.moves[w.next++]; w.things[i] = [x, y]; }
+  w.shown = n;
+  return w.things;
+}
+function texts() {
+  const t = T[lang];
+  document.documentElement.lang = lang;
+  $("language").textContent = t.other; $("title").textContent = document.title = t.title; $("about").textContent = t.about;
+  $("time").setAttribute("aria-label", t.time); $("play").textContent = playing ? t.pause : t.play;
+  $("parts").innerHTML = t.parts.map((p, i) => `<button data-p="${i}">${p}</button>`).join("");
+  document.querySelectorAll("#parts button").forEach(b => b.onclick = () => { at = starts[b.dataset.p]; draw(); });
+  $("bodies").innerHTML = t.names.map((n, b) => `<section class="card"><div class="row"><h2>${n}</h2><span class="soft" data-m></span></div><div class="pair"><canvas class="land"></canvas><div>${[...Array(8)].map((_, i) => `<div class="bar"><span>${i + 1}</span><span><i></i></span><span></span></div>`).join("")}</div></div></section>`).join("");
+  const dot = (c, l, r) => `<span><span class="dot" style="background:${r ? "transparent" : `var(${c})`};${r ? `border:2px solid var(${c})` : ""}"></span>${l}</span>`;
+  $("marks").innerHTML = dot("--ink", t.marks[0], true) + dot("--food", t.marks[1]) + dot("--line", t.marks[2]);
+  $("curvesTitle").textContent = t.curves; $("axis").textContent = t.axis;
+  $("legend").innerHTML = t.rows.map((r, i) => dot(COLORS[i], r)).join("");
+  draw(); curves();
+}
+function sized(canvas) {
+  const d = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * d) || canvas.height !== Math.round(h * d)) { canvas.width = Math.round(w * d); canvas.height = Math.round(h * d); }
+  const c = canvas.getContext("2d"); c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h);
+  return [c, w, h];
+}
+function draw() {
+  const t = T[lang], n = Math.min(Math.floor(at), frames.length - 1);
+  $("time").max = frames.length - 1; $("time").value = n;
+  $("state").textContent = t.state(frames[n][0], frames[n][0] >= D.half);
+  document.querySelectorAll("#bodies section").forEach((card, b) => {
+    const f = D.films[b].frames[n], [, x, y, feeds, meals] = f, all = things(b, n), each = all.length / 8;
+    card.querySelector("[data-m]").textContent = t.meals(meals);
+    const [c, w] = sized(card.querySelector("canvas")), k = w / SIDE;
+    all.forEach((p, i) => { const on = Math.floor(i / each) === feeds; c.fillStyle = css(on ? "--food" : "--line"); c.beginPath(); c.arc(p[0] * k, p[1] * k, on ? 6 : 4, 0, 7); c.fill(); });
+    c.strokeStyle = css("--soft"); c.lineWidth = 1.5; c.beginPath();
+    for (let i = Math.max(0, n - 40); i <= n; i++) {
+      const p = D.films[b].frames[i], q = D.films[b].frames[i - 1];
+      if (i === Math.max(0, n - 40) || Math.hypot(p[1] - q[1], p[2] - q[2]) > 10) c.moveTo(p[1] * k, p[2] * k); else c.lineTo(p[1] * k, p[2] * k);
+    }
+    c.stroke();
+    c.strokeStyle = css("--ink"); c.lineWidth = 2.5; c.beginPath(); c.arc(x * k, y * k, 3 * k, 0, 7); c.stroke();
+    card.querySelectorAll(".bar").forEach((bar, i) => {
+      const open = f[5 + i];
+      bar.classList.toggle("on", i === feeds);
+      bar.querySelector("i").style.width = Math.max(open, 1) + "%"; bar.lastChild.textContent = open + "%";
+    });
+  });
+}
+function curves() {
+  const [c, w, h] = sized($("curve")), left = 28, bottom = h - 22, top = 8, max = Math.ceil(Math.max(...D.curves.flat()) / 5) * 5;
+  const X = p => left + (w - left - 12) * p / 9, Y = v => bottom - (bottom - top) * Math.max(v, 0) / max;
+  c.font = "12px system-ui"; c.fillStyle = css("--soft"); c.strokeStyle = css("--line"); c.lineWidth = 1;
+  for (let v = 0; v <= max; v += 5) { c.beginPath(); c.moveTo(left, Y(v)); c.lineTo(w - 12, Y(v)); c.stroke(); c.textAlign = "right"; c.fillText(v, left - 6, Y(v) + 4); }
+  c.textAlign = "center"; for (let p = 0; p < 10; p++) c.fillText(p + 1, X(p), h - 5);
+  c.setLineDash([4, 4]); c.strokeStyle = css("--soft"); c.beginPath(); c.moveTo(X(4.5), top); c.lineTo(X(4.5), bottom); c.stroke();
+  D.curves.forEach((row, i) => { c.setLineDash(i === 3 ? [6, 4] : []); c.strokeStyle = css(COLORS[i]); c.lineWidth = 2; c.beginPath(); row.forEach((v, p) => p ? c.lineTo(X(p), Y(v)) : c.moveTo(X(p), Y(v))); c.stroke(); });
+  c.setLineDash([]);
+  const tip = $("tip"); tip.hidden = over === null;
+  if (over !== null) {
+    c.strokeStyle = css("--soft"); c.lineWidth = 1; c.beginPath(); c.moveTo(X(over), top); c.lineTo(X(over), bottom); c.stroke();
+    tip.innerHTML = `${T[lang].period} ${over + 1}<br>` + T[lang].rows.map((r, i) => `<span class="dot" style="background:var(${COLORS[i]})"></span>${r} ${D.curves[i][over].toFixed(1)}`).join("<br>");
+    tip.style.top = "60px"; tip.style.left = Math.min(X(over) + 20, w - tip.offsetWidth) + "px";
+  }
+}
+$("curve").onpointermove = e => { const w = $("curve").clientWidth; over = Math.max(0, Math.min(9, Math.round((e.offsetX - 28) / (w - 40) * 9))); curves(); };
+$("curve").onpointerleave = () => { over = null; curves(); };
+$("language").onclick = () => { lang = lang === "en" ? "fr" : "en"; texts(); };
+$("play").onclick = () => { playing = !playing; $("play").textContent = playing ? T[lang].pause : T[lang].play; };
+$("time").oninput = e => { at = +e.target.value; draw(); };
+addEventListener("resize", () => { draw(); curves(); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { draw(); curves(); });
+let last = 0;
+requestAnimationFrame(function tick(now) {
+  if (playing) { at = (at + Math.min(now - last, 100) * 0.03) % frames.length; draw(); }
+  last = now; requestAnimationFrame(tick);
+});
+texts();
+</script>
+</body>
+</html>

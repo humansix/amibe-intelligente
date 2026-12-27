@@ -2230,3 +2230,59 @@ About 30 minutes on 18 cores. While it runs, `target/varied.html` shows the curv
 ```sh
 cargo run --release --example varied
 ```
+
+## 23. Can a body learn which of its senses to listen to?
+
+*Run on 28 December 2026.*
+
+### Question
+
+Experiment 22 had a simple attention: the strongest sense is felt more. Nothing learned what to attend to. In a language model, what counts
+depends on the situation, and that is learned. Can a body with many senses learn it too, with local changes only, and is it worth it?
+
+### Setup
+
+One cell on the land of experiment 17, for 60,000 steps. It has 8 senses, and each smells one kind of thing. There are 4 things of each kind.
+**At any moment one kind only feeds** (worth 1), and the others do nothing. There are 4 kinds of moments. Each lasts 500 steps, and
+the next one is drawn at random. The body feels which moment it is, but nothing says what to smell then. **At half-life all changes**: no
+moment keeps its food.
+
+**The gate.** Each kind of moment has a link to each sense. All senses go through one set of links that push, each more or less
+according to its link: the one with the strongest link whole, the others less (by the exponential of the difference). At birth all are equal, and the body hears everything. When a reward spreads through the
+body, the senses that smelled more than usual just before it get a stronger link from the present moment. Hunger fades these links. No error is computed or
+sent back. What is given: that senses may be let through more or less, and that a smell present before a reward is what to listen to. What is learned: which
+sense, in which moment, what it takes to walk towards it, and all again after the change.
+
+It is like the attention of language models in that the situation decides what counts, and that all senses share the links that follow. It is far simpler: one
+table from moments to senses, no comparison between things, no layers.
+
+| Compared with | |
+|---|---|
+| All, mixed | The same body without a gate: all senses at once |
+| All, own links | Each sense has its own links that push. It does not feel the moment |
+| By rote | Its own links for each sense in each moment: it can learn everything, case by case |
+| Told what to smell | A perfect gate, given by hand: the ceiling |
+| Attention, no moment | The gate does not feel the moment |
+| Attention, misled | Rewards reach the gate 200 steps late |
+| Some, or one, by trial | The gate opens to senses drawn by chance, and a reward keeps what was tried. One was my first idea |
+| Attention, long memory | The gate remembers smells four times longer |
+
+Settings were chosen on practice seeds from 780000 to 782015. The gate keeps the same ones everywhere, the best over five meadows.
+The rivals without a gate have the best of four rates in each meadow. Gates by trial had fewer settings tried in the final form.
+
+Other meadows: 16 and 32 senses; 16 senses and 16 kinds of moments; **uneven** senses, some up to 4 times stronger and others 4 times weaker; **others harm**
+(-0.3 each); **late rewards**, 10 steps after the thing is reached; **short moments** of 100 steps.
+
+### Predictions
+
+Written before the official seeds, after the practices, except the last one: short moments were never tried. Worth per 1,000 steps, over a whole life unless said.
+
+1. With 8 senses, attention does better than all bodies that are not told, by at least 6, and is less than 3 below the one that is told.
+2. With 32 senses it still gets at least 15, when all senses mixed fall under half of what they give with 8.
+3. With 16 senses and 16 moments it does better than by rote by at least 10, with 100 times fewer links or almost (400 against 36,864).
+4. When all changes, it loses at least 7 in the period that follows. In periods 9 and 10 it is less than 2 below what it was in periods 4 and 5.
+5. Without the moment, or misled, it loses at least 8.
+6. With late rewards it does worse than by rote. A longer memory gains at least 3, but stays at least 5 below the body that is told.
+7. With uneven senses, and when others harm, it does better than all bodies that are not told, by at least 2. When others harm it stays at least 4 below
+   the one that is told.
+8. With short moments it does better than all bodies that are not told, by at least 5.
