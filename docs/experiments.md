@@ -2107,7 +2107,7 @@ Alertness and focus start at zero, in lineages apart ("attention"). Another line
 
 **Doubt** was added after the practice. A body whose instinct is wrong may flee everything: no meal, no harm, nothing to learn from, and
 nothing erases what is engraved. With doubt, a long hunger wears away instinct itself. It is set by hand on the bodies of the last
-generation, and no lineage evolved with it. Its likely price is tested too: a body born in a famine of 6,000 steps, then in the usual world.
+generation, and no lineage of the predictions evolved with it (one did later, see the controls). Its likely price is tested too: a body born in a famine of 6,000 steps, then in the usual world.
 
 ### Predictions
 
@@ -2142,8 +2142,35 @@ Written before the official seeds, after practices of 2 to 4 lineages per row (s
 | Specialists, in the worlds of the lineage whose scents never vary | 32.7 ±1.3 | 1.0 ±2.6 | 11.0 ±2.4 | 30% | 7.7 ±1.5 |
 | Specialists, in the worlds of the lineage whose pushes never vary | 32.7 ±1.3 | 0.6 ±0.6 | 6.6 ±2.6 | 38% | 7.7 ±1.5 |
 
-In those worlds the two other things vary too. Before one reversal alone, specialists reach 32.3 ±1.5 over 36,000 steps for the grips, 20.9 ±4.2 for
-the scents and 10.8 ±4.9 for the pushes.
+### Controls added afterwards
+
+A review asked for these. They use the bodies of the same official seeds, and had no prediction. The rows of specialists in the worlds of others,
+above, were added afterwards too.
+
+**One change alone.** In the worlds of the varied lineages, specialists meet up to three things new to them, and the varied lineages one. Here
+one thing is reversed and nothing varies, over 36,000 steps:
+
+| Reversed alone | Specialists | Lineages for whom it never varied | Difference, by lineage |
+|---|---|---|---|
+| Grips | 32.3 ±1.5 | 25.4 ±1.2 | -6.9 ±2.3 |
+| Scents | 20.9 ±4.2 | 25.9 ±1.0 | +5.1 ±4.1 |
+| Pushes | 10.8 ±4.9 | 1.5 ±1.8 | -9.3 ±4.8 |
+
+**Without the sketch.** The same bodies, but their inherited links are set to 0 at birth. They keep how they learn. The new change is the one of the
+first table, and pushes reversed alone for specialists.
+
+| Lineage | Worlds of its ancestors: with, without | New, 36,000 steps: with, without | Pushes scrambled: with, without |
+|---|---|---|---|
+| Both, grips never vary | 19.3, 16.2 | 25.2, 27.3 | 14.1, 15.7 |
+| Both, scents never vary | 17.0, 16.8 | 25.8, 26.6 | 13.4, 16.5 |
+| Both, pushes never vary | 24.1, 15.8 | 1.5, 27.9 | 9.2, 15.8 |
+| Specialists | 32.7, 11.8 | 10.8, 26.9 | 7.7, 11.9 |
+
+**Doubt that evolves.** In one more lineage doubt evolves from 0, with alertness and focus, and pushes never vary. It ends at 0.22 ±0.09. Before
+reversed pushes these bodies reach 14.5 ±3.9 over 36,000 steps (13 lives in 100 with fewer than 10 events), and 1.4 ±1.3 with their doubt set back
+to 0. It changes nothing in the worlds of their ancestors (23.7 both ways).
+
+### Doubt
 
 With doubt set by hand on the same bodies ("new" for specialists is pushes reversed alone):
 
@@ -2156,33 +2183,40 @@ With doubt set by hand on the same bodies ("new" for specialists is pushes rever
 | | 0.3 | 23.8 ±0.7 | 17.5 ±3.9 | 5% | 3.7 ±0.7 |
 | | 1 | 23.9 ±0.8 | 21.6 ±2.6 | 3% | 3.3 ±0.8 |
 | Specialists | 0 | 32.7 ±1.3 | 10.8 ±4.9 | 14% | 8.3 ±3.3 |
-| | 0.3 | 32.7 ±1.3 | 15.8 ±4.9 | 7% | 5.3 ±2.9 |
-| | 1 | 32.6 ±1.3 | 17.1 ±5.4 | 7% | 4.0 ±3.2 |
+| | 0.3 | 32.7 ±1.3 | 15.9 ±5.0 | 7% | 5.3 ±2.9 |
+| | 1 | 32.6 ±1.3 | 17.2 ±5.7 | 7% | 4.0 ±3.2 |
 
-The rows of specialists in the worlds of others were added after the official run, on the same bodies, with no prediction. Six predictions of eight hold (1, 2, 3, 5, 6 and 7). Two fail:
+### Predictions checked
+
+Six predictions of eight hold (1, 2, 3, 5, 6 and 7). Two fail:
 
 - **Prediction 4**: specialists do best at home (32.7), but by 8.6 only over the lineages whose pushes never vary (24.1), not 10.
 - **Prediction 8**: born in a famine, specialists with a doubt of 1 lose 4.3, not 5. The price of doubt is there, smaller than I thought.
 
 What this shows:
 
-- **Varied lives make bodies that cope with a change none of their ancestors met**, when that change is in the grips or the scents. They
-  reach about 25 over 36,000 steps, where specialists reach 15.8 and 11.0 in the same worlds. They also do better before scrambled pushes
-  (14.1 and 13.4 against 7.7). Before one reversal alone, specialists cope too, and with the grips very well: they keep the rest of their instinct.
-- **But learning only does as well or better before something new**: 26.2 over 36,000 steps, and 16.4 before scrambled pushes, the best of
-  all. What varied lives select is mostly to rely less on instinct. Instinct pays for what stays the same: when pushes never vary, both is
-  worth 24.1 and learning only 16.3.
+- **Lineages that lived varied changes still learn when a third thing changes**, if it is the grips or the scents: about 25 over 36,000 steps.
+  Specialists reach 15.8 and 11.0 in the same worlds, but there they also meet the two other changes, which the varied ancestors knew. One change
+  alone gives no rule: specialists do better before reversed grips, less well before reversed scents. So this does not show that varied
+  lives prepare for what is new in general.
+- **What copes with the new is learning, not the sketch.** Without it, all these bodies do at least as well before the new change and before
+  scrambled pushes. Learning only does well there too (26.2, and 16.4 before scrambled pushes). The sketch pays for what stays
+  the same: it brings 21 to specialists at home, 8 when pushes never vary, 3 when grips never vary and nothing measurable when scents never vary.
 - **A sure instinct can be a trap.** When pushes never varied and are reversed, 86 lives in 100 meet almost nothing in 36,000 steps. These bodies
-  do not learn badly: nothing happens to them that they could learn from. Varied lives make it worse here: specialists reach 6.6 in the same worlds.
-- **Doubt opens the trap**: from 1.5 to 15.9, and it costs nothing measurable in the worlds of the ancestors. No lineage could have been selected
-  for it on this land: none ever needed it. Its price shows in specialists born in a famine (8.3 without, 4.0 with), who lose an instinct that was right.
-- **Attention brings little**: 1.5 and 2.3 more in the worlds of the ancestors where pushes vary, nothing where they do not, nothing in the new worlds
-  over 36,000 steps. Focus ends between 0.2 and 0.6, no higher than with parents drawn at random (0.66 ±0.29), and alertness near 0.1.
+  do not learn badly: without their sketch, they reach 27.9.
+- **Doubt opens the trap for most of these bodies**: from 1.5 to 15.9, and it costs nothing measurable in the worlds of their ancestors, nor in a famine.
+  It only undoes part of the harm: having no sketch does better. It helps specialists less surely (from 10.8 to 17.2), and they are the ones who pay
+  when born in a famine (8.3 without, 4.0 with, a difference of 4.3 ±3.7 by lineage): they lose an instinct that was right.
+- **Doubt can appear by itself**, enough to open the trap. In the worlds of the ancestors it changes nothing measurable, so this may be drift
+  rather than selection: no lineage with doubt and parents drawn at random was run to tell.
+- **Attention brings little**: 1.6 ±1.5 and 2.3 ±0.4 more in the worlds of the ancestors where pushes vary, nothing where they do not, and
+  nothing in the new worlds over 36,000 steps. With a doubt of 1, bodies with attention do better before reversed pushes (21.6 against 15.9), which was
+  not predicted: a lead, not a result. Focus ends between 0.2 and 0.6, no higher than with parents drawn at random (0.66 ±0.29), and alertness near 0.1.
 
 ### What this does not show
 
 - That a body can face anything. The new change is one of three I chose, close to the others: reversing something.
-- That doubt suits all bodies: one lineage in 8 stays at 5, and its strength is mine.
+- That doubt suits all bodies: one lineage in 8 stays under 5, and its strength is mine.
 - That attention is useless. This one only makes the strongest sense stronger. It does not learn what to attend to, and there are only three kinds of
   things to sense.
 - That the same holds for bodies of several cells, which learn more slowly.
@@ -2190,7 +2224,7 @@ What this shows:
 
 ### Run it again
 
-About 40 minutes on 18 cores. While it runs, `target/varied.html` shows the curves, and bodies in the worlds that are new to them.
+About 30 minutes on 18 cores. While it runs, `target/varied.html` shows the curves, and bodies in the worlds that are new to them.
 
 ```sh
 cargo run --release --example varied
