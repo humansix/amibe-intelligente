@@ -8,11 +8,11 @@ use rand::{RngExt, SeedableRng, rngs::StdRng};
 use crate::engine::SIZE;
 use crate::gestures::Shore;
 use crate::nerves::{ENGRAVED, Memory, Nerves, PLASTICITY, Plasticity};
-use crate::phrase::{GRIP, Phrase, Scene, Told, Upset};
+use crate::phrase::{Changed, GRIP, Phrase, Pushes, Scene, Told, Upset};
 use crate::talk::TOGETHER;
 
 /// What sets how links learn: name, minimum and maximum.
-pub const SETTINGS: [(&str, f32, f32); 7] = [
+pub const SETTINGS: [(&str, f32, f32); 11] = [
     ("rate", 0.0, 8.0),
     ("trace", 0.0, 0.98),
     ("grip rate", 0.0, 8.0),
@@ -20,7 +20,18 @@ pub const SETTINGS: [(&str, f32, f32); 7] = [
     ("forgetting", 0.0, 0.004),
     ("engraves", 0.0, 1.0),
     ("shaken", 0.0, 1.0),
+    // Links at birth are those of the sketch times this.
+    ("strength", 0.0, 1.0),
+    ("alert", 0.0, 1.0),
+    ("focus", 0.0, 3.0),
+    ("doubt", 0.0, 1.0),
 ];
+/// How many of them evolve: learning only, then the strength of the sketch too, then attention too.
+pub const LEARNING: usize = 7;
+pub const STRENGTH: usize = 8;
+pub const ATTENTION: usize = 10;
+/// Which one is the doubt, the last. It evolves only if all settings do, and can be set by hand.
+pub const DOUBT: usize = 10;
 
 type Links = Vec<[[f32; SIZE]; SIZE]>;
 
@@ -48,6 +59,50 @@ pub enum World {
     Drawn,
     /// Each push goes the opposite way.
     Turned,
+    /// Each push goes the way of another, drawn at each life.
+    Scrambled,
+    /// There is no food for this many periods, from birth. A life of the selection is a single period.
+    Famine(usize),
+    /// The grips, the scents and the pushes, in this order. Those that vary are reversed in one life out of
+    /// two: with two of them, four lives whose seeds follow each other meet all four worlds.
+    Varied {
+        varies: [bool; 3],
+        /// Reversed in all lives.
+        reversed: [bool; 3],
+    },
+}
+
+impl World {
+    /// What differs from the usual world in the life of this seed.
+    pub fn upset(self, seed: u64) -> Upset {
+        match self {
+            World::Drawn if seed.is_multiple_of(2) => Upset::Swapped,
+            World::Turned => Upset::Turned,
+            World::Famine(long) => Upset::Famine(long),
+            World::Scrambled => Upset::Changed(Changed {
+                grips: false,
+                scents: false,
+                pushes: Pushes::Scrambled(seed),
+            }),
+            World::Varied { varies, reversed } => {
+                let mut left = seed;
+                let [grips, scents, pushes] = std::array::from_fn(|i| {
+                    if !varies[i] {
+                        return reversed[i];
+                    }
+                    let odd = !left.is_multiple_of(2);
+                    left /= 2;
+                    odd
+                });
+                Upset::Changed(Changed {
+                    grips,
+                    scents,
+                    pushes: Pushes::Turned(if pushes { SIZE / 2 } else { 0 }),
+                })
+            }
+            World::Stable | World::Drawn => Upset::Nothing,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -66,6 +121,8 @@ pub struct Lineage {
     pub mutation: f32,
     /// Spread of a mutation of a setting, as a share of its range.
     pub shift: f32,
+    /// How many settings evolve, the first ones. The others stay those of the ancestor.
+    pub settings: usize,
     /// If not, parents are drawn at random.
     pub selected: bool,
 }
@@ -95,6 +152,10 @@ impl Genes {
                 ENGRAVED.forgetting,
                 ENGRAVED.engraves,
                 ENGRAVED.shaken,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
             ],
             sketch,
         }
@@ -103,7 +164,7 @@ impl Genes {
     /// Each compound takes all the links it receives from one parent or the other.
     fn child(&self, other: &Self, lineage: &Lineage, rng: &mut StdRng) -> Self {
         let mut child = self.clone();
-        for (i, (_, min, max)) in SETTINGS.into_iter().enumerate() {
+        for (i, (_, min, max)) in SETTINGS.into_iter().enumerate().take(lineage.settings) {
             if rng.random() {
                 child.settings[i] = other.settings[i];
             }
@@ -137,17 +198,24 @@ impl Genes {
             forgetting,
             engraves,
             shaken,
+            strength,
+            alert,
+            focus,
+            doubt,
         ] = self.settings;
         let kept = f32::from(way.learns);
         let memory = Memory {
             forgetting: kept * forgetting,
             engraves: kept * engraves,
             shaken: kept * shaken,
+            doubt,
             ..ENGRAVED
         };
         let with = |rate: f32, trace| Plasticity {
             rate: kept * rate,
             trace,
+            alert,
+            focus,
             memory,
             ..PLASTICITY
         };
@@ -157,7 +225,13 @@ impl Genes {
             with(grip_rate, grip_trace),
         ];
         std::array::from_fn(|i| match way.sketch {
-            true => Nerves::inborn(plasticities[i], self.sketch[i].clone()),
+            true => {
+                let mut links = self.sketch[i].clone();
+                for link in links.iter_mut().flatten().flatten() {
+                    *link *= strength;
+                }
+                Nerves::inborn(plasticities[i], links)
+            }
             false => Nerves::new(plasticities[i], self.sketch[i].len(), rng),
         })
     }
@@ -171,11 +245,7 @@ impl Genes {
         (periods, period): (usize, usize),
         watch: impl FnMut(Scene),
     ) -> Told {
-        let upset = match lineage.world {
-            World::Drawn if seed.is_multiple_of(2) => Upset::Swapped,
-            World::Turned => Upset::Turned,
-            World::Stable | World::Drawn => Upset::Nothing,
-        };
+        let upset = lineage.world.upset(seed);
         let phrase = Phrase {
             upset,
             ..lineage.phrase
@@ -277,6 +347,7 @@ mod tests {
             mutates: 0.03,
             mutation: 2.0,
             shift: 0.03,
+            settings: LEARNING,
             selected: true,
         }
     }
@@ -311,6 +382,8 @@ mod tests {
         let links = |told: &Told| told.mover[0].links().to_vec();
         assert_eq!(links(&live(GENES)), genes.sketch[1]);
         assert_ne!(links(&live(BOTH)), genes.sketch[1]);
+        // Nobody hears the nose: it learns nothing.
+        assert_eq!(live(BOTH).nose.links(), genes.sketch[0]);
         let without = |learns| Way {
             sketch: false,
             learns,
@@ -402,7 +475,7 @@ mod tests {
         let lineage = lineage(BOTH);
         let mut rng = StdRng::seed_from_u64(5);
         let mut genes = Genes::ancestor(&lineage.phrase, &mut rng);
-        genes.settings = [1.0, 0.1, 2.0, 0.2, 0.003, 0.4, 0.6];
+        genes.settings = [1.0, 0.1, 2.0, 0.2, 0.003, 0.4, 0.6, 1.0, 0.0, 0.0, 0.0];
         let seen = |way, rng: &mut StdRng| {
             genes.born(way, rng).map(|nerves| {
                 let p = nerves.plasticity();
@@ -447,6 +520,67 @@ mod tests {
         let mut worths = Vec::new();
         same.run(&shore(), 1, 4, |_, worth| worths.push(worth));
         assert!(worths[1..].iter().any(|worth| *worth != worths[0]));
+    }
+
+    #[test]
+    fn four_lives_meet_the_four_worlds_and_the_third_change_is_apart() {
+        let turned = |varies, reversed, seed| {
+            let world = World::Varied { varies, reversed };
+            let Upset::Changed(changed) = world.upset(seed) else {
+                panic!("something may change");
+            };
+            let turned = match changed.pushes {
+                Pushes::Turned(6) => true,
+                Pushes::Turned(0) => false,
+                other => panic!("{other:?}"),
+            };
+            (changed.grips, changed.scents, turned)
+        };
+        let changed = |reversed, seed| turned([true, false, true], reversed, seed);
+        let met: Vec<_> = (8..12).map(|seed| changed([false; 3], seed)).collect();
+        for (grips, turned) in [(false, false), (false, true), (true, false), (true, true)] {
+            assert!(met.contains(&(grips, false, turned)));
+        }
+        assert!((8..12).all(|seed| changed([false, true, false], seed).1));
+        // Grips, scents and pushes, in this order.
+        let first = |seed| turned([true, true, false], [false; 3], seed);
+        assert!((8..12).all(|seed| !first(seed).2));
+        assert!((8..12).any(|seed| first(seed).0) && (8..12).any(|seed| first(seed).1));
+        let never = [false; 3];
+        assert_eq!(turned(never, [true, false, false], 9), (true, false, false));
+        assert_eq!(turned(never, [false, false, true], 9), (false, false, true));
+        for seed in [3, 4] {
+            let Upset::Changed(changed) = World::Scrambled.upset(seed) else {
+                panic!("pushes change");
+            };
+            assert!(!changed.grips && !changed.scents);
+            assert_eq!(changed.pushes, Pushes::Scrambled(seed));
+        }
+        assert_eq!(World::Famine(2).upset(1), Upset::Famine(2));
+    }
+
+    #[test]
+    fn the_strength_of_the_sketch_and_attention_reach_the_nerves() {
+        let mut genes = Genes::ancestor(&lineage(BOTH).phrase, &mut StdRng::seed_from_u64(7));
+        assert_eq!(genes.settings[7..], [1.0, 0.0, 0.0, 0.0]);
+        genes.settings[7..].copy_from_slice(&[0.5, 0.2, 1.5, 0.4]);
+        for (part, nerves) in genes
+            .born(BOTH, &mut StdRng::seed_from_u64(1))
+            .iter()
+            .enumerate()
+        {
+            assert_eq!(nerves.links()[0][1][2], 0.5 * genes.sketch[part][0][1][2]);
+            let p = nerves.plasticity();
+            assert_eq!([p.alert, p.focus, p.memory.doubt], [0.2, 1.5, 0.4]);
+        }
+        let few = Lineage {
+            settings: STRENGTH,
+            shift: 0.1,
+            ..lineage(BOTH)
+        };
+        let child = genes.child(&genes, &few, &mut StdRng::seed_from_u64(2));
+        assert_ne!(child.settings[..STRENGTH], genes.settings[..STRENGTH]);
+        assert_eq!(child.settings[STRENGTH..], genes.settings[STRENGTH..]);
     }
 
     #[test]

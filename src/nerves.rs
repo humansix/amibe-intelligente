@@ -25,6 +25,11 @@ pub struct Plasticity {
     /// Links start at random between minus this and this.
     pub newborn: f32,
     pub strongest: f32,
+    /// Share of the rate that a body loses when it has just eaten well: one that fails learns faster.
+    pub alert: f32,
+    /// How much the kinds of things sensed compete: the most striking one is felt more, the others less. All
+    /// are felt alike if 0.
+    pub focus: f32,
     pub memory: Memory,
 }
 
@@ -53,6 +58,8 @@ pub struct Memory {
     /// Share of what is engraved lost when a starving amibe is harmed. Of the links themselves if nothing is
     /// ever engraved.
     pub shaken: f32,
+    /// Share of forgetting that also reaches what is engraved: a long hunger makes instinct itself doubtful.
+    pub doubt: f32,
     /// Share of the links that exist at birth.
     pub born: f32,
     /// Links born at each meal or harm, anywhere, for a starving amibe. One that has just eaten grows none.
@@ -69,6 +76,7 @@ pub const FADING: Memory = Memory {
     engraves: 0.0,
     engraved: Engraved::AtMeals,
     shaken: 0.0,
+    doubt: 0.0,
     born: 1.0,
     sprouts: 0.0,
     dies: 0.0,
@@ -95,8 +103,24 @@ pub const PLASTICITY: Plasticity = Plasticity {
     satiety: 0.999,
     newborn: 0.3,
     strongest: 8.0,
+    alert: 0.0,
+    focus: 0.0,
     memory: FADING,
 };
+
+/// Each kind is felt by its share of what stands out, to this power. The mean of these weights is 1.
+fn focus(felt: &mut Senses, power: f32) {
+    let strengths: Vec<f32> = felt
+        .iter()
+        .map(|felt| felt.iter().map(|one| one.abs()).sum::<f32>().powf(power))
+        .collect();
+    let mean = strengths.iter().sum::<f32>() / felt.len() as f32;
+    if mean > 0.0 {
+        for (felt, strength) in felt.iter_mut().zip(strengths) {
+            felt.iter_mut().for_each(|one| *one *= strength / mean);
+        }
+    }
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Nerves {
@@ -156,13 +180,16 @@ impl Nerves {
     pub fn act(&mut self, senses: &[[f32; SIZE]], rng: &mut StdRng) -> [bool; SIZE] {
         let mut received = [0.0f32; SIZE];
         // Each kind also spreads through the amibe and holds back what all the compounds sense alike.
-        let felt: Senses = senses
+        let mut felt: Senses = senses
             .iter()
             .map(|sensed| {
                 let common = sensed.iter().sum::<f32>() / SIZE as f32;
                 sensed.map(|one| one - common)
             })
             .collect();
+        if self.p.focus > 0.0 {
+            focus(&mut felt, self.p.focus);
+        }
         for (links, felt) in self.links.iter().zip(&felt) {
             for (links, felt) in links.iter().zip(felt) {
                 for (received, link) in received.iter_mut().zip(links) {
@@ -228,7 +255,7 @@ impl Nerves {
         if reward != 0.0 {
             self.usual += USUAL * (reward - self.usual);
         }
-        let taught = self.p.rate * reward;
+        let taught = self.p.rate * (1.0 - self.p.alert * (1.0 - hunger)) * reward;
         let strongest = self.p.strongest;
         let traces = self.traces.iter().flatten();
         let engraved = self.engraved.iter_mut().flatten();
@@ -240,6 +267,7 @@ impl Nerves {
                 links[i] = (faded + taught * traces[i]).max(-strongest).min(strongest);
             }
             if memory.engraves > 0.0 {
+                let left = left * (1.0 - memory.doubt * (1.0 - kept));
                 if engraves == 0.0 && left == 1.0 {
                     continue;
                 }
@@ -506,6 +534,92 @@ mod tests {
         nerves.traces = vec![[[3.0; SIZE]; SIZE]];
         nerves.reward(1.0);
         assert_eq!(nerves.engraved, nerves.links);
+    }
+
+    #[test]
+    fn a_long_hunger_reaches_what_is_engraved_only_if_the_body_doubts() {
+        let after = |doubt, meals: bool| {
+            let memory = Memory { doubt, ..ENGRAVED };
+            let p = Plasticity {
+                memory,
+                ..PLASTICITY
+            };
+            let mut nerves = Nerves::inborn(p, vec![[[1.0; SIZE]; SIZE]]);
+            for step in 0..5_000 {
+                nerves.reward(f32::from(u8::from(meals && step % 10 == 0)));
+            }
+            nerves.links()[0][0][0]
+        };
+        assert_eq!(after(0.0, false), 1.0);
+        let [half, whole] = [0.5, 1.0].map(|doubt| after(doubt, false));
+        assert!(whole < 0.1 && whole < half && half < 0.5, "{half} {whole}");
+        assert!(after(1.0, true) > 0.95);
+        // One step, starving or fed, and with a harm that shakes too.
+        let step = |satiety, reward| {
+            let memory = Memory {
+                doubt: 0.5,
+                ..ENGRAVED
+            };
+            let p = Plasticity {
+                memory,
+                ..PLASTICITY
+            };
+            let mut nerves = Nerves::inborn(p, vec![[[1.0; SIZE]; SIZE]]);
+            nerves.satiety = satiety;
+            nerves.reward(reward);
+            nerves.engraved[0][0][0]
+        };
+        let lost = 0.5 * ENGRAVED.forgetting;
+        assert!((step(0.0, 0.0) - (1.0 - lost)).abs() < 1e-5);
+        assert!(step(1.0, 0.0) > 1.0 - 1e-5);
+        let shaken = 1.0 - ENGRAVED.shaken;
+        assert!((step(0.0, -1.0) - shaken * (1.0 - lost)).abs() < 1e-5);
+    }
+
+    #[test]
+    fn an_alert_body_learns_less_from_a_meal_when_it_is_fed() {
+        let learned = |alert, fed: bool, reward| {
+            let p = Plasticity { alert, ..LASTING };
+            let mut rng = StdRng::seed_from_u64(12);
+            let mut nerves = Nerves::new(p, 1, &mut rng);
+            nerves.satiety = f32::from(u8::from(fed));
+            let before = nerves.links()[0][2];
+            nerves.act(&one_side(), &mut rng);
+            nerves.reward(reward);
+            let after = nerves.links()[0][2];
+            (0..SIZE).map(|i| (after[i] - before[i]).abs()).sum::<f32>()
+        };
+        for reward in [0.1, -0.1] {
+            let learned = |alert, fed| learned(alert, fed, reward);
+            assert_eq!(learned(0.5, false), learned(0.0, false));
+            assert!((learned(0.5, true) / learned(0.0, true) - 0.5).abs() < 1e-3);
+        }
+    }
+
+    #[test]
+    fn what_stands_out_is_felt_more_by_a_focused_body() {
+        let [mut faint, mut strong] = [[0.0; SIZE]; 2];
+        (faint[0], strong[1]) = (0.1, 0.3);
+        let felt = |power| {
+            let mut felt = vec![faint, strong];
+            focus(&mut felt, power);
+            [felt[0][0], felt[1][1]]
+        };
+        let near = |a: [f32; 2], b: [f32; 2]| (0..2).all(|i| (a[i] - b[i]).abs() < 1e-5);
+        assert!(near(felt(0.0), [0.1, 0.3]));
+        assert!(near(felt(1.0), [0.05, 0.45]));
+        let mut nothing = vec![[0.0; SIZE]; 2];
+        focus(&mut nothing, 1.0);
+        assert_eq!(nothing, vec![[0.0; SIZE]; 2]);
+        let said = |focus| {
+            let p = Plasticity { focus, ..LASTING };
+            let mut rng = StdRng::seed_from_u64(13);
+            let mut nerves = Nerves::inborn(p, vec![[[2.0; SIZE]; SIZE], [[-2.0; SIZE]; SIZE]]);
+            (0..50).for_each(|_| _ = nerves.act(&[faint, strong], &mut rng));
+            nerves.traces
+        };
+        assert_ne!(said(0.0), said(1.0));
+        assert_ne!(said(1.0), said(2.0));
     }
 
     #[test]

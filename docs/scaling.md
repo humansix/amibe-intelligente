@@ -90,6 +90,8 @@ short list of numbers, and scoring it is a separate function.
 - Grow links where they are useful: so far they are born anywhere.
 - Let genes set how links are born. They already set how fast links change, fade, are engraved and shaken ([experiment 21](experiments.md)).
 - Write the sketch of links with far fewer genes than links: one gene per link does not scale.
+- Let selection find how much a body should doubt its instinct, on lands where famines and new changes both happen. In [experiment 22](experiments.md) it is set by hand, or evolves where nothing measurable depends on it.
+- Attention that learns what to attend to, in a body with many senses. The one of experiment 22 only makes the strongest sense stronger.
 - Keep several memories, so that a world that comes back is not learned again.
 
 - Profile the 10,000-compound case before optimising anything.

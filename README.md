@@ -42,6 +42,7 @@ cargo run --release --example talk             # can two cells invent how to tal
 cargo run --release --example phrase           # can they say two things at once with few substances? (1 min)
 cargo run --release --example synapses         # can links keep what matters, and be born and die? (4 min)
 cargo run --release --example lineages         # genes, learning, or both? (13 min, live in target/lineages.html)
+cargo run --release --example varied           # can lineages face what none has met? (30 min, live in target/varied.html)
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test
@@ -109,6 +110,11 @@ cargo test
   with genes alone (34 against 29) or learning alone (2) if which grip suits which food changes from life to life. Genes write
   where to go; the grip is learned in life, in most lineages by the compounds that hold, in some through the nose and the pushes. In a
   world that never changes, genes suffice and learning adds nothing.
+- **Varied lives**: lineages for whom two things vary from life to life still learn when a third one changes, that none of
+  their ancestors met, if it is the grips or the scents. Learning does that, not the inherited sketch: without it they do at
+  least as well. If pushes never varied and are reversed, most bodies flee everything and learn nothing more. Letting a long
+  hunger wear away instinct itself frees most of them (from 1.5 to 16). Specialists born in a famine pay for it (8.3 to 4.0).
+  Two simple forms of attention bring little.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments
