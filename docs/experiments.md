@@ -2199,13 +2199,14 @@ What this shows:
   Specialists reach 15.8 and 11.0 in the same worlds, but there they also meet the two other changes, which the varied ancestors knew. One change
   alone gives no rule: specialists do better before reversed grips, less well before reversed scents. So this does not show that varied
   lives prepare for what is new in general.
-- **What copes with the new is learning, not the sketch.** Without it, all these bodies do at least as well before the new change and before
-  scrambled pushes. Learning only does well there too (26.2, and 16.4 before scrambled pushes). The sketch pays for what stays
-  the same: it brings 21 to specialists at home, 8 when pushes never vary, 3 when grips never vary and nothing measurable when scents never vary.
+- **What copes with the new is mostly learning, not the sketch.** Without it, the varied lineages do at least as well before the new change and
+  before scrambled pushes, and so do specialists before reversed or scrambled pushes. When the change leaves most of the instinct right, as
+  reversed grips do for specialists (32.3), the sketch probably still helps: that was not run without it. Learning only does well there too (26.2, and 16.4 before scrambled pushes). The sketch pays for what stays
+  the same: it brings 21 to specialists at home, 8 when pushes never vary, 3 when grips never vary and nothing measurable when scents never vary (without attention).
 - **A sure instinct can be a trap.** When pushes never varied and are reversed, 86 lives in 100 meet almost nothing in 36,000 steps. These bodies
   do not learn badly: without their sketch, they reach 27.9.
 - **Doubt opens the trap for most of these bodies**: from 1.5 to 15.9, and it costs nothing measurable in the worlds of their ancestors, nor in a famine.
-  It only undoes part of the harm: having no sketch does better. It helps specialists less surely (from 10.8 to 17.2), and they are the ones who pay
+  It only undoes part of the harm: having no sketch does better. It helps specialists less surely (from 10.8 to 17.2), and they are the ones who pay most
   when born in a famine (8.3 without, 4.0 with, a difference of 4.3 ±3.7 by lineage): they lose an instinct that was right.
 - **Doubt can appear by itself**, enough to open the trap. In the worlds of the ancestors it changes nothing measurable, so this may be drift
   rather than selection: no lineage with doubt and parents drawn at random was run to tell.
