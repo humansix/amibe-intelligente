@@ -1771,7 +1771,8 @@ The review ran more controls, on other seeds (48 bodies from 310000), where 29 b
 - **With 4 substances, bodies find the code but do not keep it.** Over 960,000 steps, all 48 do both in at least one
   period of 20,000 steps, but none in every period after 240,000: 71% of those periods on average, against 91% with 6
   substances, 98% with 12 and 100% for one cell. So 28 in 48 counts a moment, not two kinds of bodies. With 3
-  substances, or 4 one at a time, no body does both in any period. Why the code is lost was not measured.
+  substances, or 4 one at a time, no body does both in any period. Why the code is lost was not measured
+  here: see experiment 20.
 - **Why three are not enough**: with three substances and a fourth that never changes, 18 bodies do both if the fourth stays at half
   strength, none if it is always on or always off. So giving back what the mean uses up helps, but it is not the
   whole story.
@@ -1860,3 +1861,71 @@ last 60,000 steps.
    recovers less than the engraved when pushes are turned.
 
     cargo run --release --example synapses
+
+### Results
+
+48 bodies per row, from seed 320000. Reward from food per 1,000 steps, with 95% margins. "Both" is the share of the periods of
+5,000 steps, in the second half, where the body does both.
+
+Two cells, 4 substances:
+
+| Links | Steps 20,000 to 40,000 | Second half | Both | Turned: end | Swapped: end | Just after the famine | Famine: end |
+|---|---|---|---|---|---|---|---|
+| Fade with hunger, as in experiment 19 | 6.4 ±1.5 | 21.5 ±2.7 | 59% | 10.3 ±2.4 | 20.7 ±3.0 | 2.3 ±0.4 | 11.5 ±2.6 |
+| Fade ten times slower | 17.0 ±2.3 | 37.0 ±0.7 | 99% | 29.6 ±1.7 | 31.9 ±1.4 | 7.5 ±1.0 | 34.5 ±1.3 |
+| Never fade | 19.2 ±2.7 | 35.2 ±2.0 | 94% | **0.8 ±1.6** | 27.4 ±2.3 | 34.7 ±2.8 | 37.5 ±0.9 |
+| Long hunger, any meal sates | 18.5 ±2.9 | 36.2 ±1.1 | 95% | 30.5 ±2.4 | 32.2 ±1.5 | 2.1 ±0.3 | 29.9 ±2.2 |
+| Long hunger | 11.6 ±2.7 | 35.0 ±1.2 | 93% | 24.9 ±3.2 | 35.1 ±1.3 | 2.0 ±0.4 | 23.7 ±3.1 |
+| Never fade, harms shake them (a fifth) | 7.8 ±1.5 | 32.1 ±1.3 | 93% | 25.9 ±2.2 | 30.9 ±1.3 | 24.6 ±3.8 | 31.4 ±2.1 |
+| Engraved, any meal sates | 18.9 ±2.2 | 36.1 ±0.8 | 97% | 34.0 ±1.8 | 31.3 ±1.6 | 33.5 ±2.7 | 37.3 ±1.1 |
+| **Engraved** | 15.1 ±2.3 | 36.9 ±0.7 | 99% | **32.4 ±2.2** | 33.9 ±1.3 | **32.6 ±3.1** | 35.8 ±1.2 |
+| Engraved by surprise | 12.9 ±2.6 | 36.7 ±0.7 | 97% | 32.8 ±2.3 | 34.9 ±1.3 | 31.3 ±3.2 | 36.9 ±1.0 |
+| Engraved at every step | 18.4 ±2.7 | 36.3 ±1.0 | 97% | 34.1 ±1.4 | 35.2 ±1.3 | 33.9 ±2.7 | 36.8 ±0.8 |
+
+Links that are born and die, all engraved. "Links" counts those that exist at the end, of 432 that can do something:
+
+| Links | Number | Steps 20,000 to 40,000 | Second half | Both | Turned: end | Just after the famine |
+|---|---|---|---|---|---|---|
+| All, for life | 432 | 15.1 ±2.3 | 36.9 ±0.7 | 99% | 32.4 ±2.2 | 32.6 ±3.1 |
+| **One in 8 at birth, then born and die** | 379 | 7.2 ±1.7 | 35.9 ±0.9 | 97% | 28.6 ±2.5 | 27.2 ±3.8 |
+| One in 8, for life | 55 | 1.5 ±0.1 | 1.4 ±0.0 | 0% | 1.4 ±0.0 | 1.4 ±0.2 |
+| All at birth, then only die | 24 | 4.7 ±2.0 | 5.9 ±2.8 | 9% | 1.3 ±0.0 | 2.3 ±1.5 |
+
+One cell that does it all:
+
+| Links | Second half | Turned: end | Swapped: end | Just after the famine |
+|---|---|---|---|---|
+| Fade with hunger, as before | 37.0 ±0.5 | 36.8 ±0.8 | 37.3 ±0.8 | 2.4 ±0.5 |
+| Never fade | 45.6 ±0.6 | 0.0 ±0.0 | 15.6 ±1.0 | 46.5 ±1.4 |
+| Long hunger | 45.2 ±0.6 | 44.8 ±0.7 | 44.9 ±0.8 | 2.6 ±0.6 |
+| Engraved, any meal sates | 45.2 ±1.0 | 43.7 ±2.9 | **16.7 ±1.6** | 47.0 ±1.3 |
+| **Engraved** | 45.6 ±0.6 | 44.9 ±2.0 | 45.2 ±0.7 | 45.5 ±1.4 |
+
+Predictions 1, 2, 4, 5, 6 and 7 hold. **Prediction 3 fails in part**: links that fade ten times slower get 7.5 just after the
+famine, not under 5. Prediction 8 holds for keeping the code; the difference when pushes are turned (29.6 against 32.4) is within the margins.
+
+- **Bodies no longer lose their code.** They do both in 99% of the periods instead of 59%.
+- **Most of that needs no engraving.** Fading ten times slower is enough when nothing changes. The strength of forgetting
+  chosen in experiment 17 was simply too high, also for one cell (37.0 against 45.6 without forgetting).
+- **What engraving adds is to get through a famine and still be able to change.** A body with engraved links is as good as before in
+  the first 5,000 steps after 20,000 steps without food. Fading at any strength tried loses the code and learns it again; never fading
+  keeps it, but never recovers when pushes are turned.
+- **A harm that strikes when hungry is a good sign that the world has changed.** That alone, with no lasting copy, already
+  does much of the work (24.6 after the famine, 25.9 turned), but it learns more slowly.
+- **When to engrave hardly matters.** By surprise, at meals or at every step, the results are alike. What counts here is what
+  *erases*, not what engraves: this does not support the idea that strong events must be engraved more deeply.
+- **To question what it knows, an amibe must feel that its life is poor.** One cell with swapped grips stays at 17 if any meal sates it.
+- **Links can be created as a body learns.** From 55 links that can do nothing, it reaches nearly the level of bodies born with all of
+  theirs, but more slowly. When links only die, almost nothing is left.
+
+### What this does not show
+
+- That fewer links are enough. Bodies that grow theirs end with 379 of 432. Nothing is saved either: the program still goes
+  through all the places where a link could be.
+- That links grow where they are useful. They are born anywhere, and those that stay weak die. Birth between active compounds
+  brought nothing in practice.
+- That one set of rules suits all: with two cells, the poor meal rule slows the start (15.1 against 18.9, within the margins) and
+  helps little.
+- That it lasts beyond this task. The strengths were tuned on this land, and each life sees one change only.
+- That it is fast enough: a body still needs more than 40,000 steps to reach its level, and lives of the bodies of experiments 13 to 16 last 6,000.
+- That old memories are kept beside new ones. After a change, the new code replaces the old one.
