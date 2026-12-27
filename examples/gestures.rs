@@ -4,12 +4,15 @@
 
 use amibe_intelligente::gestures::{Change, Days, LEARNED, Mind, Shore, WRITTEN, shore};
 use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::nerves::{PLASTICITY, Plasticity};
+use amibe_intelligente::nerves::{FADING, Memory, PLASTICITY, Plasticity};
 
 const PERIODS: usize = 12;
 const PERIOD: usize = 5_000;
 const NEVER_FORGETS: Mind = Mind::Learned(Plasticity {
-    forgetting: 0.0,
+    memory: Memory {
+        forgetting: 0.0,
+        ..FADING
+    },
     ..PLASTICITY
 });
 const MINDS: [(&str, Mind); 5] = [

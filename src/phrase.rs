@@ -11,7 +11,7 @@ use rand::{RngExt, SeedableRng, rngs::StdRng};
 
 use crate::engine::SIZE;
 use crate::gestures::{Change, INERTIA, Item, KINDS, REACH, SPEED, Shore};
-use crate::nerves::{Nerves, PLASTICITY, Plasticity, Senses};
+use crate::nerves::{FADING, Memory, Nerves, PLASTICITY, Plasticity, Senses};
 use crate::talk::{LINGERS, TOGETHER};
 
 /// The scent of food, the scent of poison, and the taste.
@@ -47,6 +47,18 @@ pub enum Voice {
     Mute,
 }
 
+/// What happens at half-life.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Upset {
+    Nothing,
+    /// Each push goes the opposite way.
+    Turned,
+    /// Each food now needs the grip of the other.
+    Swapped,
+    /// There is no food for this many periods.
+    Famine(usize),
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Phrase {
     pub pushes: By,
@@ -57,6 +69,8 @@ pub struct Phrase {
     pub voice: Voice,
     /// Share of a substance still there one step later.
     pub lingers: f32,
+    pub memory: Memory,
+    pub upset: Upset,
 }
 
 /// Counts for each period.
@@ -69,6 +83,8 @@ pub struct Told {
     pub poisons: Vec<u32>,
     /// The nose at the end.
     pub nose: Nerves,
+    /// Links that exist at the end, those of the nose that release nothing left out.
+    pub links: usize,
 }
 
 /// Two things to say, with this many substances.
@@ -79,6 +95,8 @@ pub fn both(substances: usize) -> Phrase {
         substances,
         voice: Voice::Free,
         lingers: LINGERS,
+        memory: FADING,
+        upset: Upset::Nothing,
     }
 }
 
@@ -143,9 +161,13 @@ impl Phrase {
         };
         let (mut foods, mut poisons) = (some(false), some(true));
         let rows = |by| if by == By::Senses { ROWS } else { 1 };
-        let mut nose = Nerves::new(TOGETHER, ROWS, &mut rng);
-        let mut pusher = Nerves::new(TOGETHER, rows(self.pushes), &mut rng);
-        let mut holder = Nerves::new(GRIP, rows(self.grip), &mut rng);
+        let with = |plasticity: Plasticity| Plasticity {
+            memory: self.memory,
+            ..plasticity
+        };
+        let mut nose = Nerves::new(with(TOGETHER), ROWS, &mut rng);
+        let mut pusher = Nerves::new(with(TOGETHER), rows(self.pushes), &mut rng);
+        let mut holder = Nerves::new(with(GRIP), rows(self.grip), &mut rng);
         let mut between = [0.0f32; SIZE];
         let mut at = (land.side / 2.0, land.side / 2.0);
         let mut moving = (0.0f32, 0.0f32);
@@ -154,14 +176,20 @@ impl Phrase {
         let (mut right, mut poisoned) = (arrivals.clone(), arrivals.clone());
         for step in 0..periods * period {
             let now = step / period;
-            let felt = senses(land, at, &foods, &poisons);
+            let since = now.checked_sub(periods / 2);
+            let famine =
+                matches!((self.upset, since), (Upset::Famine(long), Some(since)) if since < long);
+            let swapped = self.upset == Upset::Swapped && since.is_some();
+            let turned = self.upset == Upset::Turned && since.is_some();
+            let near: &[Item] = if famine { &[] } else { &foods };
+            let felt = senses(land, at, near, &poisons);
             let mut reward = 0.0;
             let reached = |item: &Item| {
                 let (x, y) = land.toward(at, item.at);
                 x.hypot(y) <= REACH
             };
-            for item in foods.iter_mut().filter(|item| reached(item)) {
-                let fits = self.grip == By::Nature || open == Some(item.food);
+            for item in foods.iter_mut().filter(|item| !famine && reached(item)) {
+                let fits = self.grip == By::Nature || open == Some(item.food != swapped);
                 arrivals[now] += 1;
                 right[now] += u32::from(fits);
                 reward += if fits { 1.0 } else { SPILLED };
@@ -173,7 +201,11 @@ impl Phrase {
                 item.at = land.somewhere(&mut world);
             }
             for nerves in [&mut nose, &mut pusher, &mut holder] {
+                let hunger = nerves.hunger();
                 nerves.reward(reward);
+                if reward != 0.0 {
+                    nerves.rewire(hunger, &mut rng);
+                }
             }
             let released = nose.act(&felt, &mut rng);
             let said = self.say(released, &mut rng);
@@ -188,16 +220,25 @@ impl Phrase {
                 let (sin, cos) = (TAU * place as f32 / SIZE as f32).sin_cos();
                 push = (push.0 + cos, push.1 + sin);
             }
+            if turned {
+                push = (-push.0, -push.1);
+            }
             let kept = |old: f32, new: f32| INERTIA * old + (1.0 - INERTIA) * new;
             moving = (kept(moving.0, push.0), kept(moving.1, push.1));
             let slowed = SPEED / moving.0.hypot(moving.1).max(SPEED);
             at.0 = (at.0 + slowed * moving.0).rem_euclid(land.side);
             at.1 = (at.1 + slowed * moving.1).rem_euclid(land.side);
         }
+        let count = |nerves: &Nerves, to: usize| {
+            let rows = nerves.exist().iter().flatten();
+            rows.map(|row| row[..to].iter().filter(|&&exists| exists).count())
+                .sum::<usize>()
+        };
         Told {
             arrivals,
             right,
             poisons: poisoned,
+            links: count(&nose, self.substances) + count(&pusher, SIZE) + count(&holder, SIZE),
             nose,
         }
     }

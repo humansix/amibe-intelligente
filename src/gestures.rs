@@ -273,6 +273,7 @@ impl Shore {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::nerves::{FADING, Memory};
 
     fn total(mind: Mind, change: Change) -> [[u32; 2]; 2] {
         let mut sum = [[0; 2]; 2];
@@ -342,7 +343,10 @@ mod tests {
         // It has not had time to recover all.
         assert!(after * 2 > before, "{before} {after}");
         let lasting = Mind::Learned(Plasticity {
-            forgetting: 0.0,
+            memory: Memory {
+                forgetting: 0.0,
+                ..FADING
+            },
             ..PLASTICITY
         });
         let [before, after] = ends(lasting);

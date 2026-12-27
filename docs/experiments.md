@@ -1789,3 +1789,74 @@ The review ran more controls, on other seeds (48 bodies from 310000), where 29 b
 - That learning is reliable. With 4 substances, 20 bodies in 48 do not do both after 240,000 steps, and one that does may stop.
 - That it is fast enough for a real life: bodies in the earlier experiments live about 6,000 steps.
 - That new links can appear. Here every link exists from birth, and only its strength changes.
+
+## 20. Can links keep what matters, and be born as a body learns?
+
+*Run on 27 December 2026.*
+
+### Question
+
+In experiment 19, bodies with 4 substances found a code, then lost it. Why, and can links keep what they learned
+without preventing a body from learning again when the world changes? And can links be created while it learns, instead
+of all existing from birth?
+
+### Why the code was lost
+
+First, on practice seeds: 48 bodies of experiment 19, from seed 600000, 4 substances, 960,000 steps. Something is changed at step 240,000 and
+the share of the later periods of 20,000 steps where the body does both is counted.
+
+| From step 240,000 | Does both | Right grips in 100 | Their spread from period to period, within a body |
+|---|---|---|---|
+| As before | 74% | 70.8 | 11.9 |
+| Nothing is learned or forgotten any more | 57% | 63.9 | 2.6 |
+| It learns but no longer forgets | **95%** | **87.1** | 8.5 |
+
+The loss is real: frozen bodies vary far less. And **forgetting causes most of it**. It fades all links alike, as soon as a
+meal is late, so a body that eats a little less forgets a little more, and eats less still. But experiment 17 showed that
+without forgetting, an amibe whose pushes are reversed never recovers.
+
+### Setup
+
+The bodies and the land of experiment 19. Lives last 240,000 steps. At half-life, nothing changes, or:
+
+- the pushes are **turned** the opposite way;
+- the **grips** are swapped: each food needs the one of the other;
+- a **famine**: no food at all for 20,000 steps, then the same world as before. What was learned still holds.
+
+Turned pushes ask to forget, a famine asks not to. Links can now follow these rules, each tried apart:
+
+| Rule | What it does |
+|---|---|
+| Long hunger | Forgetting follows the square of hunger: little for a late meal, as before for a starving body |
+| A poor meal leaves hungry | A meal spoiled by a wrong grip sates for 0.3, not fully |
+| Engraving | At each meal, the links that took part are copied into a lasting copy. Hunger brings links back to that copy, not to nothing |
+| Shaking | A harm that strikes a hungry body erases part of what is engraved: half if it starves, almost nothing if it is well fed |
+| Birth and death | One link in 8 exists at birth. At each meal or harm new ones are born anywhere, up to 30 if the body starves and none if it is well fed. A weak one has 2 chances in 100 of dying |
+
+"Engraved" below means the first four together. All the rules are mine: what is learned is the links.
+
+Practice, on seeds from 610000 to 621000, also tried:
+
+- Learning from the gap between a reward and the usual one, instead of the reward. It learned less well at every
+  setting tried.
+- Birth between compounds that have just been active, rather than anywhere: no better (33 to 37 in the second half, against 33 to 37).
+- With one cell, engraving without the second rule: grips swapped, it stays at 17. It eats just enough never to
+  be hungry, so it questions nothing. That is why the rule was added.
+
+### Predictions
+
+Written before the official seeds. Reward from food per 1,000 steps: 1 for a right grip, 0.3 otherwise. "End" is the
+last 60,000 steps.
+
+1. Nothing changes: engraved bodies do both in at least 90% of the periods of 5,000 steps, those of experiment 19 in under 75%.
+2. Steps 20,000 to 40,000: engraved bodies get at least 1.4 times the reward of those of experiment 19.
+3. Right after the famine, engraved bodies get at least 22. Those that fade, by any rule without a lasting copy, get under 5.
+4. Pushes turned: at the end engraved bodies get at least 27, those that never fade under 5.
+5. Engraving by surprise, or at every step, is not better than at meals: no difference above 5 in the second half when nothing changes.
+6. Links that are born and die: at least 33 in the second half when nothing changes, but later (less than the engraved with all their
+   links between 20,000 and 40,000). One link in 8 for life: under 5.
+7. One cell, engraved: at least 40 at the end in all four worlds. Without the poor meal rule, under 25 when grips are swapped.
+8. "Fades ten times slower" was never tried: it keeps the code when nothing changes (at least 85%) but
+   recovers less than the engraved when pushes are turned.
+
+    cargo run --release --example synapses
