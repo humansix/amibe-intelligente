@@ -2286,3 +2286,69 @@ Written before the official seeds, after the practices, except the last one: sho
 7. With uneven senses, and when others harm, it does better than all bodies that are not told, by at least 2. When others harm it stays at least 4 below
    the one that is told.
 8. With short moments it does better than all bodies that are not told, by at least 5.
+
+### Results
+
+64 lives per row, seeds 360000 to 360063. Worth per 1,000 steps. "Attention does better by" compares the same seeds.
+
+With 8 senses:
+
+| Body | Whole life | Periods 4 and 5 | Period 6, all has changed | Periods 9 and 10 | Attention does better by | Links | Used at each step |
+|---|---|---|---|---|---|---|---|
+| Attention | 19.8 ±0.4 | 23.0 ±0.8 | 11.8 ±1.1 | 23.5 ±0.7 |  | 176 | 152 |
+| All, mixed | 10.1 ±0.3 | 10.9 ±0.5 | 11.2 ±0.6 | 10.7 ±0.5 | +9.7 ±0.5 | 144 | 144 |
+| All, own links | 8.3 ±0.3 | 9.6 ±0.6 | 7.6 ±0.8 | 9.3 ±0.5 | +11.5 ±0.6 | 1152 | 1152 |
+| By rote | 11.5 ±0.3 | 15.3 ±0.6 | 5.1 ±0.6 | 14.5 ±0.7 | +8.3 ±0.5 | 4608 | 1152 |
+| Told what to smell | 20.5 ±0.4 | 21.9 ±0.8 | 21.8 ±0.7 | 22.6 ±0.7 | -0.7 ±0.6 | 144 | 144 |
+| Attention, no moment | 8.8 ±0.6 | 9.9 ±1.1 | 8.8 ±1.2 | 10.7 ±1.1 | +11.0 ±0.7 | 176 | 152 |
+| Attention, misled | 6.1 ±0.3 | 6.6 ±0.5 | 6.5 ±0.8 | 6.2 ±0.5 | +13.7 ±0.5 | 176 | 152 |
+| Some, by trial | 11.9 ±0.5 | 14.1 ±0.9 | 10.1 ±0.9 | 14.7 ±0.9 | +7.9 ±0.7 | 176 | 152 |
+| One, by trial | 4.2 ±0.6 | 4.9 ±1.3 | 3.1 ±0.6 | 6.0 ±1.3 | +15.6 ±0.7 | 176 | 152 |
+| Attention, long memory | 19.1 ±0.3 | 21.2 ±0.6 | 13.8 ±1.0 | 22.4 ±0.6 | +0.6 ±0.5 | 176 | 152 |
+
+In all meadows, over a whole life:
+
+| Meadow | Attention | All, mixed | All, own links | By rote | Told what to smell |
+|---|---|---|---|---|---|
+| 8 senses | 19.8 ±0.4 | 10.1 ±0.3 | 8.3 ±0.3 | 11.5 ±0.3 | 20.5 ±0.4 |
+| 16 senses | 19.5 ±0.6 | 6.5 ±0.4 | 6.6 ±0.3 | 9.7 ±0.3 | 20.5 ±0.3 |
+| 32 senses | 18.8 ±0.7 | 3.6 ±0.4 | 5.1 ±0.2 | 7.9 ±0.3 | 20.7 ±0.4 |
+| 16 senses, 16 moments | 17.6 ±0.5 | 6.7 ±0.3 | 4.1 ±0.2 | 5.4 ±0.3 | 20.7 ±0.3 |
+| Uneven senses | 14.7 ±1.1 | 7.6 ±0.6 | 5.2 ±0.6 | 7.5 ±0.7 | 16.8 ±0.7 |
+| Others harm | 5.8 ±1.2 | -0.5 ±0.1 | -0.3 ±0.1 | 3.0 ±0.2 | 14.1 ±0.3 |
+| Late rewards | 2.3 ±0.2 | 4.4 ±0.5 | 3.0 ±0.2 | 5.0 ±0.3 | 16.4 ±0.5 |
+| Short moments | 20.8 ±0.5 | 10.3 ±0.2 | 7.8 ±0.3 | 12.5 ±0.3 | 23.0 ±0.4 |
+
+With late rewards, attention with a long memory gets 6.9 ±0.7.
+
+**All eight predictions hold.** Seven were written after practices that had shown much the same; the last one, on short moments, had never been tried.
+
+What this shows:
+
+- **A body can learn what to listen to, moment by moment**, almost as well as if it was told: 19.8 against 20.5 with 8 senses, when a body that hears all at once
+  gets 10.1.
+- **The more senses, the more it is worth.** From 8 to 32 senses attention goes from 19.8 to 18.8, all mixed from 10.1 to 3.6, and by rote from 11.5 to 7.9.
+- **It needs few links**: 176 against 4,608 by rote with 8 senses and 4 moments, 400 against 36,864 with 16 and 16. A sense or a moment more adds
+  a few links to the gate, not a new way to walk. On one core, land included, a life with 8 senses runs at about 930,000 steps per second, against 610,000 by rote.
+- **It learns again when all changes**, without being told. In the period that follows it falls to 11.8, about what a body that hears everything gets, then comes back whole
+  (23.5). By rote falls to 5.1: it has to learn to walk again for each case. Attention only has to learn again what to listen to.
+- **It must feel the moment, and its rewards must come in time.** Without the moment it gets 8.8, misled 6.1: less than with no gate at all.
+- **Trying by chance does not do as well** with the settings I tried: 11.9 if several senses may open, 4.2 if only one may. In the second case, the body hears the right sense too rarely to learn to walk.
+
+### What this does not show
+
+- That it finds what matters when that is not what smells strong before a reward. This is given, and it is most of the trick. When rewards come 10 steps late, attention gets
+  2.3, less than all the others. A longer memory helps (6.9), far from the 16.4 of the body that is told.
+- That it copes well with harm. When all that does not feed harms, it gets 5.8 against 14.1 when told, and lives differ a lot.
+- That it understands. It learns a table from moments to senses. It cannot guess what to listen to in a moment it has never lived, or compare things with each other, as language
+  models do.
+- That the moment can be anything: here the body feels it without error, among 4 to 16 that are given.
+- That a cleverer rival could not do as well: a body without a gate has one layer of links here.
+
+### Run it again
+
+About 30 seconds on 18 cores. It writes `target/attention.html`, where a body with attention and one that hears all live side by side.
+
+```sh
+cargo run --release --example attention
+```

@@ -43,6 +43,7 @@ cargo run --release --example phrase           # can they say two things at once
 cargo run --release --example synapses         # can links keep what matters, and be born and die? (4 min)
 cargo run --release --example lineages         # genes, learning, or both? (13 min, live in target/lineages.html)
 cargo run --release --example varied           # can lineages face what none has met? (30 min, live in target/varied.html)
+cargo run --release --example attention        # can a body learn which sense to listen to? (30 s, then see target/attention.html)
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test
@@ -115,6 +116,9 @@ cargo test
   least as well. If pushes never varied and are reversed, most bodies flee everything and learn nothing more. Letting a long
   hunger wear away instinct itself frees most of them (from 1.5 to 16). Specialists born in a famine pay for it (8.3 to 4.0).
   Two simple forms of attention bring little.
+- **Attention**: a body with 8 senses, of which one matters at a time, learns which one to listen to in each kind of moment, almost as
+  well as if it was told (19.8 against 20.5). One that hears all at once gets 10.1, and one that learns each case by rote 11.5, with 26 times more links.
+  With 32 senses the gap is wider. When all changes, it learns again. It fails when rewards come late.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments
