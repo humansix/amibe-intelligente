@@ -100,7 +100,7 @@ function texts() {
   $("title").textContent = t.title; $("about").textContent = t.about; $("language").textContent = t.other;
   $("bodies").textContent = t.bodies; $("play").textContent = playing ? t.pause : t.play;
   $("legend").innerHTML = WAYS.map(swatch).join("");
-  $("curves").className = WORLDS.length > 2 ? "three" : "two";
+  $("curves").className = WORLDS.length === 3 ? "three" : "two";
   $("lands").className = WAYS.length > 3 ? "two" : "three";
   $("curves").innerHTML = WORLDS.map(w => `<section class="card"><h2>${t[w]}</h2><div class="soft">${t.axis}</div><canvas class="curve" data-w="${w}"></canvas><div class="tip" hidden></div></section>`).join("");
   $("worlds").innerHTML = WORLDS.map(w => `<button data-w="${w}" aria-pressed="${w === world}">${t[w + "Short"]}</button>`).join("");

@@ -1,7 +1,7 @@
 //! Do lineages that live varied changes learn to face one that none of them met?
 //! While it runs, open target/varied.html in a browser.
 //!
-//!     cargo run --release --example varied -- [first seed] [lineages] [generations]
+//!     cargo run --release --example varied -- [first seed] [lineages] [generations] [row, all by default]
 
 #[path = "../lineages/live.rs"]
 mod live;
@@ -49,6 +49,7 @@ fn main() {
             .map_or(default, |a| a.parse().expect("a number"))
     };
     let (first, lineages, generations) = (number(350_000), number(8), number(80) as usize);
+    let only = number(u64::MAX) as usize;
     let base = Lineage {
         phrase: Phrase {
             pushes: By::Senses,
@@ -111,6 +112,9 @@ fn main() {
         },
     ));
 
+    if only < rows.len() {
+        rows = vec![rows[only]];
+    }
     let jobs: Vec<(usize, u64)> = (0..lineages)
         .flat_map(|l| (0..rows.len()).map(move |r| (r, l)))
         .collect();
@@ -209,6 +213,12 @@ fn main() {
                 STEPS,
             );
             judge("   longer", &mine, &at(world), LONG);
+            if missing.is_none() {
+                // As the varied lineages meet it.
+                let world = without(new, true);
+                judge("   and the others vary", &mine, &at(world), STEPS);
+                judge("   and the others vary, longer", &mine, &at(world), LONG);
+            }
         }
         judge("pushes scrambled", &mine, &at(World::Scrambled), STEPS);
         famine(&mine, lineage);

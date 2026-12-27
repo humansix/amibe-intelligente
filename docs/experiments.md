@@ -2122,3 +2122,76 @@ Written before the official seeds, after practices of 2 to 4 lineages per row (s
 6. Attention adds less than 3 in the worlds of the ancestors and in the new ones.
 7. A doubt of 1 frees the helpless bodies of prediction 1: at least 10 over 36,000 steps. It costs less than 1 in the worlds of their ancestors.
 8. The price of doubt: specialists born in a famine lose at least 5 with a doubt of 1. Never tried.
+
+### Results
+
+8 lineages per row, seeds 350000 to 350007. Worth per 1,000 steps. "New" is the thing that never varied, reversed.
+
+| Lineage | Worlds of its ancestors | New, 12,000 steps | New, 36,000 steps | Lives with fewer than 10 events there | Pushes scrambled |
+|---|---|---|---|---|---|
+| Both, grips never vary | 19.3 ±1.1 | 11.6 ±1.7 | 25.2 ±0.8 | 0% | 14.1 ±1.3 |
+| — with attention | 20.8 ±1.0 | 14.0 ±3.0 | 25.0 ±1.6 | 0% | 14.7 ±1.5 |
+| Both, scents never vary | 17.0 ±1.0 | 15.1 ±1.0 | 25.8 ±0.5 | 0% | 13.4 ±1.1 |
+| — with attention | 19.3 ±0.8 | 16.9 ±1.3 | 25.2 ±1.1 | 0% | 13.8 ±1.6 |
+| Both, pushes never vary | 24.1 ±0.3 | 0.1 ±0.3 | 1.5 ±1.5 | 86% | 9.2 ±1.3 |
+| — with attention | 23.8 ±0.8 | 0.2 ±0.2 | 1.6 ±1.2 | 84% | 9.5 ±1.6 |
+| Learning only, pushes never vary | 16.3 ±0.6 | 16.4 ±0.6 | 26.2 ±1.1 | 0% | 16.4 ±0.8 |
+| Genes only, pushes never vary | 0.0 ±0.0 | -8.0 ±0.9 | -8.0 ±0.9 | 0% | -1.2 ±0.1 |
+| Attention, parents drawn at random, pushes never vary | 4.2 ±2.9 | 3.9 ±2.4 | 12.5 ±5.8 | 2% | 4.5 ±2.6 |
+| Specialists, in the worlds of the lineage whose grips never vary | 32.7 ±1.3 | 5.9 ±1.1 | 15.8 ±2.0 | 20% | 7.7 ±1.5 |
+| Specialists, in the worlds of the lineage whose scents never vary | 32.7 ±1.3 | 1.0 ±2.6 | 11.0 ±2.4 | 30% | 7.7 ±1.5 |
+| Specialists, in the worlds of the lineage whose pushes never vary | 32.7 ±1.3 | 0.6 ±0.6 | 6.6 ±2.6 | 38% | 7.7 ±1.5 |
+
+In those worlds the two other things vary too. Before one reversal alone, specialists reach 32.3 ±1.5 over 36,000 steps for the grips, 20.9 ±4.2 for
+the scents and 10.8 ±4.9 for the pushes.
+
+With doubt set by hand on the same bodies ("new" for specialists is pushes reversed alone):
+
+| Lineage | Doubt | Worlds of its ancestors | New, 36,000 steps | Lives with fewer than 10 events there | Born in a famine |
+|---|---|---|---|---|---|
+| Both, pushes never vary | 0 | 24.1 ±0.3 | 1.5 ±1.5 | 86% | 4.2 ±1.5 |
+| | 0.3 | 24.1 ±0.3 | 11.9 ±5.9 | 22% | 4.2 ±1.4 |
+| | 1 | 24.1 ±0.6 | 15.9 ±5.5 | 14% | 4.3 ±1.3 |
+| — with attention | 0 | 23.8 ±0.8 | 1.6 ±1.2 | 84% | 3.6 ±0.6 |
+| | 0.3 | 23.8 ±0.7 | 17.5 ±3.9 | 5% | 3.7 ±0.7 |
+| | 1 | 23.9 ±0.8 | 21.6 ±2.6 | 3% | 3.3 ±0.8 |
+| Specialists | 0 | 32.7 ±1.3 | 10.8 ±4.9 | 14% | 8.3 ±3.3 |
+| | 0.3 | 32.7 ±1.3 | 15.8 ±4.9 | 7% | 5.3 ±2.9 |
+| | 1 | 32.6 ±1.3 | 17.1 ±5.4 | 7% | 4.0 ±3.2 |
+
+The rows of specialists in the worlds of others were added after the official run, on the same bodies, with no prediction. Six predictions of eight hold (1, 2, 3, 5, 6 and 7). Two fail:
+
+- **Prediction 4**: specialists do best at home (32.7), but by 8.6 only over the lineages whose pushes never vary (24.1), not 10.
+- **Prediction 8**: born in a famine, specialists with a doubt of 1 lose 4.3, not 5. The price of doubt is there, smaller than I thought.
+
+What this shows:
+
+- **Varied lives make bodies that cope with a change none of their ancestors met**, when that change is in the grips or the scents. They
+  reach about 25 over 36,000 steps, where specialists reach 15.8 and 11.0 in the same worlds. They also do better before scrambled pushes
+  (14.1 and 13.4 against 7.7). Before one reversal alone, specialists cope too, and with the grips very well: they keep the rest of their instinct.
+- **But learning only does as well or better before something new**: 26.2 over 36,000 steps, and 16.4 before scrambled pushes, the best of
+  all. What varied lives select is mostly to rely less on instinct. Instinct pays for what stays the same: when pushes never vary, both is
+  worth 24.1 and learning only 16.3.
+- **A sure instinct can be a trap.** When pushes never varied and are reversed, 86 lives in 100 meet almost nothing in 36,000 steps. These bodies
+  do not learn badly: nothing happens to them that they could learn from. Varied lives make it worse here: specialists reach 6.6 in the same worlds.
+- **Doubt opens the trap**: from 1.5 to 15.9, and it costs nothing measurable in the worlds of the ancestors. No lineage could have been selected
+  for it on this land: none ever needed it. Its price shows in specialists born in a famine (8.3 without, 4.0 with), who lose an instinct that was right.
+- **Attention brings little**: 1.5 and 2.3 more in the worlds of the ancestors where pushes vary, nothing where they do not, nothing in the new worlds
+  over 36,000 steps. Focus ends between 0.2 and 0.6, no higher than with parents drawn at random (0.66 ±0.29), and alertness near 0.1.
+
+### What this does not show
+
+- That a body can face anything. The new change is one of three I chose, close to the others: reversing something.
+- That doubt suits all bodies: one lineage in 8 stays at 5, and its strength is mine.
+- That attention is useless. This one only makes the strongest sense stronger. It does not learn what to attend to, and there are only three kinds of
+  things to sense.
+- That the same holds for bodies of several cells, which learn more slowly.
+- That genes and learning beat learning only whenever things vary: that was compared only when pushes never vary.
+
+### Run it again
+
+About 40 minutes on 18 cores. While it runs, `target/varied.html` shows the curves, and bodies in the worlds that are new to them.
+
+```sh
+cargo run --release --example varied
+```
