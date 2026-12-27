@@ -1838,9 +1838,9 @@ Turned pushes ask to forget, a famine asks not to. Links can now follow these ru
 
 "Engraved" below means the first four together. All the rules are mine: what is learned is the links.
 
-Practice, on seeds from 610000 to 621000, also tried:
+Practice, on seeds from 610000 to 621000, also tried (the code of the first two is not kept):
 
-- (The code of the first two is not kept.) Learning from the gap between a reward and the usual one, instead of the reward. It learned less well at every
+- Learning from the gap between a reward and the usual one, instead of the reward. It learned less well at every
   setting tried.
 - Birth between compounds that have just been active, rather than anywhere: no better (33 to 37 in the second half, against 33 to 37).
 - With one cell, engraving without the second rule: grips swapped, it stays at 17. It eats just enough never to
@@ -1912,21 +1912,21 @@ One cell that does it all:
 Predictions 1, 2, 4, 5, 6 and 7 hold. **Prediction 3 fails in part**: links that fade ten times slower get 7.5 just after the
 famine, not under 5. Prediction 8 holds for keeping the code; the difference when pushes are turned (29.6 against 32.4) is within the margins.
 
-- **Bodies no longer lose their code, and that needs no new rule.** Links simply faded too fast. In the review, half the rate from step
+- **Bodies no longer lose their code, and that needs no new rule.** Links simply faded too fast. (Before: 59% here, 41% on another set of seeds in the review.) In the review, half the rate from step
   240,000, still fading all links alike, was enough to keep the code 97% of the time.
 - **Uniform fading must choose.** Ten times slower, a body relearns turned pushes but loses its code in the famine. Thirty times slower, it is
   the reverse.
 - **A harm that strikes when hungry is a good sign that the world has changed**, and lets a body do both. Links that never
   fade, but are shaken by such harms, get through the famine and recover from turned pushes, with no lasting copy.
 - **The copy adds a better recovery when pushes are turned**: 34.0 against 27.7 if any meal sates, and 34 to 35 against 28 to 30 on
-  three other sets of seeds in the review. After the famine it adds nothing measurable.
+  three other sets of seeds in the review (the strength 0.15 was chosen on one of them). After the famine it adds nothing measurable.
 - **How strongly links are engraved matters, when does not, at full strength.** Ten times weaker, much is lost in the famine, and
-  nearly all of it by surprise. Whether strong events should be engraved more deeply was **not really tested**: a
+  nearly all of it by surprise, which also engraves less in all. Whether strong events should be engraved more deeply was **not really tested**: a
   meal is worth 0.3 or 1 here, and harms engrave nothing.
 - **One cell with engraved links must feel that its life is poor.** With swapped grips it stays at 17 if any meal sates it.
 - **Learning survives the birth and death of links, but links do not grow because of learning.** A body born with one link in 8 refills most of
   the rest at random in its first 5,000 steps, before it eats well (measured in the review), then learns. In the end it does a little better than with three links
-  in 4 for life. Death only costs here.
+  in 4 for life when nothing changes, and no better after a change. Death only costs here.
 
 ### What this does not show
 

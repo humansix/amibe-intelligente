@@ -100,9 +100,10 @@ cargo test
   another body understands almost nothing at first.
 - **Phrase**: two cells can learn to say at once where to go and what to do on arrival, with only 4 substances. With 4, 28
   bodies in 48 do it at the end, with 12, 46; none with 3, or with 4 if they pass one at a time.
-- **Synapses**: bodies lost their code because hunger faded links too fast. With links engraved at meals and shaken by harms
-  that strike when hungry, they keep it (99% of the time instead of 59%), also through a long famine, and still learn
-  again when their pushes are reversed. Links can be born and die meanwhile, but at random: they do not yet grow where they are useful.
+- **Synapses**: bodies lost their code because hunger faded links too fast: ten times slower, they keep it (99% of the time
+  instead of 59%). But fading alone cannot both survive a long famine and learn again when pushes are reversed. Links
+  shaken by harms that strike when hungry do both, and better after a reversal with a lasting copy engraved at meals. Links can be
+  born and die meanwhile, but at random: they do not yet grow where they are useful.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments
