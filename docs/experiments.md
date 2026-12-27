@@ -1990,5 +1990,75 @@ Written before the official seeds, after a practice of 3 lineages per row.
 8. Setting learning by hand costs: with a sketch that evolves but fixed settings, at least 3 less than both.
 9. One cell instead of two: predictions 1 and 2 hold too, except that learning only may reach 12.
 
-    cargo run --release --example lineages
-    cargo run --release --example lineages -- 340000 8 200 1
+### Results
+
+8 lineages per row. Worth of a life per 1,000 steps, in the last generation on new lands.
+
+Two cells, seeds 330000 to 330007:
+
+| World where each life draws the grips | Worth | Right grips in 100 | First sixth of life | Last sixth |
+|---|---|---|---|---|
+| Genes only | 28.7 ±0.3 | 48 | 28.6 | 28.6 |
+| Learning only | 1.9 ±0.1 | 45 | -0.9 | 3.9 |
+| **Both** | **34.2 ±2.0** | 70 | 28.5 | 36.6 |
+| — the same bodies, unable to learn | 22.5 ±1.5 | 36 | 22.3 | 22.5 |
+| — the same, without their sketch | -1.1 ±0.0 | 39 | -1.1 | -1.0 |
+| — the same, in the world that never changes | 34.3 ±1.7 | 70 | 28.1 | 37.0 |
+| — the same, pushes turned | -3.5 ±0.3 | 38 | -8.7 | -1.6 |
+| Both, learning set by hand | 29.7 ±1.1 | 63 | 26.5 | 31.1 |
+| Both, parents drawn at random | -0.5 ±0.7 | 41 | -1.3 | -0.2 |
+
+| World that never changes | Worth | Right grips in 100 | First sixth of life | Last sixth |
+|---|---|---|---|---|
+| Genes only | 44.3 ±0.5 | 92 | 44.1 | 44.4 |
+| Learning only | 2.2 ±0.2 | 46 | -0.9 | 4.3 |
+| Both | 43.6 ±0.6 | 91 | 43.6 | 43.6 |
+| — the same bodies, unable to learn | 43.9 ±0.6 | 91 | 43.7 | 43.8 |
+| — the same, in the world where each life draws | 27.8 ±0.5 | 50 | 27.8 | 27.9 |
+
+One cell, seeds 340000 to 340007:
+
+| | Each life draws the grips | Never changes |
+|---|---|---|
+| Genes only | 27.8 ±0.5 | 45.4 ±0.5 |
+| Learning only | 8.1 ±0.3 | 8.2 ±0.3 |
+| **Both** | **36.7 ±0.5** | 43.8 ±0.7 |
+| Both, learning set by hand | 32.5 ±0.4 | |
+
+Learning settings of the lineages that pass on both, two cells. They start at 2 for the pushes and the nose, 3 for the grip:
+
+| World | Rate of the pushes and the nose | Rate of the grip |
+|---|---|---|
+| Each life draws the grips | 0.29 ±0.08 | 3.93 ±1.26 |
+| Never changes | 0.26 ±0.04 | 0.56 ±0.23 |
+
+The nine predictions hold; the practice had shown most of them. Prediction 3 only just does: 70 right grips, once rounded.
+
+- **Where something changes from life to life, both together beat each alone.** Genes bring a body that feeds from its first steps.
+  Learning adds in a lifetime what no parent could know: which grip.
+- **Nobody said what to inherit and what to learn: selection shared it out.** It nearly stopped learning where the
+  world is always the same, and kept it where the world varies. Bodies that pass on both are born holding right less often (36
+  against 48) than those that cannot learn: their genes leave the grip open.
+- **In a world that never changes, learning goes away.** It adds nothing there, and those lineages no longer know
+  how to learn a grip when put in the other world.
+- **Settings found by selection beat mine** by 4.5 with two cells and 4.2 with one.
+
+### What this does not show
+
+- That bodies can face anything new. They learn again only what kept varying for their ancestors. Turn their pushes, and they are lost for life.
+- That learning is cheap overall. A lineage lives 115 million steps to write its genes; experiment 20 learned nearly all of it in one
+  life of 240,000. What is short is the life of each body, not the history of its lineage.
+- That learning only is hopeless: here it has 6,000 steps, and starts from weak random links.
+- That these settings are the best: with one cell, the rate of the grip ends near its highest value allowed (7.5 of 8).
+- That genes could describe a larger body: there is one gene for each link, which does not scale. Nature has far fewer genes than
+  links.
+- That it works among mortals: nobody dies, and exactly 12 bodies reproduce at each generation.
+
+### Run it again
+
+About 13 minutes for each number of cells, on 18 cores. While it runs, `target/lineages.html` shows the curves and a body of each kind.
+
+```sh
+cargo run --release --example lineages
+cargo run --release --example lineages -- 340000 8 200 1
+```
