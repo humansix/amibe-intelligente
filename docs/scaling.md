@@ -88,7 +88,8 @@ short list of numbers, and scoring it is a separate function.
 - Make links that appear and disappear save time. They can ([experiment 20](experiments.md)), but the program still goes through every place where one could be.
 - Test whether strong events should be engraved more deeply, on a land where some meals and harms are far stronger than others. Experiment 20 did not.
 - Grow links where they are useful: so far they are born anywhere.
-- Let genes set how links are born, engraved and erased, instead of strengths tuned by hand.
+- Let genes set how links are born. They already set how fast links change, fade, are engraved and shaken ([experiment 21](experiments.md)).
+- Write the sketch of links with far fewer genes than links: one gene per link does not scale.
 - Keep several memories, so that a world that comes back is not learned again.
 
 - Profile the 10,000-compound case before optimising anything.

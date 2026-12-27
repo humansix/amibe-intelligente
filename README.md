@@ -41,6 +41,7 @@ cargo run --release --example gestures         # can an amibe learn what its own
 cargo run --release --example talk             # can two cells invent how to talk? (10 s)
 cargo run --release --example phrase           # can they say two things at once with few substances? (1 min)
 cargo run --release --example synapses         # can links keep what matters, and be born and die? (4 min)
+cargo run --release --example lineages         # genes, learning, or both? (13 min, live in target/lineages.html)
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test
@@ -104,6 +105,10 @@ cargo test
   instead of 59%). But fading alone cannot both survive a long famine and learn again when pushes are reversed. Links
   shaken by harms that strike when hungry do both, and better after a reversal with a lasting copy engraved at meals. Links can be
   born and die meanwhile, but at random: they do not yet grow where they are useful.
+- **Lineages**: when bodies inherit a sketch of their links and learn during a life of 6,000 steps, they do better than
+  with genes alone (34 against 29) or learning alone (2) if which grip suits which food changes from life to life. Genes write
+  where to go; the grip is learned in life, in most lineages by the compounds that hold, in some through the nose and the pushes. In a
+  world that never changes, genes suffice and learning adds nothing.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments

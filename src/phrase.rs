@@ -21,7 +21,7 @@ const SPILLED: f32 = 0.3;
 /// A stronger taste drowns the scents.
 const TASTE: f32 = 0.4;
 /// What was done just before a meal matters more to the grip than to the pushes.
-const GRIP: Plasticity = Plasticity {
+pub const GRIP: Plasticity = Plasticity {
     trace: 0.5,
     ..PLASTICITY
 };
@@ -73,6 +73,16 @@ pub struct Phrase {
     pub upset: Upset,
 }
 
+/// What can be seen at one step, before anything is reached: what is held then is what counts.
+pub struct Scene<'a> {
+    pub at: (f32, f32),
+    /// How the grip is held. Nothing at a tie.
+    pub open: Option<bool>,
+    /// `food` tells the two foods apart.
+    pub foods: &'a [Item],
+    pub poisons: &'a [Item],
+}
+
 /// Counts for each period.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Told {
@@ -83,6 +93,8 @@ pub struct Told {
     pub poisons: Vec<u32>,
     /// The nose at the end.
     pub nose: Nerves,
+    /// What pushes, then what holds, at the end.
+    pub mover: [Nerves; 2],
     /// Links that exist at the end, those of the nose that release nothing left out.
     pub links: usize,
 }
@@ -147,8 +159,39 @@ impl Phrase {
         }
     }
 
-    /// Nobody dies.
+    /// Kinds of things sensed by the nose, by what pushes and by what holds.
+    pub fn kinds(&self) -> [usize; 3] {
+        let rows = |by| if by == By::Senses { ROWS } else { 1 };
+        [ROWS, rows(self.pushes), rows(self.grip)]
+    }
+
+    /// Nobody dies. The upset comes at half-life.
     pub fn live(&self, land: &Shore, seed: u64, periods: usize, period: usize) -> Told {
+        let born = |rng: &mut StdRng| {
+            let kinds = self.kinds();
+            let plasticities = [TOGETHER, TOGETHER, GRIP];
+            std::array::from_fn(|i| {
+                let p = Plasticity {
+                    memory: self.memory,
+                    ..plasticities[i]
+                };
+                Nerves::new(p, kinds[i], rng)
+            })
+        };
+        self.live_from(land, seed, [periods, period, periods / 2], born, |_| {})
+    }
+
+    /// `long` is the number of periods, their length, and the period when the upset comes. `born` gives the
+    /// nose, what pushes and what holds. `watch` is shown each step.
+    pub fn live_from(
+        &self,
+        land: &Shore,
+        seed: u64,
+        long: [usize; 3],
+        born: impl FnOnce(&mut StdRng) -> [Nerves; 3],
+        mut watch: impl FnMut(Scene),
+    ) -> Told {
+        let [periods, period, upset] = long;
         assert!(self.pushes != By::Nature && SIZE.is_multiple_of(self.substances));
         let mut world = StdRng::seed_from_u64(seed);
         let mut rng = StdRng::seed_from_u64(world.random());
@@ -160,14 +203,7 @@ impl Phrase {
             (0..land.items).map(item).collect()
         };
         let (mut foods, mut poisons) = (some(false), some(true));
-        let rows = |by| if by == By::Senses { ROWS } else { 1 };
-        let with = |plasticity: Plasticity| Plasticity {
-            memory: self.memory,
-            ..plasticity
-        };
-        let mut nose = Nerves::new(with(TOGETHER), ROWS, &mut rng);
-        let mut pusher = Nerves::new(with(TOGETHER), rows(self.pushes), &mut rng);
-        let mut holder = Nerves::new(with(GRIP), rows(self.grip), &mut rng);
+        let [mut nose, mut pusher, mut holder] = born(&mut rng);
         let mut between = [0.0f32; SIZE];
         let mut at = (land.side / 2.0, land.side / 2.0);
         let mut moving = (0.0f32, 0.0f32);
@@ -176,12 +212,18 @@ impl Phrase {
         let (mut right, mut poisoned) = (arrivals.clone(), arrivals.clone());
         for step in 0..periods * period {
             let now = step / period;
-            let since = now.checked_sub(periods / 2);
+            let since = now.checked_sub(upset);
             let famine =
                 matches!((self.upset, since), (Upset::Famine(long), Some(since)) if since < long);
             let swapped = self.upset == Upset::Swapped && since.is_some();
             let turned = self.upset == Upset::Turned && since.is_some();
             let near: &[Item] = if famine { &[] } else { &foods };
+            watch(Scene {
+                at,
+                open,
+                foods: near,
+                poisons: &poisons,
+            });
             let felt = senses(land, at, near, &poisons);
             let mut reward = 0.0;
             let reached = |item: &Item| {
@@ -240,6 +282,7 @@ impl Phrase {
             poisons: poisoned,
             links: count(&nose, self.substances) + count(&pusher, SIZE) + count(&holder, SIZE),
             nose,
+            mover: [pusher, holder],
         }
     }
 }
@@ -359,6 +402,42 @@ mod tests {
         assert!(calm > swapped + 10, "{calm} {swapped}");
         assert_eq!(famine.arrivals[2], 0);
         assert!(famine.arrivals[3] > 0);
+    }
+
+    #[test]
+    fn each_part_has_its_senses_and_settings() {
+        let phrase = Phrase {
+            pushes: By::Senses,
+            ..both(4)
+        };
+        assert_eq!(phrase.kinds(), [ROWS, ROWS, 1]);
+        let told = phrase.live(&shore(), 1, 1, 10);
+        assert_eq!(told.nose.plasticity(), TOGETHER);
+        assert_eq!(told.mover.map(|n| n.plasticity()), [TOGETHER, GRIP]);
+    }
+
+    #[test]
+    fn what_is_watched_is_what_is_counted() {
+        let phrase = Phrase {
+            pushes: By::Senses,
+            grip: By::Senses,
+            ..both(4)
+        };
+        let born = |rng: &mut StdRng| std::array::from_fn(|_| Nerves::new(GRIP, ROWS, rng));
+        let (mut before, mut open) = (Vec::new(), None);
+        let (mut arrivals, mut right) = (0, 0);
+        let told = phrase.live_from(&shore(), 1, [1, 20_000, 1], born, |scene| {
+            assert!(scene.poisons.iter().all(|item| !item.food));
+            let now: Vec<_> = scene.foods.iter().map(|item| item.at).collect();
+            for (i, _) in before.iter().enumerate().filter(|(i, at)| now[*i] != **at) {
+                arrivals += 1;
+                right += u32::from(open == Some(scene.foods[i].food));
+            }
+            (before, open) = (now, scene.open);
+        });
+        assert!(arrivals > 20);
+        // What is reached at the very last step is not shown.
+        assert!(told.arrivals[0] - arrivals <= 1 && told.right[0] - right <= 1);
     }
 
     #[test]

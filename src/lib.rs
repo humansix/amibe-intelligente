@@ -12,6 +12,7 @@ pub mod gestures;
 pub mod heredity;
 pub mod lab;
 pub mod language;
+pub mod lineage;
 pub mod link;
 pub mod nerves;
 pub mod offspring;
