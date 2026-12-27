@@ -4,6 +4,8 @@
 //! changes the odds: one in two when it receives nothing. A link remembers for a while how unexpected the
 //! release, or the silence, it took part in was. When a
 //! reward spreads through the amibe, each link changes by what it remembers, whatever the others do.
+//!
+//! A link may also keep an engraved copy of itself, which hunger does not fade, and links may be born and die.
 
 use rand::{RngExt, rngs::StdRng};
 
@@ -18,22 +20,82 @@ pub struct Plasticity {
     pub rate: f32,
     /// Share of the memory of a release kept at each step.
     pub trace: f32,
-    /// Share of a link lost at each step by a starving amibe. One that has just eaten loses nothing.
-    pub forgetting: f32,
     /// Share of satiety kept at each step.
     pub satiety: f32,
     /// Links start at random between minus this and this.
     pub newborn: f32,
     pub strongest: f32,
+    pub memory: Memory,
 }
+
+/// When links are engraved.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Engraved {
+    AtMeals,
+    /// At meals too, but more after an outcome further from the usual one.
+    BySurprise,
+    /// At every step.
+    Always,
+}
+
+/// What becomes of links once learned.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Memory {
+    /// Share of a link lost at each step by a starving amibe. One that has just eaten loses nothing.
+    pub forgetting: f32,
+    /// Forgetting follows hunger to this power: from the first steps without a meal if 1, only after many if 2.
+    pub patience: i32,
+    /// A poor meal leaves hungry: a reward sates for what it is worth, up to 1. Otherwise any reward sates fully.
+    pub tasted: bool,
+    /// How fast the links that took part are engraved. Hunger brings links back to what is engraved: nothing if 0.
+    pub engraves: f32,
+    pub engraved: Engraved,
+    /// Share of what is engraved lost when a starving amibe is harmed. Of the links themselves if nothing is
+    /// ever engraved.
+    pub shaken: f32,
+    /// Share of the links that exist at birth.
+    pub born: f32,
+    /// Links born at each meal or harm, anywhere, for a starving amibe. One that has just eaten grows none.
+    pub sprouts: f32,
+    /// Odds that a link too weak to matter dies, at each meal or harm.
+    pub dies: f32,
+}
+
+/// Hunger fades all links alike, and all exist for life.
+pub const FADING: Memory = Memory {
+    forgetting: 0.001,
+    patience: 1,
+    tasted: false,
+    engraves: 0.0,
+    engraved: Engraved::AtMeals,
+    shaken: 0.0,
+    born: 1.0,
+    sprouts: 0.0,
+    dies: 0.0,
+};
+
+/// The best of those tried on practice seeds: hunger brings links back to what meals engraved, and harms shake
+/// what is engraved when hunger lasts.
+pub const ENGRAVED: Memory = Memory {
+    patience: 2,
+    tasted: true,
+    engraves: 1.0,
+    shaken: 0.5,
+    ..FADING
+};
+
+/// A link weaker than this may die, if what is engraved is weak too. Links are born weaker.
+const WEAK: f32 = 0.3;
+/// Weight of the last outcome in the usual one.
+const USUAL: f32 = 0.05;
 
 pub const PLASTICITY: Plasticity = Plasticity {
     rate: 3.0,
     trace: 0.9,
-    forgetting: 0.001,
     satiety: 0.999,
     newborn: 0.3,
     strongest: 8.0,
+    memory: FADING,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -42,7 +104,12 @@ pub struct Nerves {
     /// `[kind][from][to]`: excites if positive, inhibits if negative.
     links: Vec<[[f32; SIZE]; SIZE]>,
     traces: Vec<[[f32; SIZE]; SIZE]>,
+    engraved: Vec<[[f32; SIZE]; SIZE]>,
+    /// The others have no strength and no trace.
+    exist: Vec<[[bool; SIZE]; SIZE]>,
     satiety: f32,
+    /// Mean of the last outcomes.
+    usual: f32,
 }
 
 impl Nerves {
@@ -52,11 +119,22 @@ impl Nerves {
         for link in links.iter_mut().flatten().flatten() {
             *link = rng.random_range(-p.newborn..=p.newborn);
         }
+        let mut exist = vec![[[true; SIZE]; SIZE]; kinds];
+        if p.memory.born < 1.0 {
+            let all = exist.iter_mut().flatten().flatten();
+            for (exists, link) in all.zip(links.iter_mut().flatten().flatten()) {
+                *exists = rng.random::<f32>() < p.memory.born;
+                *link *= f32::from(*exists);
+            }
+        }
         Self {
             p,
             traces: vec![[[0.0; SIZE]; SIZE]; kinds],
+            engraved: vec![[[0.0; SIZE]; SIZE]; kinds],
+            exist,
             links,
             satiety: 0.0,
+            usual: 0.0,
         }
     }
 
@@ -88,27 +166,95 @@ impl Nerves {
                 }
             }
         }
+        if self.p.memory.born < 1.0 || self.p.memory.dies > 0.0 {
+            let traces = self.traces.iter_mut().flatten().flatten();
+            for (trace, exists) in traces.zip(self.exist.iter().flatten().flatten()) {
+                *trace *= f32::from(*exists);
+            }
+        }
         released
     }
 
     /// The reward of this step: positive after a meal, negative after a harm, 0 most of the time.
     pub fn reward(&mut self, reward: f32) {
-        self.satiety = if reward > 0.0 {
-            1.0
-        } else {
-            self.satiety * self.p.satiety
+        let memory = self.p.memory;
+        // As it was when the outcome came.
+        let hunger = self.hunger();
+        let left = self.satiety * self.p.satiety;
+        self.satiety = match reward > 0.0 {
+            true if memory.tasted => left.max(reward.min(1.0)),
+            true => 1.0,
+            false => left,
         };
         let kept = self.kept();
+        let engraves = match memory.engraved {
+            Engraved::Always => memory.engraves,
+            _ if reward <= 0.0 => 0.0,
+            Engraved::AtMeals => memory.engraves,
+            Engraved::BySurprise => memory.engraves * (reward - self.usual).abs(),
+        };
+        let left = match reward < 0.0 {
+            true => 1.0 - memory.shaken * hunger,
+            false => 1.0,
+        };
+        if reward != 0.0 {
+            self.usual += USUAL * (reward - self.usual);
+        }
         let traces = self.traces.iter().flatten().flatten();
-        for (link, trace) in self.links.iter_mut().flatten().flatten().zip(traces) {
-            let changed = *link * kept + self.p.rate * reward * trace;
+        let engraved = self.engraved.iter_mut().flatten().flatten();
+        let links = self.links.iter_mut().flatten().flatten();
+        for ((link, trace), engraved) in links.zip(traces).zip(engraved) {
+            let faded = *engraved + (*link - *engraved) * kept;
+            let changed = faded + self.p.rate * reward * trace;
             *link = changed.clamp(-self.p.strongest, self.p.strongest);
+            if memory.engraves > 0.0 {
+                *engraved += (engraves * trace.abs()).min(1.0) * (*link - *engraved);
+                *engraved *= left;
+            } else {
+                *link *= left;
+            }
         }
     }
 
-    /// Share of what it knows that an amibe keeps at this step.
+    /// From 0 just after a meal to 1 when starving.
+    pub fn hunger(&self) -> f32 {
+        1.0 - self.satiety
+    }
+
+    /// Share of what it knows, and has not engraved, that an amibe keeps at this step.
     pub fn kept(&self) -> f32 {
-        1.0 - self.p.forgetting * (1.0 - self.satiety)
+        1.0 - self.p.memory.forgetting * self.hunger().powi(self.p.memory.patience)
+    }
+
+    /// Links are born and die, at a meal or a harm. `hunger` is that of just before.
+    pub fn rewire(&mut self, hunger: f32, rng: &mut StdRng) {
+        let memory = self.p.memory;
+        if memory.dies > 0.0 {
+            let links = self.links.iter_mut().flatten().flatten();
+            let engraved = self.engraved.iter_mut().flatten().flatten();
+            let exist = self.exist.iter_mut().flatten().flatten();
+            for ((link, engraved), exists) in links.zip(engraved).zip(exist) {
+                let weak = link.abs() < WEAK && engraved.abs() < WEAK;
+                if *exists && weak && rng.random::<f32>() < memory.dies {
+                    (*link, *engraved, *exists) = (0.0, 0.0, false);
+                }
+            }
+        }
+        if memory.sprouts > 0.0 {
+            let mean = memory.sprouts * hunger;
+            let born = mean as usize + usize::from(rng.random::<f32>() < mean.fract());
+            for _ in 0..born {
+                let kind = rng.random_range(0..self.links.len());
+                let (from, to) = (rng.random_range(0..SIZE), rng.random_range(0..SIZE));
+                // It has no strength yet. Nothing happens if it is already there.
+                self.exist[kind][from][to] = true;
+            }
+        }
+    }
+
+    /// Which links exist: `[kind][from][to]`.
+    pub fn exist(&self) -> &[[[bool; SIZE]; SIZE]] {
+        &self.exist
     }
 
     /// `[kind][from][to]`.
@@ -123,8 +269,12 @@ mod tests {
     use rand::SeedableRng;
 
     const LASTING: Plasticity = Plasticity {
-        forgetting: 0.0,
+        memory: LASTS,
         ..PLASTICITY
+    };
+    const LASTS: Memory = Memory {
+        forgetting: 0.0,
+        ..FADING
     };
 
     fn one_side() -> Senses {
@@ -208,5 +358,238 @@ mod tests {
         }
         let mut links = nerves.links().iter().flatten().flatten();
         assert!(links.all(|link| link.abs() <= PLASTICITY.strongest));
+    }
+
+    fn total(links: &[[[f32; SIZE]; SIZE]]) -> f32 {
+        links
+            .iter()
+            .flatten()
+            .flatten()
+            .map(|link| link.abs())
+            .sum()
+    }
+
+    /// Learns a while, then starves.
+    fn starved(memory: Memory) -> (Nerves, f32) {
+        let mut rng = StdRng::seed_from_u64(5);
+        let mut nerves = Nerves::new(
+            Plasticity {
+                memory,
+                ..PLASTICITY
+            },
+            1,
+            &mut rng,
+        );
+        for _ in 0..200 {
+            let acts = nerves.act(&one_side(), &mut rng);
+            nerves.reward(if acts[5] { 0.5 } else { 0.0 });
+        }
+        let learned = total(nerves.links());
+        for _ in 0..20_000 {
+            nerves.reward(0.0);
+        }
+        let kept = total(nerves.links()) / learned;
+        (nerves, kept)
+    }
+
+    #[test]
+    fn what_is_engraved_outlives_a_famine_unless_harms_shake_it() {
+        assert!(starved(FADING).1 < 0.01);
+        for engraved in [Engraved::AtMeals, Engraved::BySurprise, Engraved::Always] {
+            let (mut nerves, kept) = starved(Memory {
+                engraved,
+                ..ENGRAVED
+            });
+            assert!(kept > 0.2, "{engraved:?} {kept}");
+            let mut fed = nerves.clone();
+            // What took part has been forgotten: these harms teach nothing.
+            for nerves in [&mut nerves, &mut fed] {
+                nerves.traces = vec![[[0.0; SIZE]; SIZE]];
+            }
+            for _ in 0..20 {
+                nerves.reward(-1.0);
+                fed.reward(1.0);
+                fed.reward(-1.0);
+            }
+            assert!(total(&nerves.engraved) < 0.01 * total(&fed.engraved));
+            for _ in 0..20_000 {
+                nerves.reward(0.0);
+            }
+            assert!(total(nerves.links()) < 0.05);
+        }
+    }
+
+    #[test]
+    fn without_an_engraved_copy_harms_shake_the_links() {
+        let mut rng = StdRng::seed_from_u64(6);
+        let memory = Memory {
+            shaken: 0.5,
+            ..LASTS
+        };
+        let mut nerves = Nerves::new(Plasticity { memory, ..LASTING }, 1, &mut rng);
+        let born = total(nerves.links());
+        nerves.reward(0.0);
+        assert_eq!(total(nerves.links()), born);
+        nerves.reward(-1.0);
+        assert!((total(nerves.links()) / born - 0.5).abs() < 1e-4);
+    }
+
+    #[test]
+    fn patience_spares_a_short_hunger_and_not_a_long_one() {
+        let nerves = |patience| {
+            let memory = Memory { patience, ..FADING };
+            let p = Plasticity {
+                memory,
+                ..PLASTICITY
+            };
+            let mut nerves = Nerves::new(p, 1, &mut StdRng::seed_from_u64(7));
+            nerves.reward(1.0);
+            nerves
+        };
+        let mut both = [nerves(1), nerves(2)];
+        let mut lost = |steps| {
+            both.each_mut().map(|nerves| {
+                (0..steps).for_each(|_| nerves.reward(0.0));
+                1.0 - nerves.kept()
+            })
+        };
+        let [soon, later] = lost(50);
+        assert!(later < soon / 10.0, "{soon} {later}");
+        let [soon, later] = lost(10_000);
+        assert!(later > 0.99 * soon, "{soon} {later}");
+    }
+
+    #[test]
+    fn what_is_engraved_depends_on_the_outcome() {
+        let after = |engraved, usual, outcome| {
+            let memory = Memory {
+                engraved,
+                engraves: 0.5,
+                ..ENGRAVED
+            };
+            let p = Plasticity {
+                memory,
+                ..PLASTICITY
+            };
+            let mut rng = StdRng::seed_from_u64(10);
+            let mut nerves = Nerves::new(p, 1, &mut rng);
+            nerves.act(&one_side(), &mut rng);
+            nerves.usual = usual;
+            nerves.reward(outcome);
+            nerves
+        };
+        let engraved = |mode, usual, outcome| total(&after(mode, usual, outcome).engraved);
+        use Engraved::{Always, AtMeals, BySurprise};
+        assert!(engraved(AtMeals, 0.0, 1.0) > 0.0);
+        assert_eq!(engraved(AtMeals, 0.0, 0.0), 0.0);
+        assert_eq!(engraved(AtMeals, 0.0, -1.0), 0.0);
+        assert!(engraved(Always, 0.0, 0.0) > 0.0);
+        assert_eq!(engraved(BySurprise, 1.0, 1.0), 0.0);
+        let [small, large] = [0.5, 0.0].map(|usual| engraved(BySurprise, usual, 1.0));
+        assert!((large / small - 2.0).abs() < 1e-3, "{small} {large}");
+        assert!((after(AtMeals, 0.0, 1.0).usual - USUAL).abs() < 1e-6);
+        // The link is engraved as the meal has just made it.
+        let nerves = after(AtMeals, 0.0, 1.0);
+        let share = 0.5 * nerves.traces[0][2][5].abs();
+        let expected = share * nerves.links[0][2][5];
+        assert!((nerves.engraved[0][2][5] - expected).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_weak_link_engraved_deeply_does_not_die() {
+        let memory = Memory {
+            dies: 1.0,
+            ..ENGRAVED
+        };
+        let p = Plasticity {
+            memory,
+            ..PLASTICITY
+        };
+        let mut rng = StdRng::seed_from_u64(11);
+        let mut nerves = Nerves::new(p, 1, &mut rng);
+        nerves.engraved[0][3][4] = 1.0;
+        nerves.rewire(0.0, &mut rng);
+        let exist = nerves.exist().iter().flatten().flatten();
+        assert_eq!(exist.filter(|&&exists| exists).count(), 1);
+        assert!(nerves.exist()[0][3][4]);
+    }
+
+    #[test]
+    fn a_poor_meal_leaves_hungry_if_tasted() {
+        let after = |tasted, meals: &[f32]| {
+            let memory = Memory { tasted, ..FADING };
+            let p = Plasticity {
+                memory,
+                ..PLASTICITY
+            };
+            let mut nerves = Nerves::new(p, 1, &mut StdRng::seed_from_u64(9));
+            meals.iter().for_each(|&meal| nerves.reward(meal));
+            nerves.hunger()
+        };
+        assert_eq!(after(false, &[0.3]), 0.0);
+        assert!((after(true, &[0.3]) - 0.7).abs() < 1e-6);
+        assert!(after(true, &[2.0, 0.3]) < 0.01, "it was not hungry");
+    }
+
+    #[test]
+    fn links_are_born_of_hunger_and_only_weak_ones_die() {
+        let mut rng = StdRng::seed_from_u64(8);
+        let memory = Memory {
+            born: 0.125,
+            sprouts: 5.0,
+            dies: 0.0,
+            ..FADING
+        };
+        let count = |nerves: &Nerves| {
+            nerves
+                .exist()
+                .iter()
+                .flatten()
+                .flatten()
+                .filter(|&&e| e)
+                .count()
+        };
+        let mut nerves = Nerves::new(
+            Plasticity {
+                memory,
+                ..PLASTICITY
+            },
+            3,
+            &mut rng,
+        );
+        let born = count(&nerves);
+        assert!((30..80).contains(&born), "{born} of 432");
+        let absent = |nerves: &Nerves| {
+            let all = nerves
+                .links
+                .iter()
+                .flatten()
+                .flatten()
+                .zip(nerves.traces.iter().flatten().flatten());
+            all.zip(nerves.exist.iter().flatten().flatten())
+                .filter(|(_, exists)| !**exists)
+                .all(|((&link, &trace), _)| link == 0.0 && trace == 0.0)
+        };
+        let senses = vec![one_side()[0]; 3];
+        for _ in 0..20 {
+            nerves.act(&senses, &mut rng);
+            nerves.reward(1.0);
+            nerves.rewire(0.0, &mut rng);
+        }
+        assert_eq!(count(&nerves), born);
+        assert!(absent(&nerves));
+        nerves.rewire(1.0, &mut rng);
+        assert!((born + 1..=born + 5).contains(&count(&nerves)));
+        let strong = |nerves: &Nerves| {
+            let links = nerves.links.iter().flatten().flatten();
+            links.filter(|link| link.abs() >= WEAK).count()
+        };
+        let (before, lasting) = (count(&nerves), strong(&nerves));
+        assert!(0 < lasting && lasting < before, "{lasting} {before}");
+        nerves.p.memory.dies = 1.0;
+        nerves.rewire(0.0, &mut rng);
+        assert_eq!([count(&nerves), strong(&nerves)], [lasting; 2]);
+        nerves.act(&senses, &mut rng);
+        assert!(absent(&nerves));
     }
 }
