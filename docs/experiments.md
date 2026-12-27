@@ -2042,7 +2042,7 @@ Mean rates of the lineages that pass on both in the world that never changes: 0.
 grip with two cells, 0.58 ±0.12 and 4.9 ±2.0 with one.
 
 On these seeds the nine predictions hold, but 1, 3, 6 and 8 by less than their margins. An independent review evolved 14 more lineages of
-"both" (two cells, seeds from 910000 and 920000): 32.7 and 33.7, against 28.4 for genes only. There both beats genes only by about 4.7, not 5, and
+"both" (two cells, seeds from 910000 and 920000): 32.7 and 33.7, against 28.4 for genes only (8 lineages, from 910000). There both beats genes only by about 4.7, not 5, and
 prediction 5 fails: 4 lineages lowered the rate of the grip and kept that of the nose and the pushes.
 
 - **Where something changes from life to life, both together beat each alone.** Genes bring a body that feeds from its first steps.
@@ -2052,7 +2052,8 @@ prediction 5 fails: 4 lineages lowered the rate of the grip and kept that of the
   learning, the same bodies hold right less often (36 against 48) than those of genes only: their genes leave the choice of grip partly
   undecided.
 - **In a world that never changes, learning no longer does anything.** Without it the same bodies do as well, and they do not learn the grip
-  when put in the other world. With two cells both rates fall; with one cell that of the grip does not (4.9 ±2.0, from 3).
+  when put in the other world. With two cells both rates fall; with one cell that of the grip does not on average (4.9 ±2.0,
+  from 3), though it does in 2 lineages of 8.
 - **Settings found by selection beat mine** by 4.5 with two cells and 4.2 with one.
 
 ### What this does not show
