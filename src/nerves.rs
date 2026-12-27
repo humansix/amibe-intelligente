@@ -195,7 +195,9 @@ impl Nerves {
     /// Nothing changes these links: they have nothing to remember either.
     fn fixed(&self) -> bool {
         let memory = self.p.memory;
-        self.p.rate == 0.0 && [memory.forgetting, memory.engraves, memory.shaken] == [0.0; 3]
+        let changes = [memory.forgetting, memory.engraves, memory.shaken];
+        let rewires = [memory.sprouts, memory.dies];
+        self.p.rate == 0.0 && changes == [0.0; 3] && rewires == [0.0; 2]
     }
 
     /// The reward of this step: positive after a meal, negative after a harm, 0 most of the time.
@@ -290,6 +292,10 @@ impl Nerves {
     /// Which links exist: `[kind][from][to]`.
     pub fn exist(&self) -> &[[[bool; SIZE]; SIZE]] {
         &self.exist
+    }
+
+    pub fn plasticity(&self) -> Plasticity {
+        self.p
     }
 
     /// `[kind][from][to]`.
@@ -478,6 +484,28 @@ mod tests {
             nerves.reward(reward);
         }
         assert_eq!(nerves.links(), sketch);
+    }
+
+    #[test]
+    fn links_that_learn_nothing_still_fade_and_engraving_never_overshoots() {
+        let p = Plasticity {
+            rate: 0.0,
+            ..PLASTICITY
+        };
+        let mut nerves = Nerves::inborn(p, vec![[[1.0; SIZE]; SIZE]]);
+        nerves.engraved = vec![[[0.0; SIZE]; SIZE]];
+        (0..1_000).for_each(|_| nerves.reward(0.0));
+        assert!(nerves.links()[0][0][0] < 0.4);
+        let p = Plasticity {
+            rate: 0.0,
+            memory: ENGRAVED,
+            ..PLASTICITY
+        };
+        let mut nerves = Nerves::inborn(p, vec![[[1.0; SIZE]; SIZE]]);
+        nerves.engraved = vec![[[0.0; SIZE]; SIZE]];
+        nerves.traces = vec![[[3.0; SIZE]; SIZE]];
+        nerves.reward(1.0);
+        assert_eq!(nerves.engraved, nerves.links);
     }
 
     #[test]

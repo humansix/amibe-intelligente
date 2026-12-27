@@ -36,12 +36,16 @@ const BOTH: Way = Way {
     learns: true,
 };
 
+/// Student's, for 95%, by number of values from 2.
+const STUDENT: [f32; 9] = [12.71, 4.30, 3.18, 2.78, 2.57, 2.45, 2.36, 2.31, 2.26];
+
 /// Mean and 95% margin.
 fn mean(values: &[f32]) -> (f32, f32) {
     let n = values.len() as f32;
     let mean = values.iter().sum::<f32>() / n;
     let spread = values.iter().map(|v| (v - mean).powi(2)).sum::<f32>() / (n - 1.0).max(1.0);
-    (mean, 1.96 * (spread / n).sqrt())
+    let wide = STUDENT.get(values.len().wrapping_sub(2)).unwrap_or(&2.2);
+    (mean, wide * (spread / n).sqrt())
 }
 
 /// Half a life of one body, to watch.
@@ -49,7 +53,7 @@ fn scene(genes: &Genes, lineage: &Lineage, generation: usize, seed: u64) -> Valu
     let land = shore();
     let mut path = Vec::new();
     let (mut items, mut moved): (Vec<[f32; 2]>, Vec<Value>) = (Vec::new(), Vec::new());
-    let (mut kinds, mut step) = (Vec::new(), 0);
+    let (mut kinds, mut step, mut open) = (Vec::new(), 0, None);
     let swapped = lineage.world == World::Drawn && seed.is_multiple_of(2);
     let long = (1, STEPS / 2);
     genes.live(lineage, &land, seed, long, |seen| {
@@ -73,7 +77,7 @@ fn scene(genes: &Genes, lineage: &Lineage, generation: usize, seed: u64) -> Valu
                 let how = if kind == 2 {
                     2
                 } else {
-                    usize::from(seen.open != Some(kind == 0))
+                    usize::from(open != Some(kind == 0))
                 };
                 moved.push(json!([step / EVERY, index, x, y, how]));
             }
@@ -81,6 +85,8 @@ fn scene(genes: &Genes, lineage: &Lineage, generation: usize, seed: u64) -> Valu
         if step % EVERY == 0 {
             path.push(json!([seen.at.0, seen.at.1, seen.open == Some(true)]));
         }
+        // An item reached now is seen gone at the next step.
+        open = seen.open;
         step += 1;
     });
     json!({"side": land.side, "generation": generation, "swapped": swapped, "items": kinds, "moved": moved, "path": path})
@@ -105,6 +111,7 @@ fn main() {
     };
     let (first, lineages, generations, cells) =
         (number(330_000), number(8), number(200) as usize, number(2));
+    assert!((1..=2).contains(&cells), "one cell or two");
     let by = if cells == 1 {
         By::Senses
     } else {
@@ -262,6 +269,7 @@ fn main() {
             print!("{:>6.1}", worth * per(lives.len()) * PARTS as f32);
         }
         println!();
+        println!("{:>42}{each:>6.1?}", "each lineage ");
     };
     for (r, row) in rows.iter().enumerate() {
         let world = if row.lineage.world == Drawn {
@@ -280,6 +288,15 @@ fn main() {
             let world = row.lineage.world;
             let other = if world == Drawn { Stable } else { Drawn };
             judge("   the same, unable to learn", &mine, GENES, world);
+            // What learns: the setting of the rate is erased.
+            for (name, setting) in [("grip", 2), ("nose and pushes", 0)] {
+                let mut fixed = mine.clone();
+                for genes in fixed.iter_mut().flatten() {
+                    genes.settings[setting] = 0.0;
+                }
+                let name = format!("   the same, {name} unable to learn");
+                judge(&name, &fixed, BOTH, world);
+            }
             judge("   the same, without their sketch", &mine, LEARNING, world);
             judge("   the same, in the other world", &mine, BOTH, other);
             judge("   the same, pushes turned", &mine, BOTH, Turned);
@@ -309,5 +326,15 @@ fn main() {
             print!(" {name} {mean:.3}±{margin:.3}");
         }
         println!();
+        for (name, i) in [("rate", 0), ("grip rate", 2)] {
+            let each = of(r)
+                .into_iter()
+                .map(|b| b.iter().map(|g| g.settings[i]).sum::<f32>() / b.len() as f32);
+            println!(
+                "{:>33} {:>6.2?}",
+                format!("{name}, each lineage"),
+                each.collect::<Vec<_>>()
+            );
+        }
     }
 }

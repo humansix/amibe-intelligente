@@ -73,7 +73,7 @@ pub struct Phrase {
     pub upset: Upset,
 }
 
-/// What can be seen at one step.
+/// What can be seen at one step, before anything is reached: what is held then is what counts.
 pub struct Scene<'a> {
     pub at: (f32, f32),
     /// How the grip is held. Nothing at a tie.
@@ -402,6 +402,42 @@ mod tests {
         assert!(calm > swapped + 10, "{calm} {swapped}");
         assert_eq!(famine.arrivals[2], 0);
         assert!(famine.arrivals[3] > 0);
+    }
+
+    #[test]
+    fn each_part_has_its_senses_and_settings() {
+        let phrase = Phrase {
+            pushes: By::Senses,
+            ..both(4)
+        };
+        assert_eq!(phrase.kinds(), [ROWS, ROWS, 1]);
+        let told = phrase.live(&shore(), 1, 1, 10);
+        assert_eq!(told.nose.plasticity(), TOGETHER);
+        assert_eq!(told.mover.map(|n| n.plasticity()), [TOGETHER, GRIP]);
+    }
+
+    #[test]
+    fn what_is_watched_is_what_is_counted() {
+        let phrase = Phrase {
+            pushes: By::Senses,
+            grip: By::Senses,
+            ..both(4)
+        };
+        let born = |rng: &mut StdRng| std::array::from_fn(|_| Nerves::new(GRIP, ROWS, rng));
+        let (mut before, mut open) = (Vec::new(), None);
+        let (mut arrivals, mut right) = (0, 0);
+        let told = phrase.live_from(&shore(), 1, [1, 20_000, 1], born, |scene| {
+            assert!(scene.poisons.iter().all(|item| !item.food));
+            let now: Vec<_> = scene.foods.iter().map(|item| item.at).collect();
+            for (i, _) in before.iter().enumerate().filter(|(i, at)| now[*i] != **at) {
+                arrivals += 1;
+                right += u32::from(open == Some(scene.foods[i].food));
+            }
+            (before, open) = (now, scene.open);
+        });
+        assert!(arrivals > 20);
+        // What is reached at the very last step is not shown.
+        assert!(told.arrivals[0] - arrivals <= 1 && told.right[0] - right <= 1);
     }
 
     #[test]
