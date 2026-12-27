@@ -3,25 +3,21 @@
 //!
 //!     cargo run --release --example lineages -- [first seed] [lineages] [generations] [cells]
 
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+mod live;
 
 use amibe_intelligente::gestures::shore;
 use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::lineage::{Genes, Lineage, SETTINGS, Way, World, worth};
+use amibe_intelligente::lineage::{self, Genes, Lineage, SETTINGS, Way, World, worth};
 use amibe_intelligente::nerves::ENGRAVED;
 use amibe_intelligente::phrase::{By, Phrase, both};
-use serde_json::{Value, json};
+
+use live::{Live, mean};
 
 const STEPS: usize = 6_000;
 /// Parts of a life, to see it change.
 const PARTS: usize = 6;
 /// Lives of each body of the last generation, on new lands: half with each grip.
 const TRIALS: u64 = 4;
-/// Steps between two images, generations between two bodies shown.
-const EVERY: usize = 4;
-const SHOWN: usize = 5;
 
 const GENES: Way = Way {
     sketch: true,
@@ -36,71 +32,9 @@ const BOTH: Way = Way {
     learns: true,
 };
 
-/// Student's, for 95%, by number of values from 2.
-const STUDENT: [f32; 9] = [12.71, 4.30, 3.18, 2.78, 2.57, 2.45, 2.36, 2.31, 2.26];
-
-/// Mean and 95% margin.
-fn mean(values: &[f32]) -> (f32, f32) {
-    let n = values.len() as f32;
-    let mean = values.iter().sum::<f32>() / n;
-    let spread = values.iter().map(|v| (v - mean).powi(2)).sum::<f32>() / (n - 1.0).max(1.0);
-    let wide = STUDENT.get(values.len().wrapping_sub(2)).unwrap_or(&2.2);
-    (mean, wide * (spread / n).sqrt())
-}
-
-/// Half a life of one body, to watch.
-fn scene(genes: &Genes, lineage: &Lineage, generation: usize, seed: u64) -> Value {
-    let land = shore();
-    let mut path = Vec::new();
-    let (mut items, mut moved): (Vec<[f32; 2]>, Vec<Value>) = (Vec::new(), Vec::new());
-    let (mut kinds, mut step, mut open) = (Vec::new(), 0, None);
-    let swapped = lineage.world == World::Drawn && seed.is_multiple_of(2);
-    let long = (1, STEPS / 2);
-    genes.live(lineage, &land, seed, long, |seen| {
-        let foods = seen
-            .foods
-            .iter()
-            .map(|i| (i.at, usize::from(i.food == swapped)));
-        let all: Vec<_> = foods
-            .chain(seen.poisons.iter().map(|i| (i.at, 2)))
-            .collect();
-        if items.is_empty() {
-            items = all.iter().map(|&((x, y), _)| [x, y]).collect();
-            kinds = all
-                .iter()
-                .map(|&((x, y), kind)| json!([x, y, kind]))
-                .collect();
-        }
-        for (index, (&((x, y), kind), old)) in all.iter().zip(&mut items).enumerate() {
-            if *old != [x, y] {
-                *old = [x, y];
-                let how = if kind == 2 {
-                    2
-                } else {
-                    usize::from(open != Some(kind == 0))
-                };
-                moved.push(json!([step / EVERY, index, x, y, how]));
-            }
-        }
-        if step % EVERY == 0 {
-            path.push(json!([seen.at.0, seen.at.1, seen.open == Some(true)]));
-        }
-        // An item reached now is seen gone at the next step.
-        open = seen.open;
-        step += 1;
-    });
-    json!({"side": land.side, "generation": generation, "swapped": swapped, "items": kinds, "moved": moved, "path": path})
-}
-
 struct Row {
     name: &'static str,
     lineage: Lineage,
-}
-
-/// What a page shows of a row: its curves so far, and one body.
-struct Shown {
-    curves: Vec<Vec<f32>>,
-    scene: Value,
 }
 
 fn main() {
@@ -133,6 +67,7 @@ fn main() {
         mutates: 0.02,
         mutation: 3.0,
         shift: 0.03,
+        settings: lineage::LEARNING,
         selected: true,
     };
     let row = |name, world, way, selected| Row {
@@ -158,68 +93,27 @@ fn main() {
             lineage: Lineage { shift: 0.0, ..base },
         },
     ];
-    let empty = || Shown {
-        curves: vec![Vec::new(); lineages as usize],
-        scene: Value::Null,
-    };
-    let shown: Vec<Mutex<Shown>> = rows.iter().map(|_| Mutex::new(empty())).collect();
-    let write = || {
-        let rows: Vec<Value> = rows
-            .iter()
-            .zip(&shown)
-            .map(|(row, shown)| {
-                let shown = shown.lock().expect("a page");
-                let world = if row.lineage.world == Drawn { "drawn" } else { "stable" };
-                json!({"way": row.name, "world": world, "curves": shown.curves, "scene": shown.scene})
-            })
-            .collect();
-        let data = json!({"generations": generations, "rows": rows});
-        // Whole at once: the page may be reading.
-        std::fs::write("target/lineages.tmp", format!("lineages({data})"))
-            .and_then(|()| std::fs::rename("target/lineages.tmp", "target/lineages.js"))
-            .expect("target/ can be written");
-    };
-    std::fs::write("target/lineages.html", include_str!("page.html"))
-        .expect("target/ can be written");
-    write();
-
     // The slowest first, one lineage at a time on each core.
     let jobs: Vec<(usize, u64)> = (0..lineages)
         .flat_map(|l| [2, 5, 7, 1, 4, 6, 0, 3].map(|r| (r, l)))
         .collect();
-    let done = AtomicBool::new(false);
-    let bodies = std::thread::scope(|scope| {
-        scope.spawn(|| {
-            while !done.load(Ordering::Relaxed) {
-                write();
-                std::thread::park_timeout(Duration::from_secs(2));
-            }
-        });
-        let bodies = in_parallel(&jobs, |&(r, l)| {
-            let lineage = &rows[r].lineage;
-            let mut generation = 0;
-            lineage.run(&shore(), first + l, generations, |bodies, worth| {
-                let last = generation + 1 == generations;
-                let scene = (l == 0 && (generation % SHOWN == 0 || last)).then(|| {
-                    scene(
-                        &bodies[0],
-                        lineage,
-                        generation,
-                        generation as u64 / SHOWN as u64,
-                    )
-                });
-                let mut shown = shown[r].lock().expect("a page");
-                shown.curves[l as usize].push(worth * 1_000.0 / STEPS as f32);
-                if let Some(scene) = scene {
-                    shown.scene = scene;
-                }
-                generation += 1;
+    let live = Live {
+        file: "target/lineages",
+        words: "",
+        rows: rows
+            .iter()
+            .map(|row| {
+                let world = if row.lineage.world == Drawn {
+                    "drawn"
+                } else {
+                    "stable"
+                };
+                (row.name, world, row.lineage, row.lineage.world)
             })
-        });
-        done.store(true, Ordering::Relaxed);
-        bodies
-    });
-    write();
+            .collect(),
+        shown: STEPS / 2,
+    };
+    let bodies = live.run(&jobs, first, generations);
 
     println!("{lineages} lineages from seed {first}, {generations} generations, {cells} cells.");
     println!(
@@ -317,7 +211,7 @@ fn main() {
             },
             row.name
         );
-        for (i, (name, ..)) in SETTINGS.iter().enumerate() {
+        for (i, (name, ..)) in SETTINGS.iter().enumerate().take(lineage::LEARNING) {
             let each: Vec<f32> = of(r)
                 .iter()
                 .map(|b| b.iter().map(|g| g.settings[i]).sum::<f32>() / b.len() as f32)

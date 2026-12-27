@@ -8,13 +8,13 @@
 :root {
   color-scheme: light;
   --page: #f5f5f3; --surface: #ffffff; --ink: #191919; --soft: #666666; --line: #dddddb;
-  --genes: #257de0; --learning: #f47230; --both: #00b894; --food: #6a4ce2; --poison: #ec4647;
+  --genes: #257de0; --learning: #f47230; --both: #00b894; --attention: #ee7fac; --food: #6a4ce2; --poison: #ec4647;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
     --page: #101010; --surface: #191919; --ink: #efefef; --soft: #9c9c9c; --line: #333333;
-    --genes: #338ced; --learning: #e76624; --both: #00a888; --food: #9887ef; --poison: #eb6263;
+    --genes: #338ced; --learning: #e76624; --both: #00a888; --attention: #e24d8b; --food: #9887ef; --poison: #eb6263;
   }
 }
 * { box-sizing: border-box; }
@@ -77,9 +77,10 @@ const T = {
     marks: ["corps, prise ouverte", "corps, prise fermée", "nourriture pour prise ouverte", "nourriture pour prise fermée", "poison"], swapped: "ici les deux prises sont échangées",
   },
 };
-const WAYS = ["genes", "learning", "both"], WORLDS = ["drawn", "stable"];
+let WAYS = ["genes", "learning", "both"], WORLDS = ["drawn", "stable"], FILE = "lineages.js", SPEED = 1;
+/* words */
 let lang = (navigator.language || "en").startsWith("fr") ? "fr" : "en";
-let data = null, world = "drawn", playing = !matchMedia("(prefers-reduced-motion: reduce)").matches, clock = 0, hover = {};
+let data = null, world = WORLDS[0], playing = !matchMedia("(prefers-reduced-motion: reduce)").matches, clock = 0, hover = {};
 const $ = id => document.getElementById(id), css = name => getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
 const row = (world, way) => data && data.rows.find(r => r.world === world && r.way === way);
 const swatch = way => `<span><i class="dot" style="background: var(--${way})"></i>${T[lang][way]}</span>`;
@@ -99,6 +100,8 @@ function texts() {
   $("title").textContent = t.title; $("about").textContent = t.about; $("language").textContent = t.other;
   $("bodies").textContent = t.bodies; $("play").textContent = playing ? t.pause : t.play;
   $("legend").innerHTML = WAYS.map(swatch).join("");
+  $("curves").className = WORLDS.length > 2 ? "three" : "two";
+  $("lands").className = WAYS.length > 3 ? "two" : "three";
   $("curves").innerHTML = WORLDS.map(w => `<section class="card"><h2>${t[w]}</h2><div class="soft">${t.axis}</div><canvas class="curve" data-w="${w}"></canvas><div class="tip" hidden></div></section>`).join("");
   $("worlds").innerHTML = WORLDS.map(w => `<button data-w="${w}" aria-pressed="${w === world}">${t[w + "Short"]}</button>`).join("");
   $("lands").innerHTML = WAYS.map(w => `<section class="card"><div class="row"><h2>${swatch(w)}</h2><span class="soft" data-g></span></div><canvas class="land" data-way="${w}"></canvas><div class="soft" data-s></div></section>`).join("");
@@ -150,7 +153,8 @@ function curves() {
 function lands() {
   document.querySelectorAll(".land").forEach(canvas => {
     const [c, w] = surface(canvas), r = row(world, canvas.dataset.way), scene = r && r.scene, card = canvas.parentElement;
-    if (!scene) return;
+    if (!scene) { card.hidden = !!data && !r; return; }
+    card.hidden = false;
     const t = T[lang], k = w / scene.side, now = Math.floor(clock) % scene.path.length;
     const items = scene.items.map(i => [...i]), eaten = [0, 0, 0];
     for (const [when, index, x, y, how] of scene.moved) { if (when > now) break; items[index][0] = x; items[index][1] = y; eaten[how]++; }
@@ -167,10 +171,10 @@ function lands() {
   });
 }
 let last = 0;
-function frame(time) { if (playing) clock += Math.min(100, time - last) * .03; last = time; if (data) lands(); requestAnimationFrame(frame); }
+function frame(time) { if (playing) clock += Math.min(100, time - last) * .03 * SPEED; last = time; if (data) lands(); requestAnimationFrame(frame); }
 window.lineages = d => { data = d; curves(); };
 function load() {
-  const s = document.createElement("script"); s.src = `lineages.js?${Date.now()}`;
+  const s = document.createElement("script"); s.src = `${FILE}?${Date.now()}`;
   s.onload = s.onerror = () => { s.remove(); setTimeout(load, 3000); }; document.head.append(s);
 }
 $("language").onclick = () => { lang = lang === "fr" ? "en" : "fr"; texts(); };

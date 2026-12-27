@@ -2076,3 +2076,49 @@ About 13 minutes for each number of cells, on 18 cores. While it runs, `target/l
 cargo run --release --example lineages
 cargo run --release --example lineages -- 340000 8 200 1
 ```
+
+## 22. Can lineages learn to face what none of them has met?
+
+*Run on 27 December 2026.*
+
+### Question
+
+The bodies of experiment 21 learn again only what kept varying for their ancestors. If several things vary, does selection make
+bodies that learn in general, and cope with a change that no ancestor met? And do two simple forms of attention help?
+
+### Setup
+
+One cell, which learns faster than two: this is about learning, not talking. A life lasts 12,000 steps. The land, the genes and the
+selection are those of experiment 21, with 80 generations, 4 lives per body, and 3 links in 100 that mutate by about 2.
+
+Three things can be reversed: which **grip** suits which food, what the two **scents** mean, and where the **pushes** go.
+In a lineage, two of them vary, and each body lives once in each of the four worlds they make. **The third never varies.** Bodies of the
+last generation are then put in worlds where it is reversed: none of their ancestors met that. They also meet pushes **scrambled** at
+random. Specialists, whose ancestors knew one world only, are the control.
+
+New genes:
+
+- **Strength**: how strong the inborn sketch is, from nothing to whole. All lineages have it.
+- **Alertness**: a body that has just eaten learns less, so one that fails learns faster.
+- **Focus**: the kinds of things sensed compete, and the most striking one is felt more. This is the nearest thing here to the attention of
+  language models: what counts depends on the situation. Nothing learns what to attend to.
+
+Alertness and focus start at zero, in lineages apart ("attention"). Another lineage draws its parents at random, to tell selection from drift.
+
+**Doubt** was added after the practice. A body whose instinct is wrong may flee everything: no meal, no harm, nothing to learn from, and
+nothing erases what is engraved. With doubt, a long hunger wears away instinct itself. It is set by hand on the bodies of the last
+generation, and no lineage evolved with it. Its likely price is tested too: a body born in a famine of 6,000 steps, then in the usual world.
+
+### Predictions
+
+Written before the official seeds, after practices of 2 to 4 lineages per row (seeds from 750000 to 770000). Worth per 1,000 steps.
+
+1. Lineages whose pushes never varied are helpless when they are reversed: under 3 over 36,000 steps, and at least 80 lives in 100 meet fewer
+   than 10 foods and poisons.
+2. When grips or scents are the third thing, the new change is overcome: at least 20 over 36,000 steps, at least 10 over the first 12,000.
+3. Against pushes scrambled, lineages that lived varied pushes do better than specialists, by at least 3.
+4. Specialists do best in their own world: at least 10 more than any varied lineage in its worlds. That is the price of being ready.
+5. Learning only does as well in the new world as in those of its ancestors (less than 3 apart): with no instinct, nothing is new.
+6. Attention adds less than 3 in the worlds of the ancestors and in the new ones.
+7. A doubt of 1 frees the helpless bodies of prediction 1: at least 10 over 36,000 steps. It costs less than 1 in the worlds of their ancestors.
+8. The price of doubt: specialists born in a famine lose at least 5 with a doubt of 1. Never tried.

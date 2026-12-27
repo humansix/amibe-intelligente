@@ -7,7 +7,7 @@
 use std::cmp::Ordering;
 use std::f32::consts::TAU;
 
-use rand::{RngExt, SeedableRng, rngs::StdRng};
+use rand::{RngExt, SeedableRng, rngs::StdRng, seq::SliceRandom};
 
 use crate::engine::SIZE;
 use crate::gestures::{Change, INERTIA, Item, KINDS, REACH, SPEED, Shore};
@@ -57,6 +57,40 @@ pub enum Upset {
     Swapped,
     /// There is no food for this many periods.
     Famine(usize),
+    /// Several things at once.
+    Changed(Changed),
+}
+
+/// What differs from the usual world.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Changed {
+    /// Each food needs the grip of the other.
+    pub grips: bool,
+    /// Food smells as poison does, and poison as food.
+    pub scents: bool,
+    pub pushes: Pushes,
+}
+
+/// Where the pushes go.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Pushes {
+    /// All turned by this many places out of 12.
+    Turned(usize),
+    /// Each goes the way of another, drawn from this seed.
+    Scrambled(u64),
+}
+
+impl Pushes {
+    fn routes(self) -> [usize; SIZE] {
+        match self {
+            Self::Turned(by) => std::array::from_fn(|place| (place + by) % SIZE),
+            Self::Scrambled(seed) => {
+                let mut routes = std::array::from_fn(|place| place);
+                routes.shuffle(&mut StdRng::seed_from_u64(seed));
+                routes
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -208,6 +242,15 @@ impl Phrase {
         let mut at = (land.side / 2.0, land.side / 2.0);
         let mut moving = (0.0f32, 0.0f32);
         let mut open = None;
+        // Otherwise nobody hears the nose, and it stays as it was born.
+        let talks = [self.pushes, self.grip].contains(&By::Substances);
+        let changed = match self.upset {
+            Upset::Changed(changed) => Some(changed),
+            _ => None,
+        };
+        let routes = changed
+            .map_or(Pushes::Turned(0), |changed| changed.pushes)
+            .routes();
         let mut arrivals = vec![0; periods];
         let (mut right, mut poisoned) = (arrivals.clone(), arrivals.clone());
         for step in 0..periods * period {
@@ -217,6 +260,8 @@ impl Phrase {
                 matches!((self.upset, since), (Upset::Famine(long), Some(since)) if since < long);
             let swapped = self.upset == Upset::Swapped && since.is_some();
             let turned = self.upset == Upset::Turned && since.is_some();
+            let changed = changed.filter(|_| since.is_some());
+            let swapped = swapped || changed.is_some_and(|changed| changed.grips);
             let near: &[Item] = if famine { &[] } else { &foods };
             watch(Scene {
                 at,
@@ -224,7 +269,10 @@ impl Phrase {
                 foods: near,
                 poisons: &poisons,
             });
-            let felt = senses(land, at, near, &poisons);
+            let mut felt = senses(land, at, near, &poisons);
+            if changed.is_some_and(|changed| changed.scents) {
+                felt.swap(0, 1);
+            }
             let mut reward = 0.0;
             let reached = |item: &Item| {
                 let (x, y) = land.toward(at, item.at);
@@ -242,16 +290,22 @@ impl Phrase {
                 reward -= 1.0;
                 item.at = land.somewhere(&mut world);
             }
-            for nerves in [&mut nose, &mut pusher, &mut holder] {
+            let learners = [&mut nose, &mut pusher, &mut holder];
+            for nerves in learners.into_iter().skip(usize::from(!talks)) {
                 let hunger = nerves.hunger();
                 nerves.reward(reward);
                 if reward != 0.0 {
                     nerves.rewire(hunger, &mut rng);
                 }
             }
-            let released = nose.act(&felt, &mut rng);
-            let said = self.say(released, &mut rng);
-            self.reach(&mut between, &said);
+            if talks {
+                let released = nose.act(&felt, &mut rng);
+                let said = self.say(released, &mut rng);
+                self.reach(&mut between, &said);
+            } else {
+                // As many draws as if it spoke, for the same life.
+                (0..SIZE).for_each(|_| _ = rng.random::<f32>());
+            }
             let heard = vec![between];
             let known = |by| if by == By::Senses { &felt } else { &heard };
             let pushes = pusher.act(known(self.pushes), &mut rng);
@@ -259,7 +313,12 @@ impl Phrase {
             open = pull(&holds);
             let mut push = (0.0, 0.0);
             for place in (0..SIZE).filter(|&place| pushes[place]) {
-                let (sin, cos) = (TAU * place as f32 / SIZE as f32).sin_cos();
+                let way = if changed.is_some() {
+                    routes[place]
+                } else {
+                    place
+                };
+                let (sin, cos) = (TAU * way as f32 / SIZE as f32).sin_cos();
                 push = (push.0 + cos, push.1 + sin);
             }
             if turned {
@@ -438,6 +497,41 @@ mod tests {
         assert!(arrivals > 20);
         // What is reached at the very last step is not shown.
         assert!(told.arrivals[0] - arrivals <= 1 && told.right[0] - right <= 1);
+    }
+
+    #[test]
+    fn several_things_can_change_at_once() {
+        let live = |upset| {
+            let phrase = Phrase {
+                pushes: By::Senses,
+                grip: By::Senses,
+                upset,
+                ..both(4)
+            };
+            phrase.live(&shore(), 3, 2, 8_000)
+        };
+        let changed = |grips, scents, by| {
+            let pushes = Pushes::Turned(by);
+            live(Upset::Changed(Changed {
+                grips,
+                scents,
+                pushes,
+            }))
+        };
+        let usual = live(Upset::Nothing);
+        assert_eq!(changed(false, false, 0), usual);
+        assert_eq!(changed(true, false, 0), live(Upset::Swapped));
+        let (scents, pushes) = (changed(false, true, 0), changed(false, false, 6));
+        for told in [&scents, &pushes] {
+            assert_eq!(told.arrivals[0], usual.arrivals[0]);
+            assert!(told.arrivals[1] * 2 < usual.arrivals[1]);
+        }
+        let share = |told: &Told| told.poisons[1] as f32 / told.arrivals[1] as f32;
+        assert!(share(&scents) > 2.0 * share(&usual), "{scents:?} {usual:?}");
+        let routes = Pushes::Scrambled(1).routes();
+        assert_ne!(routes, Pushes::Scrambled(2).routes());
+        assert!((0..SIZE).all(|place| routes.contains(&place)));
+        assert_eq!(Pushes::Turned(3).routes()[10], 1);
     }
 
     #[test]
