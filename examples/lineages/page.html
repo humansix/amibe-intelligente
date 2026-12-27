@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amibe lineages</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f5f5f3; --surface: #ffffff; --ink: #191919; --soft: #666666; --line: #dddddb;
+  --genes: #257de0; --learning: #f47230; --both: #00b894; --food: #6a4ce2; --poison: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #101010; --surface: #191919; --ink: #efefef; --soft: #9c9c9c; --line: #333333;
+    --genes: #338ced; --learning: #e76624; --both: #00a888; --food: #9887ef; --poison: #eb6263;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 14px; margin: 0; }
+p { margin: 0; max-width: 80ch; }
+.soft { color: var(--soft); font-size: 13px; }
+header, .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+header { margin-bottom: 8px; }
+button { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; min-height: 36px; cursor: pointer; }
+button[aria-pressed=true] { background: var(--ink); color: var(--surface); }
+:focus-visible { outline: 2px solid var(--genes); outline-offset: 2px; }
+.two, .three { display: grid; gap: 12px; margin-top: 12px; }
+.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.card { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; min-width: 0; }
+canvas { display: block; width: 100%; margin-top: 8px; }
+.curve { height: 260px; }
+.land { aspect-ratio: 1; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; font-size: 13px; color: var(--soft); }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 860px) { .two, .three { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <header><h1 id="title"></h1><div class="row"><span class="soft" id="state" role="status"></span><button id="language"></button></div></header>
+  <p id="about"></p>
+  <div class="legend" id="legend"></div>
+  <div class="two" id="curves"></div>
+  <div class="row" style="margin-top: 16px"><h2 id="bodies"></h2><div class="row"><div class="row" id="worlds" role="group"></div><button id="play"></button></div></div>
+  <div class="three" id="lands"></div>
+  <div class="legend" id="marks"></div>
+</main>
+<script>
+const T = {
+  en: {
+    other: "Français", title: "Lineages: genes, learning, or both", waiting: "Waiting for the first results…",
+    state: p => `${p}% done`, done: "Finished", play: "Play", pause: "Pause",
+    about: "Each curve is a lineage of bodies that live 6,000 steps. The best reproduce, with small random changes to their genes. What a parent learned is never passed on. Pale lines are single lineages, the thick one is their mean.",
+    genes: "Genes only", learning: "Learning only", both: "Both",
+    stable: "A world that never changes", drawn: "Each life draws which grip suits which food",
+    stableShort: "Never changes", drawnShort: "Drawn at each life",
+    axis: "Worth of a life, per 1,000 steps", generation: "Generation", bodies: "One body of the latest generation recorded",
+    born: g => `generation ${g}`, eaten: (r, w, p) => `${r} held right, ${w} wrong, ${p} poisons`,
+    marks: ["body, grip open", "body, grip closed", "food for an open grip", "food for a closed grip", "poison"], swapped: "here the two grips are swapped",
+  },
+  fr: {
+    other: "English", title: "Lignées : gènes, apprentissage, ou les deux", waiting: "En attente des premiers résultats…",
+    state: p => `${p} % du calcul`, done: "Terminé", play: "Lire", pause: "Pause",
+    about: "Chaque courbe est une lignée de corps qui vivent 6 000 pas. Les meilleurs se reproduisent, avec de petits changements au hasard dans leurs gènes. Ce qu'un parent a appris n'est jamais transmis. Les traits pâles sont les lignées une à une, le trait épais leur moyenne.",
+    genes: "Gènes seuls", learning: "Apprentissage seul", both: "Les deux",
+    stable: "Un monde qui ne change jamais", drawn: "Chaque vie tire au sort quelle prise va à quelle nourriture",
+    stableShort: "Ne change jamais", drawnShort: "Tiré à chaque vie",
+    axis: "Valeur d'une vie, pour 1 000 pas", generation: "Génération", bodies: "Un corps de la dernière génération enregistrée",
+    born: g => `génération ${g}`, eaten: (r, w, p) => `${r} bien pris, ${w} mal pris, ${p} poisons`,
+    marks: ["corps, prise ouverte", "corps, prise fermée", "nourriture pour prise ouverte", "nourriture pour prise fermée", "poison"], swapped: "ici les deux prises sont échangées",
+  },
+};
+const WAYS = ["genes", "learning", "both"], WORLDS = ["drawn", "stable"];
+let lang = (navigator.language || "en").startsWith("fr") ? "fr" : "en";
+let data = null, world = "drawn", playing = !matchMedia("(prefers-reduced-motion: reduce)").matches, clock = 0, hover = {};
+const $ = id => document.getElementById(id), css = name => getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
+const row = (world, way) => data && data.rows.find(r => r.world === world && r.way === way);
+const swatch = way => `<span><i class="dot" style="background: var(--${way})"></i>${T[lang][way]}</span>`;
+
+function surface(canvas) {
+  const box = canvas.getBoundingClientRect(), scale = devicePixelRatio || 1;
+  const [w, h] = [Math.round(box.width * scale), Math.round(box.height * scale)];
+  if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+  const c = canvas.getContext("2d");
+  c.setTransform(scale, 0, 0, scale, 0, 0); c.clearRect(0, 0, box.width, box.height);
+  return [c, box.width, box.height];
+}
+const mean = (curves, g) => { const v = curves.map(c => c[g]).filter(x => x !== undefined); return v.length === curves.length ? v.reduce((a, b) => a + b, 0) / v.length : undefined; };
+
+function texts() {
+  const t = T[lang]; document.documentElement.lang = lang; document.title = t.title;
+  $("title").textContent = t.title; $("about").textContent = t.about; $("language").textContent = t.other;
+  $("bodies").textContent = t.bodies; $("play").textContent = playing ? t.pause : t.play;
+  $("legend").innerHTML = WAYS.map(swatch).join("");
+  $("curves").innerHTML = WORLDS.map(w => `<section class="card"><h2>${t[w]}</h2><div class="soft">${t.axis}</div><canvas class="curve" data-w="${w}"></canvas><div class="tip" hidden></div></section>`).join("");
+  $("worlds").innerHTML = WORLDS.map(w => `<button data-w="${w}" aria-pressed="${w === world}">${t[w + "Short"]}</button>`).join("");
+  $("lands").innerHTML = WAYS.map(w => `<section class="card"><div class="row"><h2>${swatch(w)}</h2><span class="soft" data-g></span></div><canvas class="land" data-way="${w}"></canvas><div class="soft" data-s></div></section>`).join("");
+  $("marks").innerHTML = t.marks.map((m, i) => `<span><canvas width="28" height="28" style="width:14px;height:14px;display:inline-block;margin:0 5px 0 0;vertical-align:-2px" data-m="${i}"></canvas>${m}</span>`).join("");
+  document.querySelectorAll("[data-m]").forEach((c, i) => { const g = c.getContext("2d"); g.scale(2, 2); mark(g, 7, 7, 5, i); });
+  document.querySelectorAll("#worlds button").forEach(b => b.onclick = () => { world = b.dataset.w; clock = 0; texts(); });
+  document.querySelectorAll(".curve").forEach(c => {
+    c.onpointermove = e => { hover = { w: c.dataset.w, x: e.offsetX }; curves(); };
+    c.onpointerleave = () => { hover = {}; curves(); };
+  });
+  curves();
+}
+/// Shapes tell things apart, not colour alone.
+function mark(c, x, y, r, i) {
+  c.lineWidth = 2; c.strokeStyle = c.fillStyle = css("ink"); c.beginPath();
+  if (i < 2) { c.arc(x, y, r, 0, 7); i ? c.fill() : c.stroke(); }
+  if (i === 2 || i === 3) { c.strokeStyle = c.fillStyle = css("food"); c.rect(x - r * .8, y - r * .8, r * 1.6, r * 1.6); i === 3 ? c.fill() : c.stroke(); }
+  if (i === 4) { c.strokeStyle = css("poison"); c.moveTo(x - r * .8, y - r * .8); c.lineTo(x + r * .8, y + r * .8); c.moveTo(x + r * .8, y - r * .8); c.lineTo(x - r * .8, y + r * .8); c.stroke(); }
+}
+function curves() {
+  const t = T[lang];
+  if (!data) { $("state").textContent = t.waiting; return; }
+  const all = data.rows.flatMap(r => r.curves), part = all.reduce((sum, c) => sum + c.length, 0) / (all.length * data.generations);
+  $("state").textContent = part === 1 ? t.done : t.state(Math.floor(100 * part));
+  const top = Math.max(10, ...data.rows.flatMap(r => r.curves.flat())) * 1.05, low = -3;
+  document.querySelectorAll(".curve").forEach(canvas => {
+    const [c, w, h] = surface(canvas), name = canvas.dataset.w;
+    const X = g => 34 + g / Math.max(1, data.generations - 1) * (w - 46), Y = v => h - 24 - (v - low) / (top - low) * (h - 34);
+    c.font = "12px system-ui"; c.fillStyle = css("soft"); c.strokeStyle = css("line"); c.lineWidth = 1;
+    for (let v = 0; v < top; v += 10) { c.beginPath(); c.moveTo(34, Y(v)); c.lineTo(w - 12, Y(v)); c.stroke(); c.textAlign = "right"; c.fillText(v, 28, Y(v) + 4); }
+    c.textAlign = "center";
+    for (let i = 0; i <= 4; i++) { const g = Math.round(i / 4 * (data.generations - 1)); c.fillText(i ? g : `${t.generation} 0`, Math.max(X(g), 46), h - 6); }
+    for (const way of WAYS) {
+      const r = row(name, way); if (!r) continue;
+      c.strokeStyle = css(way);
+      const line = at => { c.beginPath(); for (let g = 0; g < data.generations; g++) { const v = at(g); if (v === undefined) break; c.lineTo(X(g), Y(v)); } c.stroke(); };
+      c.globalAlpha = .25; c.lineWidth = 1; r.curves.forEach(curve => line(g => curve[g]));
+      c.globalAlpha = 1; c.lineWidth = 2; line(g => mean(r.curves, g));
+    }
+    const tip = canvas.parentElement.querySelector(".tip"); tip.hidden = hover.w !== name;
+    if (!tip.hidden) {
+      const g = Math.max(0, Math.min(data.generations - 1, Math.round((hover.x - 34) / (w - 46) * (data.generations - 1))));
+      c.strokeStyle = css("soft"); c.lineWidth = 1; c.beginPath(); c.moveTo(X(g), 8); c.lineTo(X(g), h - 24); c.stroke();
+      tip.innerHTML = `${t.generation} ${g}<br>` + WAYS.map(way => { const r = row(name, way), v = r && mean(r.curves, g); return `${swatch(way)} ${v === undefined ? "–" : v.toFixed(1)}`; }).join("<br>");
+      tip.style.top = `${canvas.offsetTop + 8}px`; tip.style.left = `${X(g) > w / 2 ? X(g) - tip.offsetWidth : X(g) + 24}px`;
+    }
+  });
+}
+function lands() {
+  document.querySelectorAll(".land").forEach(canvas => {
+    const [c, w] = surface(canvas), r = row(world, canvas.dataset.way), scene = r && r.scene, card = canvas.parentElement;
+    if (!scene) return;
+    const t = T[lang], k = w / scene.side, now = Math.floor(clock) % scene.path.length;
+    const items = scene.items.map(i => [...i]), eaten = [0, 0, 0];
+    for (const [when, index, x, y, how] of scene.moved) { if (when > now) break; items[index][0] = x; items[index][1] = y; eaten[how]++; }
+    for (const [x, y, kind] of items) mark(c, x * k, y * k, 5, 2 + kind);
+    c.strokeStyle = css(canvas.dataset.way); c.lineWidth = 2; c.globalAlpha = .5; c.beginPath();
+    for (let i = Math.max(0, now - 60); i <= now; i++) {
+      const [x, y] = scene.path[i], p = scene.path[i - 1];
+      (i && p && Math.abs(p[0] - x) + Math.abs(p[1] - y) < scene.side / 2) ? c.lineTo(x * k, y * k) : c.moveTo(x * k, y * k);
+    }
+    c.stroke(); c.globalAlpha = 1;
+    const [x, y, open] = scene.path[now]; mark(c, x * k, y * k, 9, open ? 0 : 1);
+    card.querySelector("[data-g]").textContent = t.born(scene.generation);
+    card.querySelector("[data-s]").textContent = t.eaten(...eaten) + (scene.swapped ? ` · ${t.swapped}` : "");
+  });
+}
+let last = 0;
+function frame(time) { if (playing) clock += Math.min(100, time - last) * .03; last = time; if (data) lands(); requestAnimationFrame(frame); }
+window.lineages = d => { data = d; curves(); };
+function load() {
+  const s = document.createElement("script"); s.src = `lineages.js?${Date.now()}`;
+  s.onload = s.onerror = () => { s.remove(); setTimeout(load, 3000); }; document.head.append(s);
+}
+$("language").onclick = () => { lang = lang === "fr" ? "en" : "fr"; texts(); };
+$("play").onclick = () => { playing = !playing; texts(); };
+addEventListener("resize", curves); matchMedia("(prefers-color-scheme: dark)").onchange = texts;
+texts(); load(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -100,7 +100,7 @@ pub struct Days {
     pub age: usize,
 }
 
-pub(crate) struct Item {
+pub struct Item {
     pub at: (f32, f32),
     pub food: bool,
 }
@@ -253,6 +253,8 @@ impl Shore {
         change: Change,
     ) -> [[f32; SIZE]; KINDS] {
         let mut smells = [[0.0f32; SIZE]; KINDS];
+        let ways: [_; SIZE] =
+            std::array::from_fn(|place| (TAU * place as f32 / SIZE as f32).sin_cos());
         for item in items {
             let (x, y) = self.toward(at, item.at);
             // Beyond, it is too faint to matter.
@@ -260,8 +262,7 @@ impl Shore {
                 continue;
             }
             let scent = usize::from(item.food == (change == Change::Swapped));
-            for (place, smell) in smells[scent].iter_mut().enumerate() {
-                let (sin, cos) = (TAU * place as f32 / SIZE as f32).sin_cos();
+            for ((sin, cos), smell) in ways.iter().zip(&mut smells[scent]) {
                 let far = (x - RADIUS * cos).hypot(y - RADIUS * sin);
                 *smell += (-far / self.range).exp();
             }

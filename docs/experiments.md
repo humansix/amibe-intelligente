@@ -1938,3 +1938,57 @@ famine, not under 5. Prediction 8 holds for keeping the code; the difference whe
 - That it lasts beyond this task. The strengths were tuned on this land, and each life sees one change only.
 - That it is fast enough: a body still needs more than 40,000 steps to reach its level, and the bodies of experiments 13 to 16 live 6,000.
 - That old memories are kept beside new ones. After a change, the new code replaces the old one.
+
+## 21. Do genes and learning do more together than apart?
+
+*Run on 27 December 2026.*
+
+### Question
+
+The bodies of experiment 20 need more than 40,000 steps to eat well. Those of experiments 13 to 16 live 6,000. A newborn
+cannot start from nothing. If genes write a sketch of the links, and set how links learn, does a short life suffice? And
+what do lineages leave to learning?
+
+### Setup
+
+The body of two cells of experiment 19, with 4 substances, on the same land. A life lasts **6,000 steps**, and nobody
+dies.
+
+- **Genes**: the strength of each link at birth (720, of which 432 do something), and 7 settings of learning: how fast
+  links change and how long they remember an act, for the grip and for the rest, then forgetting, engraving and shaking.
+- **A sketch is engraved at birth**, as if learned long ago: hunger does not fade it, harms may.
+- **What a parent learned is not passed on.** Only its genes are.
+- 48 bodies, 200 generations. Each lives 2 lives, on lands new at each generation. The best 12 are the parents. Each compound of a
+  child takes its links from one of two parents, then 2 links in 100 change, by about 3 (the strongest is 8).
+- A life is worth 1 for a food held right, 0.3 for one held wrong, and -1 for a poison.
+- The first bodies have links drawn at random and the settings tuned by hand in experiment 20.
+
+Lineages pass on **genes only** (a body keeps the links of its birth), **learning only** (links drawn at random at each
+birth, settings inherited), or **both**. Two worlds: one that **never changes**, and one where **each life draws** which
+grip suits which food. No parent can know what its child will need there, but where to push stays the same.
+
+What is given: the two cells, their 4 substances, what is worth eating, the learning rule and which settings exist. What
+evolves: the links at birth and the settings. What is learned: the links that change during a life.
+
+The last generation is judged on lands never seen, 4 lives per body. Margins are over lineages, not over bodies. The best mutations were
+chosen on practice seeds (720000 and 730000), for genes only and for both: the same suit them.
+
+### Predictions
+
+Written before the official seeds, after a practice of 3 lineages per row.
+
+1. Drawn world: both is worth at least 5 more than genes only.
+2. Learning only is worth less than 5 in both worlds.
+3. Drawn world, both: the last sixth of life is worth at least 6 more than the first, and at least 70 grips in 100 are right. Without
+   learning, the same bodies hold right less than 55 times in 100.
+4. World that never changes: genes only does as well as both (less than 3 apart), and learning adds nothing to the bodies of
+   "both" (less than 3).
+5. Drawn world, both: selection lowers the learning rate of the pushes and the nose under 0.6 (2 at the start), and keeps that of the
+   grip above 2.
+6. Bodies whose ancestors knew only the world that never changes do badly in the drawn one: at least 5 less than those that evolved in it.
+7. Pushes turned, which no ancestor has met: every lineage falls under 3. What genes have written is not learned again.
+8. Setting learning by hand costs: with a sketch that evolves but fixed settings, at least 3 less than both.
+9. One cell instead of two: predictions 1 and 2 hold too, except that learning only may reach 12.
+
+    cargo run --release --example lineages
+    cargo run --release --example lineages -- 340000 8 200 1
