@@ -6,6 +6,7 @@ pub mod bodies;
 pub mod body;
 pub mod commons;
 pub mod compound;
+pub mod dice;
 pub mod engine;
 pub mod environment;
 pub mod evolution;

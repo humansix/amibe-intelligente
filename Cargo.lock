@@ -6,6 +6,7 @@ version = 4
 name = "amibe-intelligente"
 version = "0.1.0"
 dependencies = [
+ "chacha20",
  "ractor",
  "rand",
  "rusqlite",

@@ -3,7 +3,8 @@
 
 use std::f32::consts::TAU;
 
-use rand::{RngExt, SeedableRng, rngs::StdRng, seq::SliceRandom};
+use rand::{Rng, RngExt, SeedableRng, rngs::StdRng, seq::SliceRandom};
+use serde::{Deserialize, Serialize};
 
 use crate::body::Physiology;
 use crate::commons::sociable;
@@ -70,7 +71,7 @@ impl Change {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Shore {
     pub side: f32,
     /// Items of each kind.
@@ -233,7 +234,7 @@ impl Shore {
         days
     }
 
-    pub(crate) fn somewhere(&self, rng: &mut StdRng) -> (f32, f32) {
+    pub(crate) fn somewhere(&self, rng: &mut impl Rng) -> (f32, f32) {
         (
             rng.random_range(0.0..self.side),
             rng.random_range(0.0..self.side),

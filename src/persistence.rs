@@ -5,7 +5,8 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::mpsc;
 
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
+use serde::{Serialize, de::DeserializeOwned};
 use tokio::sync::oneshot;
 
 use crate::body::Body;
@@ -13,10 +14,19 @@ use crate::organism::Life;
 use crate::signals::CompoundId;
 
 pub type Error = Box<dyn std::error::Error + Send + Sync>;
+/// Kind and name.
+type Key = (&'static str, String);
 type Reply<T> = oneshot::Sender<Result<T, Error>>;
 
-const SCHEMA_VERSION: i64 = 2;
+const SCHEMA_VERSION: i64 = 3;
 const MAX_BATCH: usize = 10_000;
+
+/// What can be kept under a name, then woken up.
+pub trait Keep: Serialize + DeserializeOwned {
+    /// Two of different kinds may have the same name.
+    const KIND: &'static str;
+    fn age(&self) -> u64;
+}
 
 enum Command {
     Save {
@@ -34,6 +44,15 @@ enum Command {
     LoadLife {
         name: String,
         reply: Reply<Option<Life>>,
+    },
+    Keep {
+        key: Key,
+        age: u64,
+        state: String,
+    },
+    Wake {
+        key: Key,
+        reply: Reply<Option<String>>,
     },
     ReserveIds {
         count: u64,
@@ -54,7 +73,7 @@ impl Store {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, Error> {
         let conn = Connection::open(path)?;
         let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        // Version 1 only lacks the `organisms` table, created below.
+        // Earlier versions only lack tables, created below: `organisms` for 1, `kept` for 1 and 2.
         if !(0..=SCHEMA_VERSION).contains(&version) {
             return Err(
                 format!("database is at version {version}, expected {SCHEMA_VERSION}").into(),
@@ -79,6 +98,14 @@ impl Store {
                  died     INTEGER NOT NULL,
                  state    TEXT NOT NULL,
                  saved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+             );
+             CREATE TABLE IF NOT EXISTS kept (
+                 kind     TEXT NOT NULL,
+                 name     TEXT NOT NULL,
+                 age      INTEGER NOT NULL,
+                 state    TEXT NOT NULL,
+                 saved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                 PRIMARY KEY (kind, name)
              );
              CREATE TABLE IF NOT EXISTS id_counter (
                  only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
@@ -129,6 +156,24 @@ impl Store {
         .await
     }
 
+    /// Requests a save without waiting, like [`Store::save`]. It replaces what had the same kind and name.
+    pub fn keep<T: Keep>(&self, name: &str, one: &T) -> Result<(), Error> {
+        self.send(Command::Keep {
+            key: (T::KIND, name.into()),
+            age: one.age(),
+            state: serde_json::to_string(one)?,
+        })
+    }
+
+    /// Fails if an earlier save did, like [`Store::load_life`].
+    pub async fn wake<T: Keep>(&self, name: &str) -> Result<Option<T>, Error> {
+        let key = (T::KIND, name.into());
+        let state = self.ask(|reply| Command::Wake { key, reply }).await?;
+        Ok(state
+            .map(|state| serde_json::from_str(&state))
+            .transpose()?)
+    }
+
     /// Reserves `count` consecutive ids and returns the first one.
     pub async fn reserve_ids(&self, count: u64) -> Result<u64, Error> {
         self.ask(|reply| Command::ReserveIds { count, reply }).await
@@ -156,6 +201,7 @@ impl Store {
 struct Pending {
     bodies: HashMap<CompoundId, (String, Box<Body>)>,
     lives: HashMap<String, Box<Life>>,
+    kept: HashMap<Key, (u64, String)>,
 }
 
 fn run(mut conn: Connection, rx: mpsc::Receiver<Command>) {
@@ -174,11 +220,21 @@ fn run(mut conn: Connection, rx: mpsc::Receiver<Command>) {
                     pending.lives.insert(name, life);
                     continue;
                 }
+                Command::Keep { key, age, state } => {
+                    pending.kept.insert(key, (age, state));
+                    continue;
+                }
                 // Any other command must see the saves requested before it.
                 _ => write(&mut conn, &mut pending, &mut failure),
             }
             match command {
-                Command::Save { .. } | Command::SaveLife { .. } => unreachable!(),
+                Command::Save { .. } | Command::SaveLife { .. } | Command::Keep { .. } => {
+                    unreachable!()
+                }
+                Command::Wake { key, reply } => {
+                    let state = failure.take().map_or_else(|| wake(&conn, &key), Err);
+                    drop(reply.send(state));
+                }
                 Command::Load { amibe, reply } => drop(reply.send(load(&conn, &amibe))),
                 Command::LoadLife { name, reply } => {
                     let life = failure.take().map_or_else(|| load_life(&conn, &name), Err);
@@ -193,7 +249,7 @@ fn run(mut conn: Connection, rx: mpsc::Receiver<Command>) {
 }
 
 fn write(conn: &mut Connection, pending: &mut Pending, failure: &mut Option<Error>) {
-    if pending.bodies.is_empty() && pending.lives.is_empty() {
+    if pending.bodies.is_empty() && pending.lives.is_empty() && pending.kept.is_empty() {
         return;
     }
     if let Err(error) = try_write(conn, pending) {
@@ -232,7 +288,23 @@ fn try_write(conn: &mut Connection, pending: &Pending) -> Result<(), Error> {
             statement.execute(params![name, life.age as i64, life.died, state])?;
         }
     }
+    {
+        let mut statement = tx.prepare_cached(
+            "INSERT INTO kept (kind, name, age, state) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (kind, name) DO UPDATE SET age = excluded.age, state = excluded.state,
+                 saved_at = CURRENT_TIMESTAMP",
+        )?;
+        for ((kind, name), (age, state)) in &pending.kept {
+            statement.execute(params![kind, name, *age as i64, state])?;
+        }
+    }
     Ok(tx.commit()?)
+}
+
+fn wake(conn: &Connection, (kind, name): &Key) -> Result<Option<String>, Error> {
+    let query = "SELECT state FROM kept WHERE kind = ?1 AND name = ?2";
+    let state = conn.query_row(query, params![kind, name], |row| row.get(0));
+    Ok(state.optional()?)
 }
 
 fn load(conn: &Connection, amibe: &str) -> Result<Vec<Body>, Error> {

@@ -4,6 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+# Already used by rand for its usual generator.
+chacha20 = { version = "0.10.2", default-features = false, features = ["rng"] }
 ractor = "0.16.6"
 rand = "0.10.5"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
