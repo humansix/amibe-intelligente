@@ -97,6 +97,7 @@ short list of numbers, and scoring it is a separate function.
 - Done in [experiment 28](experiments.md): a body finds which moment it is, from an air that goes with it. Still to do: from what happens to it alone.
 - Skip the senses that a gate has closed: so far all are smelled, then most are ignored.
 - Done in [experiment 29](experiments.md) for two meanings per situation: a world that comes back is found again rather than learned once more. Still to do: many meanings, a quicker way back, and a new meaning that profits from the others.
+- Done in [experiment 30](experiments.md): a body foresees what it will smell and what its pushes change. Still to do: choose acts by what they will bring, keep versions of the laws, and memories that do not grow with all that can be met at once.
 
 - Profile the 10,000-compound case before optimising anything.
 - Reduce the number of signals per stimulus: most are duplicates in a dense network.

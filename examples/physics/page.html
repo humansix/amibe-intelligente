@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amibe foreseeing</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f5f5f3; --surface: #ffffff; --ink: #191919; --soft: #666666; --line: #dddddb;
+  --genes: #257de0; --learning: #f47230; --both: #00b894; --attention: #ee7fac; --food: #6a4ce2; --poison: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #101010; --surface: #191919; --ink: #efefef; --soft: #9c9c9c; --line: #333333;
+    --genes: #338ced; --learning: #e76624; --both: #00a888; --attention: #e24d8b; --food: #9887ef; --poison: #eb6263;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 14px; margin: 0; }
+p { margin: 0; max-width: 80ch; }
+.soft { color: var(--soft); font-size: 13px; }
+header, .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+header { margin-bottom: 8px; }
+button { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; min-height: 36px; cursor: pointer; }
+button[aria-pressed=true] { background: var(--ink); color: var(--surface); }
+:focus-visible { outline: 2px solid var(--genes); outline-offset: 2px; }
+.two, .three { display: grid; gap: 12px; margin-top: 12px; }
+.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.card { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; min-width: 0; }
+canvas { display: block; width: 100%; margin-top: 8px; }
+.curve { height: 260px; }
+.land, .cells { aspect-ratio: 1; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; font-size: 13px; color: var(--soft); }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 860px) { .two, .three { grid-template-columns: minmax(0, 1fr); } }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 8px; }
+.pair canvas { margin-top: 0; }
+input[type=range] { flex: 1 1 240px; accent-color: var(--ink); }
+@media (max-width: 520px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; margin-top: 8px; }
+th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; white-space: normal; }
+th { font-weight: 500; color: var(--soft); } td.group { font-weight: 600; padding-top: 12px; }
+.scroll { overflow-x: auto; }
+.film { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 12px 24px; align-items: center; }
+#film { aspect-ratio: 1; }
+@media (max-width: 860px) { .film { grid-template-columns: minmax(0, 1fr); } }
+th { white-space: normal; vertical-align: bottom; } td:first-child { min-width: 190px; }
+</style>
+</head>
+<body>
+<main>
+  <header><h1 id="title"></h1><button id="language"></button></header>
+  <p id="about"></p>
+  <section class="card" style="margin-top: 12px"><div class="film">
+    <canvas id="film"></canvas>
+    <div><h2 id="filmed"></h2><p id="explained" style="margin: 6px 0 12px"></p><div class="row"><button id="play"></button><input type="range" id="at" min="0" value="0"></div><div class="legend" id="rings"></div></div>
+  </div></section>
+  <div class="legend" id="legend"></div>
+  <section class="card" style="margin-top: 12px"><h2 id="early"></h2><div class="scroll"><table id="first"></table></div></section>
+  <div id="cards"></div>
+</main>
+<script>
+const D = /* data */ null;
+const COLORS = ["--learning", "--attention", "--food", "--poison", "--genes", "--both", "--ink", "--soft"];
+const T = {
+  en: { other: "Français", title: "Learning to foresee a small physical world",
+    about: "A ball rolls, slows down, and is pushed when the body runs into it. The body only smells the ball and feels its own pushes. It pushes at random, and learns to foresee what it will smell. After 100,000 steps the laws change, and nothing tells it. After 200,000, the first ones are back.",
+    filmed: "A body after 100,000 steps of learning", explained: "The large circle is the body, the small one the ball. Each spoke is a receptor: the longer, the more it smells. The body does not see the ball: this picture is for you.",
+    rings: ["Really smelled", "Foreseen 5 steps before", "Its push"], play: "Play", pause: "Pause",
+    worlds: ["The ground turns to mud, and the ball gets heavy", "The ground turns to ice", "Its pushes lead a quarter turn aside"], axis: "Share of the change foreseen 5 steps ahead, in %, by thousands of steps of life. 0: no better than expecting nothing to change. 100: all foreseen. Dashed lines: the laws change, then come back.",
+    rows: ["Expects it to go on as lately", "One rule for all", "Recalls its last 5,000 moments", "Ignores its own pushes", "Stops learning after 100,000 steps", "Goes on learning", "Told all but that shocks exist", "Told all"],
+    early: "Before the laws change: share of the change foreseen", earlyHead: ["In %, steps 80,001 to 100,000", "1 step ahead", "5 steps ahead", "15 steps ahead", "5 ahead, with a shock", "Effect of a push"], cut: "Curves are cut below -40.", head: ["In %, 5 steps ahead", "Laws just changed", "20,000 last steps with them", "First laws just back", "End of life"], step: "Thousands of steps" },
+  fr: { other: "English", title: "Apprendre à prévoir un petit monde physique",
+    about: "Une balle roule, ralentit, et part quand le corps la heurte. Le corps sent seulement l'odeur de la balle et ses propres poussées. Il pousse au hasard, et apprend à prévoir ce qu'il va sentir. Après 100 000 pas, les lois changent, sans que rien ne le prévienne. Après 200 000, les premières reviennent.",
+    filmed: "Un corps après 100 000 pas d'apprentissage", explained: "Le grand cercle est le corps, le petit la balle. Chaque rayon est un récepteur : plus il est long, plus il sent. Le corps ne voit pas la balle : ce dessin est pour toi.",
+    rings: ["Vraiment senti", "Prévu 5 pas avant", "Sa poussée"], play: "Lire", pause: "Pause",
+    worlds: ["Le sol devient boueux et la balle lourde", "Le sol devient de la glace", "Ses poussées partent un quart de tour à côté"], axis: "Part du changement prévue 5 pas à l'avance, en %, par milliers de pas de vie. 0 : pas mieux que « rien ne change ». 100 : tout est prévu. Traits pointillés : les lois changent, puis reviennent.",
+    rows: ["Croit que ça continue pareil", "Une seule règle pour tout", "Se rappelle ses 5 000 derniers moments", "Ignore ses propres poussées", "Arrête d'apprendre après 100 000 pas", "Continue d'apprendre", "On lui dit tout, sauf que les chocs existent", "On lui dit tout"],
+    early: "Avant que les lois changent : part du changement prévue", earlyHead: ["En %, pas 80 001 à 100 000", "1 pas à l'avance", "5 pas à l'avance", "15 pas à l'avance", "5 pas, avec un choc", "Effet d'une poussée"], cut: "Les courbes sont coupées sous -40.", head: ["En %, 5 pas à l'avance", "Les lois viennent de changer", "20 000 derniers pas avec elles", "Les premières reviennent", "Fin de vie"], step: "Milliers de pas" },
+};
+const $ = id => document.getElementById(id), css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+let lang = navigator.language.startsWith("fr") ? "fr" : "en", playing = !matchMedia("(prefers-reduced-motion: reduce)").matches, frame = 0;
+const dot = i => `<span class="dot" style="background:var(${COLORS[i]})"></span>`;
+function texts() {
+  const t = T[lang];
+  document.documentElement.lang = lang;
+  for (const id of ["title", "about", "filmed", "explained", "early"]) $(id).textContent = t[id];
+  $("language").textContent = t.other; document.title = t.title; $("play").textContent = playing ? t.pause : t.play; $("at").ariaLabel = t.step;
+  $("rings").innerHTML = ["--genes", "--learning", "--soft"].map((c, i) => `<span><span class="dot" style="background:var(${c})"></span>${t.rings[i]}</span>`).join("");
+  $("legend").innerHTML = t.rows.map((r, i) => `<span>${dot(i)}${r}</span>`).join("");
+  const table = (head, all) => `<thead><tr>${head.map(h => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${all.map((numbers, i) => `<tr><td>${dot(i)}${t.rows[i]}</td>${numbers.map(([m, e]) => `<td>${m.toFixed(1)} ±${e.toFixed(1)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+  $("first").innerHTML = table(t.earlyHead, D.early);
+  $("cards").innerHTML = D.worlds.map((rows, w) => `<section class="card" style="margin-top: 12px"><h2>${t.worlds[w]}</h2><div class="soft">${t.axis} ${t.cut}</div><canvas class="curve"></canvas><div class="tip" hidden></div><div class="scroll"><table>${table(t.head, rows.map(r => r.numbers.slice(0, 4)))}</table></div></section>`).join("");
+  document.querySelectorAll(".curve").forEach((canvas, w) => {
+    canvas.onpointermove = e => curve(canvas, w, Math.max(0, Math.min(29, Math.round((e.offsetX - 34) / (canvas.clientWidth - 50) * 29))));
+    canvas.onpointerleave = () => curve(canvas, w, null);
+  });
+  all();
+}
+function fit(canvas) {
+  const d = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = Math.round(w * d); canvas.height = Math.round(h * d);
+  const c = canvas.getContext("2d"); c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h);
+  return [c, w, h];
+}
+function curve(canvas, world, over) {
+  const [c, w, h] = fit(canvas), rows = D.worlds[world], N = rows[0].curve.length;
+  const left = 34, bottom = h - 22, top = 8, X = p => left + (w - left - 16) * p / (N - 1), Y = v => bottom - (bottom - top) * (Math.max(v, -40) + 40) / 145;
+  c.font = "12px system-ui"; c.fillStyle = css("--soft"); c.strokeStyle = css("--line"); c.lineWidth = 1;
+  for (let v = -40; v <= 100; v += 20) { c.beginPath(); c.moveTo(left, Y(v)); c.lineTo(w - 16, Y(v)); c.stroke(); c.textAlign = "right"; c.fillText(v, left - 6, Y(v) + 4); }
+  c.textAlign = "center"; for (let p = 1; p < N; p += w < 600 ? 6 : 2) c.fillText(10 * (p + 1), X(p), h - 5);
+  c.setLineDash([4, 4]); c.strokeStyle = css("--soft"); for (const p of [9.5, 19.5]) { c.beginPath(); c.moveTo(X(p), top); c.lineTo(X(p), bottom); c.stroke(); } c.setLineDash([]);
+  rows.forEach((r, i) => { c.strokeStyle = css(COLORS[i]); c.lineWidth = i === 5 ? 3 : 1.5; c.beginPath(); r.curve.forEach((v, p) => p ? c.lineTo(X(p), Y(v)) : c.moveTo(X(p), Y(v))); c.stroke(); });
+  const tip = canvas.nextElementSibling; tip.hidden = over === null;
+  if (over !== null) {
+    c.strokeStyle = css("--soft"); c.lineWidth = 1; c.beginPath(); c.moveTo(X(over), top); c.lineTo(X(over), bottom); c.stroke();
+    tip.innerHTML = `${T[lang].step} : ${10 * over}–${10 * (over + 1)}<br>` + rows.map((r, i) => `${dot(i)}${r.curve[over].toFixed(0)}% ${T[lang].rows[i]}`).join("<br>");
+    tip.style.top = "90px"; tip.style.left = Math.max(4, Math.min(X(over) + 20, w - tip.offsetWidth)) + "px";
+  }
+}
+function film() {
+  const [c, w, h] = fit($("film")), [apart, push, real, seen] = D.film[frame], u = w / 26, X = x => w / 2 + x * u, Y = y => h / 2 + y * u;
+  const spokes = (ring, color, width, shift) => { c.strokeStyle = css(color); c.lineWidth = width; c.lineCap = "round"; ring.forEach((v, i) => { const a = 2 * Math.PI * i / 12 + shift; c.beginPath(); c.moveTo(X(3 * Math.cos(a)), Y(3 * Math.sin(a))); c.lineTo(X((3 + 5 * v) * Math.cos(a)), Y((3 + 5 * v) * Math.sin(a))); c.stroke(); }); };
+  c.strokeStyle = css("--line"); c.lineWidth = 1; c.strokeRect(X(-12), Y(-12), 24 * u, 24 * u);
+  c.fillStyle = css("--line"); c.beginPath(); c.arc(X(0), Y(0), 3 * u, 0, 7); c.fill();
+  c.fillStyle = css("--ink"); c.beginPath(); c.arc(X(apart[0]), Y(apart[1]), u, 0, 7); c.fill();
+  spokes(real, "--genes", 5, -0.06); spokes(seen, "--learning", 5, 0.06);
+  if (push !== null) { const a = 2 * Math.PI * push / 12; c.strokeStyle = css("--soft"); c.lineWidth = 3; c.beginPath(); c.moveTo(X(0), Y(0)); c.lineTo(X(2.4 * Math.cos(a)), Y(2.4 * Math.sin(a))); c.stroke(); c.fillStyle = css("--soft"); c.beginPath(); c.arc(X(2.4 * Math.cos(a)), Y(2.4 * Math.sin(a)), 5, 0, 7); c.fill(); }
+  $("at").value = frame;
+}
+$("at").max = D.film.length - 1;
+$("at").oninput = e => { frame = +e.target.value; playing = false; $("play").textContent = T[lang].play; film(); };
+$("play").onclick = () => { playing = !playing; $("play").textContent = playing ? T[lang].pause : T[lang].play; };
+setInterval(() => { if (playing) { frame = (frame + 1) % D.film.length; film(); } }, 120);
+$("language").onclick = () => { lang = lang === "en" ? "fr" : "en"; texts(); };
+const all = () => { document.querySelectorAll(".curve").forEach((canvas, w) => curve(canvas, w, null)); film(); };
+addEventListener("resize", all);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", all);
+texts();
+</script>
+</body>
+</html>
