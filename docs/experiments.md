@@ -2853,7 +2853,7 @@ the links that say whom to listen to in that moment fade, faster when it has fal
 Compared with: a body that **never doubts**; one that **doubts all moments together**; and bodies that never doubt but are made to forget **by hand** at the very step of the change: whom to listen to in the moments that changed, in all
 moments, or everything, acts as well.
 
-Settings were chosen on practice seeds (860000 to 861015), those that doubt all moments together keep the same.
+Settings were chosen on practice seeds: 860000 to 861015 for the body that doubts the moment that fails, 866000 to 866019 for the one that doubts all together (the best of eight: spans four times longer, as each moment comes one step in four).
 
 ### Predictions
 
@@ -2866,6 +2866,13 @@ Written after a rehearsal on other seeds (862000 to 862031) that showed much the
 5. Doubting all moments together does worse than doubting the one that fails when one changes, by at least 3.
 6. Forgetting acts as well is by far the worst: under 6 in all worlds that change.
 7. Never tried: when two moments change, doubting the moment that fails gains at least 2, and does at least as well as forgetting all choices by hand.
+
+### Predictions for a second run
+
+A first run (seeds 400000 to 400031) was reviewed. The body that doubts all moments together had the settings of the other one, which do not suit it, so the comparison was unfair. The moments that changed were not the same for all bodies. And those that started over kept what they expected of a food. All three were corrected, and all bodies live again on fresh seeds (420000 to 420031). Predictions 1 to 4 and 7 stay. The two others are replaced, after what the practice seeds showed:
+
+5. Doubting all moments together, well set, does about as well as never doubting when one moment changes (within 1.5), and worse than doubting the one that fails, by at least 1.5. When all change, the two ways to doubt are within 2 of each other.
+6. Forgetting acts as well is by far the worst: under 9 in all worlds that change.
 
 ### Results
 

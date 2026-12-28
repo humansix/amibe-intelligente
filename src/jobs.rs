@@ -51,6 +51,8 @@ pub struct Heed {
     pub forgetting: [f32; 2],
     /// What is let through at least of each cell.
     pub least: f32,
+    /// Bodies saved before it existed never doubt.
+    #[serde(default)]
     pub doubt: Doubt,
 }
 
@@ -76,11 +78,25 @@ pub const DOUBTS: Doubt = Doubt {
     under: 0.5,
     all: false,
 };
+/// The best of those tried for all moments together: each comes one step in four.
+pub const DOUBTS_ALL: Doubt = Doubt {
+    forgets: 0.01,
+    lately: 0.001,
+    usual: 0.000025,
+    under: 0.5,
+    all: true,
+};
 /// Never doubts.
 pub const SURE: Doubt = Doubt {
     forgets: 0.0,
     ..DOUBTS
 };
+
+impl Default for Doubt {
+    fn default() -> Self {
+        SURE
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum Hears {
@@ -206,7 +222,9 @@ struct Attention {
     size: f32,
     satiety: f32,
     /// What each moment brings by step, lately and usually.
+    #[serde(default)]
     lately: [f32; MOMENTS],
+    #[serde(default)]
     often: [f32; MOMENTS],
 }
 
@@ -501,16 +519,18 @@ impl Living {
     }
 
     /// This many moments, drawn at random, get a food that fed in none, and another tongue. Returns which.
-    pub fn upset(&mut self, moments: usize) -> Vec<usize> {
+    /// Not to be used after [`Event::Change`].
+    pub fn upset(&mut self, moments: usize, dice: &mut Dice) -> Vec<usize> {
+        assert!(!self.changed, "foods have already changed");
         let mut which: Vec<usize> = (0..MOMENTS).collect();
-        which.shuffle(&mut self.world);
+        which.shuffle(dice);
         which.truncate(moments);
         // Drawn first, so that none gets the food that another one had.
         let mut others: Vec<usize> = (MOMENTS..NOSES).collect();
-        others.shuffle(&mut self.world);
+        others.shuffle(dice);
         for (&moment, other) in which.iter().zip(others) {
             self.foods.swap(moment, other);
-            let further = self.world.random_range(1..TONGUES);
+            let further = dice.random_range(1..TONGUES);
             self.signs[moment] = (self.signs[moment] + further) % TONGUES;
         }
         which
@@ -1196,6 +1216,86 @@ mod tests {
     }
 
     #[test]
+    fn choices_fade_as_much_as_a_moment_falls_short() {
+        for (lately, faded) in [(0.06, 0.0), (0.04, 0.2032), (0.0, 1.0)] {
+            let mut one = Attention::new(Heed {
+                doubt: DOUBTS,
+                ..HEEDS
+            });
+            one.loud.links = [[4.0; SENSES]; MOMENTS];
+            one.swayed.links = [[2.0; SENSES]; MOMENTS];
+            (one.lately[2], one.often[2]) = (lately, 0.1);
+            one.doubt(2, 0.0);
+            let kept = 1.0 - 0.01 * faded;
+            assert!((one.loud.links[2][0] - 4.0 * kept).abs() < 1e-5);
+            assert!((one.swayed.links[2][0] - 2.0 * kept).abs() < 1e-5);
+            assert_eq!(one.swayed.links[1], [2.0; SENSES]);
+        }
+    }
+
+    #[test]
+    fn a_cell_follows_what_each_moment_brings() {
+        let hears = Hears::Own(Heed {
+            doubt: DOUBTS,
+            ..HEEDS
+        });
+        let mut living = hearing(hears).born(&shore(), 3);
+        let (mut lately, mut spilled) = ([0.0; MOMENTS], 0);
+        for _ in 0..8_000 {
+            let mut meal = 0.0;
+            living.live((1, 1), None, |scene| {
+                meal = scene.held as f32;
+                spilled += scene.reached - scene.held;
+            });
+            let now: &mut f32 = &mut lately[living.moment];
+            *now += 0.004 * (meal - *now);
+        }
+        assert!(spilled > 0);
+        assert!(lately.iter().filter(|lately| **lately > 0.0).count() > 1);
+        assert_eq!(living.attentions[5].lately, lately);
+    }
+
+    #[test]
+    fn a_body_that_doubts_goes_on_once_saved() {
+        for doubt in [DOUBTS, DOUBTS_ALL] {
+            let hears = Hears::Own(Heed { doubt, ..HEEDS });
+            let mut whole = hearing(hears).born(&shore(), 3);
+            whole.live((1, 30_000), None, |_| {});
+            whole.upset(4, &mut Dice::seed_from_u64(1));
+            whole.live((1, 1_300), None, |_| {});
+            let mut woken = saved(&whole);
+            assert_eq!(whole, woken);
+            whole.live((1, 5_000), None, |_| {});
+            woken.live((1, 5_000), None, |_| {});
+            assert_eq!(whole, woken);
+        }
+    }
+
+    #[test]
+    fn bodies_saved_before_doubt_existed_wake_up_sure() {
+        fn forget(value: &mut serde_json::Value) {
+            if let Some(fields) = value.as_object_mut() {
+                // Links have a doubt of their own, a number, which is older.
+                fields.retain(|name, field| match name.as_str() {
+                    "lately" | "often" => false,
+                    "doubt" => field.is_number(),
+                    _ => true,
+                });
+                fields.values_mut().for_each(forget);
+            } else if let Some(values) = value.as_array_mut() {
+                values.iter_mut().for_each(forget);
+            }
+        }
+        let mut living = body().born(&shore(), 3);
+        living.live((1, 2_000), None, |_| {});
+        let mut old = serde_json::to_value(&living).unwrap();
+        forget(&mut old);
+        assert!(!old.to_string().contains("often"));
+        assert!(!old.to_string().contains("under"));
+        assert_eq!(serde_json::from_value::<Living>(old).unwrap(), living);
+    }
+
+    #[test]
     fn who_is_sure_forgets_nothing() {
         let mut one = Attention::new(HEEDS);
         let before = one.clone();
@@ -1209,9 +1309,10 @@ mod tests {
     fn upset_moments_get_foods_that_fed_in_none_and_other_tongues() {
         for moments in [0, 1, 4] {
             let mut living = body().born(&shore(), 3);
+            let mut dice = Dice::seed_from_u64(1);
             for _ in 0..20 {
                 let (foods, signs) = (living.foods.clone(), living.signs.clone());
-                let upset = living.upset(moments);
+                let upset = living.upset(moments, &mut dice);
                 assert_eq!(upset.len(), moments);
                 for moment in 0..MOMENTS {
                     let changed = upset.contains(&moment);
@@ -1226,14 +1327,23 @@ mod tests {
     #[test]
     fn a_body_forgets_the_moments_it_is_told_to_or_all() {
         let mut living = body().born(&shore(), 3);
-        living.live((1, 6_000), None, |_| {});
+        living.live((1, 20_000), None, |_| {});
         let old = living.clone();
-        living.forget(&[2]);
+        living.forget(&[1]);
+        let none = [0.0; SENSES];
         for (new, old) in living.attentions.iter().zip(&old.attentions) {
-            assert_eq!(new.loud.links[2], [0.0; SENSES]);
-            assert_eq!(new.swayed.links[2], [0.0; SENSES]);
-            assert_eq!(new.loud.links[1], old.loud.links[1]);
+            for (new, old) in [(&new.loud, &old.loud), (&new.swayed, &old.swayed)] {
+                assert!(old.links[1] != none && old.links[3] != none);
+                assert_eq!((new.links[1], new.traces[1]), (none, none));
+                assert_eq!((new.links[3], new.traces[3]), (old.links[3], old.traces[3]));
+            }
         }
+        // The last steps leave traces in the moment they belong to.
+        let now = old.moment;
+        assert_ne!(old.attentions[0].loud.traces[now], none);
+        living.forget(&[now]);
+        assert_eq!(living.attentions[0].loud.traces[now], none);
+        assert_eq!(living.attentions[0].swayed.traces[now], none);
         assert_eq!(living.acts, old.acts);
         living.starts_over();
         assert_eq!(living.attentions, body().attentions());
@@ -1256,7 +1366,7 @@ mod tests {
             let held = in_parallel(&seeds, |&seed| {
                 let mut living = hearing(hears).born(&shore(), seed);
                 living.live((1, 100_000), None, |_| {});
-                living.upset(4);
+                living.upset(4, &mut Dice::seed_from_u64(seed));
                 living.live((1, 30_000), None, |_| {}).held[0]
             });
             held.iter().sum::<u32>()

@@ -3,9 +3,13 @@
 //!
 //!     cargo run --release --example doubt -- [first seed] [lives]
 
+use amibe_intelligente::dice::Dice;
 use amibe_intelligente::gestures::shore;
-use amibe_intelligente::jobs::{Body, DOUBTS, Doubt, HEEDS, Hears, Heed, Living, SURE, body};
+use amibe_intelligente::jobs::{
+    Body, DOUBTS, DOUBTS_ALL, Doubt, HEEDS, Hears, Heed, Living, SURE, body,
+};
 use amibe_intelligente::lab::in_parallel;
+use rand::SeedableRng;
 
 /// Steps between two points of the curves.
 const PERIOD: usize = 10_000;
@@ -40,9 +44,11 @@ fn margin(values: &[f32]) -> (f32, f32) {
 /// Foods held well per 1,000 steps, period by period.
 fn live(body: Body, forgets: Forgets, moments: usize, seed: u64) -> Vec<f32> {
     let mut living: Living = body.born(&shore(), seed);
+    // Drawn apart, so that the same moments change in the same way for all bodies born from this seed.
+    let mut dice = Dice::seed_from_u64(seed ^ 0xd0b7);
     let mut held = living.live((LEARNS, PERIOD), None, |_| {}).held;
     for _ in 0..CHANGES {
-        let changed = living.upset(moments);
+        let changed = living.upset(moments, &mut dice);
         if moments > 0 {
             match forgets {
                 Forgets::Nothing => {}
@@ -64,7 +70,7 @@ fn main() {
         args.next()
             .map_or(default, |a| a.parse().expect("a number"))
     };
-    let (first, lives) = (number(400_000), number(32));
+    let (first, lives) = (number(420_000), number(32));
     let doubts = |doubt: Doubt| Body {
         hears: Hears::Own(Heed { doubt, ..HEEDS }),
         ..body()
@@ -73,14 +79,7 @@ fn main() {
     let rows = [
         ("never doubts", sure, Forgets::Nothing),
         ("doubts the moment", doubts(DOUBTS), Forgets::Nothing),
-        (
-            "doubts all moments",
-            doubts(Doubt {
-                all: true,
-                ..DOUBTS
-            }),
-            Forgets::Nothing,
-        ),
+        ("doubts all moments", doubts(DOUBTS_ALL), Forgets::Nothing),
         ("by hand, what changed", sure, Forgets::Changed),
         ("by hand, all choices", sure, Forgets::Choices),
         ("by hand, acts as well", sure, Forgets::All),
