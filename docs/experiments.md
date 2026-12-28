@@ -2749,3 +2749,82 @@ About 4 minutes on 18 cores. It writes `target/jobs.html` at once, where a body 
 ```sh
 cargo run --release --example jobs
 ```
+
+## 26. What is a learned body worth once saved and woken up elsewhere?
+
+*Run on 28 December 2026.*
+
+### Question
+
+Until now all that bodies learned since experiment 17 was lost when the program stopped. Can a body be saved and go on as if nothing had happened? And is what it learned on one land worth anything on another?
+
+### Setup
+
+The body of experiment 25: 4 legs and 4 mouths, each with a choice of its own. A body learns for 160,000 steps and is saved in a database: its links and what they remember, its choices, its hunger, its land, and
+where chance stands. The database is closed, opened again, and the body woken up.
+
+Then it is moved to a land where none of them lived, for 80,000 more steps. Things are elsewhere. Either **the same kinds** feed in the same moments, and the same tongues tell how to hold them, or
+these **meanings are drawn again**. The body keeps all it learned, or only **what its cells learned to do** (their links), or only **whom they listen to** (their gates). What it does not keep is as in a newborn.
+
+A newborn lives on the same land, with the same things at the start.
+
+### Predictions
+
+Written after a rehearsal on other seeds (850000 to 850031) that showed much the same. Foods held well per 1,000 steps.
+
+1. Every body woken up lives the next 20,000 steps exactly as if it had never stopped.
+2. Where meanings are the same, a woken body gets at least 22 from the first 4,000 steps; a newborn gets less than 3.
+3. Where meanings are others, a woken body still gets at least 4 more than a newborn over the 80,000 steps.
+4. There, what cells learned to do is what serves: with it alone, a body does at least as well as with all it learned, within 1. With its choices alone, it does worse than a newborn.
+
+By mistake, a first run on the seeds meant to be official (390000 to 390031) came before these predictions were committed. It does not count: the results below come from fresh seeds, and the predictions were not changed in between.
+
+### Results
+
+32 bodies, seeds 395000 to 395031, on lands of seeds 396000 to 396031. Foods held well per 1,000 steps, with 95% margins, by steps after waking up.
+
+| | 1 to 4,000 | 1 to 20,000 | 20,001 to 40,000 | 60,001 to 80,000 | All | More than a newborn |
+|---|---|---|---|---|---|---|
+| Newborn | 1.5 ±0.4 | 4.4 ±1.1 | 11.3 ±2.4 | 24.9 ±1.7 | 14.7 ±1.7 | |
+| **Same meanings**, woken with all it learned | 27.7 ±2.4 | 27.4 ±1.9 | 26.8 ±1.8 | 27.4 ±1.8 | 27.2 ±1.8 | +12.5 ±2.8 |
+| **Other meanings**, woken with all it learned | 4.7 ±1.5 | 8.5 ±1.3 | 18.3 ±1.8 | 27.2 ±1.3 | 19.5 ±1.3 | +4.8 ±2.2 |
+| Other meanings, keeps only what it can do | 7.5 ±2.0 | 13.3 ±1.7 | 21.9 ±1.8 | 27.2 ±1.0 | 22.0 ±1.3 | +7.3 ±2.2 |
+| Other meanings, keeps only whom it listens to | 1.2 ±0.5 | 2.5 ±0.8 | 8.9 ±2.3 | 20.4 ±3.0 | 11.9 ±2.2 | -2.8 ±2.7 |
+
+All 32 lived the next 20,000 steps exactly as if they had never stopped. A body takes about 62 KB, is handed over and written in less than 1 ms, and read again in less than 1 ms.
+
+**The last row was corrected after a review.** A body that kept only its choices also kept what it expected of a food, so its newborn cells were disappointed by nearly all they got. That alone cost most of what the row first showed: 7.2, or 7.5 less than a newborn. What a body expects now goes with what it can do. The other rows are not changed by it.
+
+As the code had changed, 96 more bodies were tried on fresh seeds (410000 to 410095), all steps together:
+
+| | All | More than a newborn |
+|---|---|---|
+| Newborn | 12.2 ±1.2 | |
+| Same meanings, woken with all it learned | 28.2 ±0.3 | +16.1 ±1.2 |
+| Other meanings, woken with all it learned | 19.4 ±0.6 | +7.2 ±1.3 |
+| Other meanings, keeps only what it can do | 22.5 ±0.5 | +10.4 ±1.3 |
+| Other meanings, keeps only whom it listens to | 10.7 ±1.1 | -1.5 ±1.6 |
+
+**Predictions 1 to 3 hold, and the first half of the fourth.** Its second half is not shown: with its choices alone, a body does no better than a newborn, but the 96 fresh bodies do not say clearly that it does worse.
+
+What this shows:
+
+- **A learned body can be saved at any step and woken up as if nothing had happened.** The first amibe could only do so at planned steps.
+- **What it learned works at once on another land where the same things feed.**
+- **Where all has other meanings, experience still helps**: pushing towards what one listens to, and holding as the tongue says, are worth something everywhere. Which nose and which tongue to listen to are not.
+- **Old choices are a burden there.** A body that forgets them does better than one that keeps all (+2.4 ±1.1, and +3.2 ±0.8 on the fresh seeds), and with them alone it does no better than a newborn. Nothing in the body tells it to forget them: here it is done by hand.
+
+### What this does not show
+
+- That it would work on a land of another nature: here smells spread alike, and there are as many noses and tongues.
+- That a body could tell by itself that all has changed, and forget the right part.
+- That a life resumed on another kind of machine would be the same to the last bit: sines and exponentials may differ there. What was learned would be the same.
+
+### Run it again
+
+About 10 seconds on 18 cores. It writes `target/wake.html`.
+
+```sh
+cargo run --release --example wake
+cargo run --release --example wake -- live    # one body whose life goes on at each run
+```

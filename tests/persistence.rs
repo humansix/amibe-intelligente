@@ -3,7 +3,12 @@ use std::time::Duration;
 use amibe_intelligente::amibe::Amibe;
 use amibe_intelligente::body::{Body, Physiology};
 use amibe_intelligente::environment::{EnvironmentArgs, Stimulus, live};
-use amibe_intelligente::persistence::Store;
+use amibe_intelligente::gestures::shore;
+use amibe_intelligente::jobs::{self, Living};
+use amibe_intelligente::lineage::{Lineage, Population, Way, World};
+use amibe_intelligente::persistence::{Keep, Store};
+use amibe_intelligente::phrase::both;
+use serde::{Deserialize, Serialize};
 
 struct TempDb(std::path::PathBuf);
 
@@ -92,11 +97,113 @@ async fn a_version_1_database_is_upgraded_without_loss() {
     drop(store);
     // Back to what version 1 wrote.
     let sql = rusqlite::Connection::open(&db.0).unwrap();
-    sql.execute_batch("DROP TABLE organisms; PRAGMA user_version = 1")
+    sql.execute_batch("DROP TABLE organisms; DROP TABLE kept; PRAGMA user_version = 1")
         .unwrap();
     drop(sql);
 
     let store = Store::open(&db.0).unwrap();
     assert_eq!(json(&store.load("old").await.unwrap()), before);
     assert!(store.load_life("nobody").await.unwrap().is_none());
+    assert!(store.wake::<Living>("nobody").await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn what_was_learned_wakes_up_in_another_program() {
+    let db = TempDb::new("kept");
+    let (land, body) = (shore(), jobs::body());
+    let mut whole = body.born(&land, 5);
+    whole.live((1, 4_321), None, |_| {});
+    let lineage = Lineage {
+        phrase: both(12),
+        way: Way {
+            sketch: true,
+            learns: true,
+        },
+        world: World::Stable,
+        bodies: 4,
+        parents: 2,
+        lives: 1,
+        steps: 100,
+        mutates: 0.1,
+        mutation: 0.5,
+        shift: 0.1,
+        settings: 0,
+        selected: true,
+    };
+    let mut population = lineage.founded(6);
+    population.reproduce(&land);
+
+    let store = Store::open(&db.0).unwrap();
+    // The same name for two kinds, and an older state replaced by the last one.
+    store.keep("one", &body.born(&land, 5)).unwrap();
+    store.keep("one", &whole).unwrap();
+    store.keep("one", &population).unwrap();
+    store.flush().await.unwrap();
+    drop(store);
+
+    let store = Store::open(&db.0).unwrap();
+    let mut woken: Living = store.wake("one").await.unwrap().expect("a body");
+    assert_eq!(woken.age(), 4_321);
+    woken.live((1, 1_000), None, |_| {});
+    whole.live((1, 1_000), None, |_| {});
+    assert_eq!(woken, whole);
+    let mut heirs: Population = store.wake("one").await.unwrap().expect("a lineage");
+    heirs.reproduce(&land);
+    population.reproduce(&land);
+    assert_eq!(heirs, population);
+    assert!(store.wake::<Living>("other").await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn a_body_that_cannot_be_read_does_not_wake_up_as_a_newborn() {
+    let db = TempDb::new("damaged");
+    let store = Store::open(&db.0).unwrap();
+    store.keep("one", &jobs::body().born(&shore(), 5)).unwrap();
+    store.flush().await.unwrap();
+    let other = rusqlite::Connection::open(&db.0).unwrap();
+    let cut = "UPDATE kept SET state = substr(state, 1, 1000)";
+    assert_eq!(other.execute(cut, []).unwrap(), 1);
+    assert!(store.wake::<Living>("one").await.is_err());
+}
+
+#[tokio::test]
+async fn a_body_whose_last_save_failed_does_not_wake_up() {
+    let db = TempDb::new("not-kept");
+    let store = Store::open(&db.0).unwrap();
+    let body = jobs::body().born(&shore(), 5);
+    store.keep("two", &body).unwrap();
+    store.flush().await.unwrap();
+    let other = rusqlite::Connection::open(&db.0).unwrap();
+    other
+        .execute_batch(
+            "CREATE TRIGGER full BEFORE INSERT ON kept BEGIN SELECT RAISE(FAIL, 'full'); END",
+        )
+        .unwrap();
+    store.keep("one", &body).unwrap();
+    // Told each time, whatever else is asked in between.
+    assert!(store.wake::<Living>("one").await.is_err());
+    assert!(store.wake::<Living>("two").await.unwrap().is_some());
+    assert!(store.flush().await.is_err());
+    assert!(store.wake::<Living>("one").await.is_err());
+    other.execute_batch("DROP TRIGGER full").unwrap();
+    store.keep("one", &body).unwrap();
+    assert!(store.wake::<Living>("one").await.unwrap().is_some());
+}
+
+#[tokio::test]
+async fn what_could_not_be_read_again_does_not_replace_what_can() {
+    #[derive(Serialize, Deserialize)]
+    struct Number(f32);
+    impl Keep for Number {
+        const KIND: &'static str = "number";
+        fn age(&self) -> u64 {
+            0
+        }
+    }
+    let db = TempDb::new("number");
+    let store = Store::open(&db.0).unwrap();
+    store.keep("one", &Number(2.0)).unwrap();
+    assert!(store.keep("one", &Number(f32::NAN)).is_err());
+    let woken: Number = store.wake("one").await.unwrap().expect("a number");
+    assert_eq!(woken.0, 2.0);
 }

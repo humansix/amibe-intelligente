@@ -7,14 +7,15 @@
 //!
 //! A link may also keep an engraved copy of itself, which hunger does not fade, and links may be born and die.
 
-use rand::{RngExt, rngs::StdRng};
+use rand::{Rng, RngExt};
+use serde::{Deserialize, Serialize};
 
 use crate::engine::SIZE;
 
 /// What each compound senses, one row per kind.
 pub type Senses = Vec<[f32; SIZE]>;
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Plasticity {
     /// How much a reward changes the links that took part.
     pub rate: f32,
@@ -34,7 +35,7 @@ pub struct Plasticity {
 }
 
 /// When links are engraved.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum Engraved {
     AtMeals,
     /// At meals too, but more after an outcome further from the usual one.
@@ -44,7 +45,7 @@ pub enum Engraved {
 }
 
 /// What becomes of links once learned.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Memory {
     /// Share of a link lost at each step by a starving amibe. One that has just eaten loses nothing.
     pub forgetting: f32,
@@ -122,7 +123,7 @@ fn focus(felt: &mut Senses, power: f32) {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Nerves {
     p: Plasticity,
     /// `[kind][from][to]`: excites if positive, inhibits if negative.
@@ -138,7 +139,7 @@ pub struct Nerves {
 
 impl Nerves {
     /// `kinds` is the number of kinds of things sensed.
-    pub fn new(p: Plasticity, kinds: usize, rng: &mut StdRng) -> Self {
+    pub fn new(p: Plasticity, kinds: usize, rng: &mut impl Rng) -> Self {
         let mut links = vec![[[0.0; SIZE]; SIZE]; kinds];
         for link in links.iter_mut().flatten().flatten() {
             *link = rng.random_range(-p.newborn..=p.newborn);
@@ -182,7 +183,7 @@ impl Nerves {
     }
 
     /// Which compounds release a packet.
-    pub fn act(&mut self, senses: &[[f32; SIZE]], rng: &mut StdRng) -> [bool; SIZE] {
+    pub fn act(&mut self, senses: &[[f32; SIZE]], rng: &mut impl Rng) -> [bool; SIZE] {
         let mut received = [0.0f32; SIZE];
         // Each kind also spreads through the amibe and holds back what all the compounds sense alike.
         let mut felt: Senses = senses
@@ -330,7 +331,7 @@ impl Nerves {
     }
 
     /// Links are born and die, at a meal or a harm. `hunger` is that of just before.
-    pub fn rewire(&mut self, hunger: f32, rng: &mut StdRng) {
+    pub fn rewire(&mut self, hunger: f32, rng: &mut impl Rng) {
         let memory = self.p.memory;
         if memory.dies > 0.0 {
             let links = self.links.iter_mut().flatten().flatten();
@@ -374,6 +375,7 @@ impl Nerves {
 mod tests {
     use super::*;
     use rand::SeedableRng;
+    use rand::rngs::StdRng;
 
     const LASTING: Plasticity = Plasticity {
         memory: LASTS,

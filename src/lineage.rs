@@ -3,11 +3,14 @@
 
 use std::cmp::Reverse;
 
-use rand::{RngExt, SeedableRng, rngs::StdRng};
+use rand::{Rng, RngExt, SeedableRng, rngs::StdRng};
+use serde::{Deserialize, Serialize};
 
+use crate::dice::Dice;
 use crate::engine::SIZE;
 use crate::gestures::Shore;
 use crate::nerves::{ENGRAVED, Memory, Nerves, PLASTICITY, Plasticity};
+use crate::persistence::Keep;
 use crate::phrase::{Changed, GRIP, Phrase, Pushes, Scene, Told, Upset};
 use crate::talk::TOGETHER;
 
@@ -35,7 +38,7 @@ pub const DOUBT: usize = 10;
 
 type Links = Vec<[[f32; SIZE]; SIZE]>;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Genes {
     pub settings: [f32; SETTINGS.len()],
     /// Links at birth of the nose, of what pushes and of what holds.
@@ -43,7 +46,7 @@ pub struct Genes {
 }
 
 /// What a lineage passes on.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Way {
     /// If not, links are drawn at random at each birth.
     pub sketch: bool,
@@ -51,7 +54,7 @@ pub struct Way {
     pub learns: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum World {
     /// The same for all, always.
     Stable,
@@ -105,7 +108,7 @@ impl World {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Lineage {
     pub phrase: Phrase,
     pub way: Way,
@@ -128,13 +131,13 @@ pub struct Lineage {
 }
 
 /// About normal, of spread 1.
-fn normal(rng: &mut StdRng) -> f32 {
+fn normal(rng: &mut impl Rng) -> f32 {
     (0..12).map(|_| rng.random_range(-0.5..0.5f32)).sum()
 }
 
 impl Genes {
     /// Settings tuned by hand, links at random.
-    pub fn ancestor(phrase: &Phrase, rng: &mut StdRng) -> Self {
+    pub fn ancestor(phrase: &Phrase, rng: &mut impl Rng) -> Self {
         let newborn = PLASTICITY.newborn;
         let sketch = phrase.kinds().map(|kinds| {
             let mut links = vec![[[0.0; SIZE]; SIZE]; kinds];
@@ -162,7 +165,7 @@ impl Genes {
     }
 
     /// Each compound takes all the links it receives from one parent or the other.
-    fn child(&self, other: &Self, lineage: &Lineage, rng: &mut StdRng) -> Self {
+    fn child(&self, other: &Self, lineage: &Lineage, rng: &mut impl Rng) -> Self {
         let mut child = self.clone();
         for (i, (_, min, max)) in SETTINGS.into_iter().enumerate().take(lineage.settings) {
             if rng.random() {
@@ -283,34 +286,79 @@ impl Lineage {
         generations: usize,
         mut seen: impl FnMut(&[Genes], f32),
     ) -> Vec<Genes> {
-        let mut rng = StdRng::seed_from_u64(seed);
-        let mut bodies: Vec<Genes> = (0..self.bodies)
-            .map(|_| Genes::ancestor(&self.phrase, &mut rng))
-            .collect();
+        let mut population = self.founded(seed);
         for _ in 0..generations {
-            // All live on the same lands. Half of the lives need one grip, half the other.
-            let first = rng.random::<u64>() >> 8;
-            let mut ranked: Vec<(f32, usize)> = bodies
-                .iter()
-                .enumerate()
-                .map(|(i, genes)| (self.worth(genes, land, first), i))
-                .collect();
-            let total = ranked.iter().map(|(worth, _)| worth).sum::<f32>();
-            seen(&bodies, total / self.bodies as f32);
-            if self.selected {
-                ranked.sort_by(|a, b| b.0.total_cmp(&a.0));
-            } else {
-                ranked.sort_by_cached_key(|_| Reverse(rng.random::<u64>()));
-            }
-            bodies = (0..self.bodies)
-                .map(|_| {
-                    let mut parent = || &bodies[ranked[rng.random_range(0..self.parents)].1];
-                    let (one, other) = (parent(), parent());
-                    one.child(other, self, &mut rng)
-                })
-                .collect();
+            let parents = population.bodies.clone();
+            let worth = population.reproduce(land);
+            seen(&parents, worth);
         }
-        bodies
+        population.bodies
+    }
+
+    /// Bodies that descend from nobody.
+    pub fn founded(&self, seed: u64) -> Population {
+        let mut dice = Dice::seed_from_u64(seed);
+        Population {
+            lineage: *self,
+            bodies: (0..self.bodies)
+                .map(|_| Genes::ancestor(&self.phrase, &mut dice))
+                .collect(),
+            generation: 0,
+            dice,
+        }
+    }
+}
+
+/// A lineage on its way. As saved, it goes on evolving as if it had never stopped, if given the same land.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Population {
+    pub lineage: Lineage,
+    /// Not yet tried.
+    pub bodies: Vec<Genes>,
+    pub generation: u64,
+    dice: Dice,
+}
+
+impl Keep for Population {
+    const KIND: &'static str = "lineage";
+
+    /// In generations.
+    fn age(&self) -> u64 {
+        self.generation
+    }
+}
+
+impl Population {
+    /// All bodies live, then their children take their place. Returns the mean worth of these lives.
+    pub fn reproduce(&mut self, land: &Shore) -> f32 {
+        let Self {
+            lineage,
+            bodies,
+            generation,
+            dice,
+        } = self;
+        // All live on the same lands. Half of the lives need one grip, half the other.
+        let first = dice.random::<u64>() >> 8;
+        let mut ranked: Vec<(f32, usize)> = bodies
+            .iter()
+            .enumerate()
+            .map(|(i, genes)| (lineage.worth(genes, land, first), i))
+            .collect();
+        let total = ranked.iter().map(|(worth, _)| worth).sum::<f32>();
+        if lineage.selected {
+            ranked.sort_by(|a, b| b.0.total_cmp(&a.0));
+        } else {
+            ranked.sort_by_cached_key(|_| Reverse(dice.random::<u64>()));
+        }
+        *bodies = (0..lineage.bodies)
+            .map(|_| {
+                let mut parent = || &bodies[ranked[dice.random_range(0..lineage.parents)].1];
+                let (one, other) = (parent(), parent());
+                one.child(other, lineage, dice)
+            })
+            .collect();
+        *generation += 1;
+        total / lineage.bodies as f32
     }
 }
 
@@ -604,5 +652,26 @@ mod tests {
         let mut told = genes.live(&lineage, &shore(), 1, long, |_| {});
         (told.arrivals, told.right, told.poisons) = (vec![3, 2], vec![1, 2], vec![0, 1]);
         assert!((worth(&told) - (3.0 + 2.0 * 0.3 - 1.0)).abs() < 1e-5);
+    }
+
+    #[test]
+    fn a_lineage_goes_on_evolving_once_saved() {
+        let lineage = Lineage {
+            bodies: 6,
+            parents: 3,
+            steps: 300,
+            ..lineage(BOTH)
+        };
+        let whole = lineage.run(&shore(), 5, 4, |_, _| {});
+        let mut population = lineage.founded(5);
+        for _ in 0..4 {
+            population.reproduce(&shore());
+            let saved = serde_json::to_string(&population).unwrap();
+            let woken: Population = serde_json::from_str(&saved).unwrap();
+            assert_eq!(woken, population);
+            population = woken;
+        }
+        assert_eq!(population.generation, 4);
+        assert_eq!(population.bodies, whole);
     }
 }

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amibe waking up</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f5f5f3; --surface: #ffffff; --ink: #191919; --soft: #666666; --line: #dddddb;
+  --genes: #257de0; --learning: #f47230; --both: #00b894; --attention: #ee7fac; --food: #6a4ce2; --poison: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #101010; --surface: #191919; --ink: #efefef; --soft: #9c9c9c; --line: #333333;
+    --genes: #338ced; --learning: #e76624; --both: #00a888; --attention: #e24d8b; --food: #9887ef; --poison: #eb6263;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 14px; margin: 0; }
+p { margin: 0; max-width: 80ch; }
+.soft { color: var(--soft); font-size: 13px; }
+header, .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+header { margin-bottom: 8px; }
+button { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; min-height: 36px; cursor: pointer; }
+button[aria-pressed=true] { background: var(--ink); color: var(--surface); }
+:focus-visible { outline: 2px solid var(--genes); outline-offset: 2px; }
+.two, .three { display: grid; gap: 12px; margin-top: 12px; }
+.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.card { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; min-width: 0; }
+canvas { display: block; width: 100%; margin-top: 8px; }
+.curve { height: 260px; }
+.land, .cells { aspect-ratio: 1; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; font-size: 13px; color: var(--soft); }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 860px) { .two, .three { grid-template-columns: minmax(0, 1fr); } }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 8px; }
+.pair canvas { margin-top: 0; }
+input[type=range] { flex: 1 1 240px; accent-color: var(--ink); }
+@media (max-width: 520px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; margin-top: 8px; }
+th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; white-space: normal; }
+th { font-weight: 500; color: var(--soft); } td.group { font-weight: 600; padding-top: 12px; }
+.scroll { overflow-x: auto; }
+</style>
+</head>
+<body>
+<main>
+  <header><h1 id="title"></h1><button id="language"></button></header>
+  <p id="about"></p>
+  <section class="card" style="margin-top: 12px"><h2 id="curvesTitle"></h2><div class="soft" id="axis"></div><canvas class="curve" id="curve" style="height: 340px"></canvas><div class="tip" id="tip" hidden></div><div class="legend" id="legend"></div></section>
+  <section class="card" style="margin-top: 12px"><h2 id="tableTitle"></h2><div class="scroll"><table id="table"></table></div></section>
+</main>
+<script>
+const D = /* data */ null;
+const T = {
+  en: { other: "Français", title: "What is a learned body worth once woken up elsewhere?",
+    about: "These bodies learned for 160,000 steps, were saved, then woken up on a land they had never seen. There, either the same things feed as before, or all is drawn again: which thing feeds, and which tongue tells how to hold it. A newborn starts from nothing on the same land.",
+    curves: "Foods held well after waking up", axis: "Per 1,000 steps, by thousands of steps after waking up", step: "Thousands of steps", table: "In numbers", head: ["Per 1,000 steps", "First 4,000 steps", "1 to 20,000", "20,001 to 40,000", "60,001 to 80,000", "All"],
+    rows: ["Newborn", "Same meanings, woken with all it learned", "Other meanings, woken with all it learned", "Other meanings, keeps only what it can do", "Other meanings, keeps only whom it listens to"] },
+  fr: { other: "English", title: "Que vaut un corps appris, réveillé ailleurs ?",
+    about: "Ces corps ont appris pendant 160 000 pas, ont été enregistrés, puis réveillés sur un terrain qu'ils n'avaient jamais vu. Là, soit les mêmes choses nourrissent qu'avant, soit tout est tiré de nouveau au sort : quelle chose nourrit, et quelle langue dit comment la tenir. Un nouveau-né part de rien sur le même terrain.",
+    curves: "Nourritures bien tenues après le réveil", axis: "Pour 1 000 pas, par milliers de pas après le réveil", step: "Milliers de pas", table: "En chiffres", head: ["Pour 1 000 pas", "4 000 premiers pas", "1 à 20 000", "20 001 à 40 000", "60 001 à 80 000", "Tout"],
+    rows: ["Nouveau-né", "Même sens, réveillé avec tout ce qu'il a appris", "Autre sens, réveillé avec tout ce qu'il a appris", "Autre sens, ne garde que ce qu'il sait faire", "Autre sens, ne garde que ses choix d'écoute"] },
+};
+const COLORS = ["--soft", "--both", "--genes", "--food", "--learning"], N = D[0].curve.length;
+const $ = id => document.getElementById(id), css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+let lang = navigator.language.startsWith("fr") ? "fr" : "en", over = null;
+const dot = i => `<span class="dot" style="background:var(${COLORS[i]})"></span>`;
+function texts() {
+  const t = T[lang];
+  document.documentElement.lang = lang;
+  $("language").textContent = t.other; $("title").textContent = document.title = t.title; $("about").textContent = t.about;
+  $("curvesTitle").textContent = t.curves; $("axis").textContent = t.axis; $("tableTitle").textContent = t.table;
+  $("legend").innerHTML = t.rows.map((r, i) => `<span>${dot(i)}${r}</span>`).join("");
+  $("table").innerHTML = `<thead><tr>${t.head.map(h => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${D.map((r, i) => `<tr><td>${dot(i)}${t.rows[i]}</td>${r.numbers.map(([m, e]) => `<td>${m.toFixed(1)} ±${e.toFixed(1)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+  curves();
+}
+function curves() {
+  const canvas = $("curve"), d = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = Math.round(w * d); canvas.height = Math.round(h * d);
+  const c = canvas.getContext("2d"); c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h);
+  const left = 28, bottom = h - 22, top = 8, max = Math.ceil(Math.max(...D.flatMap(r => r.curve)) / 5) * 5;
+  const X = p => left + (w - left - 16) * p / (N - 1), Y = v => bottom - (bottom - top) * v / max;
+  c.font = "12px system-ui"; c.fillStyle = css("--soft"); c.strokeStyle = css("--line"); c.lineWidth = 1;
+  for (let v = 0; v <= max; v += 5) { c.beginPath(); c.moveTo(left, Y(v)); c.lineTo(w - 16, Y(v)); c.stroke(); c.textAlign = "right"; c.fillText(v, left - 6, Y(v) + 4); }
+  c.textAlign = "center"; for (let p = 0; p < N; p += w < 600 ? 4 : 2) c.fillText(4 * (p + 1), X(p), h - 5);
+  D.forEach((r, i) => { c.setLineDash(i ? [] : [6, 4]); c.strokeStyle = css(COLORS[i]); c.lineWidth = 2; c.beginPath(); r.curve.forEach((v, p) => p ? c.lineTo(X(p), Y(v)) : c.moveTo(X(p), Y(v))); c.stroke(); });
+  c.setLineDash([]);
+  const tip = $("tip"); tip.hidden = over === null;
+  if (over !== null) {
+    c.strokeStyle = css("--soft"); c.lineWidth = 1; c.beginPath(); c.moveTo(X(over), top); c.lineTo(X(over), bottom); c.stroke();
+    tip.innerHTML = `${T[lang].step} : ${4 * over}–${4 * (over + 1)}<br>` + D.map((r, i) => `${dot(i)}${r.curve[over].toFixed(1)} ${T[lang].rows[i]}`).join("<br>");
+    tip.style.top = "60px"; tip.style.left = Math.max(4, Math.min(X(over) + 20, w - tip.offsetWidth)) + "px";
+  }
+}
+$("curve").onpointermove = e => { over = Math.max(0, Math.min(N - 1, Math.round((e.offsetX - 28) / ($("curve").clientWidth - 44) * (N - 1)))); curves(); };
+$("curve").onpointerleave = () => { over = null; curves(); };
+$("language").onclick = () => { lang = lang === "en" ? "fr" : "en"; texts(); };
+addEventListener("resize", curves);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", curves);
+texts();
+</script>
+</body>
+</html>

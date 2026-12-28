@@ -8,6 +8,7 @@ use std::cmp::Ordering;
 use std::f32::consts::TAU;
 
 use rand::{RngExt, SeedableRng, rngs::StdRng, seq::SliceRandom};
+use serde::{Deserialize, Serialize};
 
 use crate::engine::SIZE;
 use crate::gestures::{Change, INERTIA, Item, KINDS, REACH, SPEED, Shore};
@@ -27,7 +28,7 @@ pub const GRIP: Plasticity = Plasticity {
 };
 
 /// What a part of the body goes by.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum By {
     /// The substances released by the nose.
     Substances,
@@ -37,7 +38,7 @@ pub enum By {
     Nature,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum Voice {
     /// Any number of substances at once.
     Free,
@@ -48,7 +49,7 @@ pub enum Voice {
 }
 
 /// What happens at half-life.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum Upset {
     Nothing,
     /// Each push goes the opposite way.
@@ -62,7 +63,7 @@ pub enum Upset {
 }
 
 /// What differs from the usual world.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Changed {
     /// Each food needs the grip of the other.
     pub grips: bool,
@@ -72,7 +73,7 @@ pub struct Changed {
 }
 
 /// Where the pushes go.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum Pushes {
     /// All turned by this many places out of 12.
     Turned(usize),
@@ -93,7 +94,7 @@ impl Pushes {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Phrase {
     pub pushes: By,
     pub grip: By,

@@ -8,13 +8,16 @@
 
 use std::f32::consts::TAU;
 
-use rand::{RngExt, SeedableRng, rngs::StdRng, seq::SliceRandom};
+use rand::{RngExt, SeedableRng, seq::SliceRandom};
+use serde::{Deserialize, Serialize};
 
 use crate::attention::mixed;
+use crate::dice::Dice;
 use crate::engine::SIZE;
 use crate::gestures::{INERTIA, REACH, SPEED, Shore};
 use crate::listening::by_moment;
 use crate::nerves::{FADING, Memory, Nerves, PLASTICITY, Plasticity};
+use crate::persistence::Keep;
 
 /// Each smells one kind of thing. One kind only feeds at a time.
 pub const NOSES: usize = 8;
@@ -33,7 +36,7 @@ const TASTES_AT: f32 = 3.0;
 const USUAL: f32 = 0.05;
 
 /// How a cell learns whom to listen to.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Heed {
     /// How much a reward changes the links to those that were louder than usual. A reward is a meal, plus how
     /// surprising it is: it is below 0 when food is spilled.
@@ -50,7 +53,7 @@ pub struct Heed {
     pub least: f32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum Hears {
     All,
     /// Each cell learns whom to listen to, moment by moment.
@@ -66,7 +69,7 @@ pub enum Hears {
 }
 
 /// What happens at half-life.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum Event {
     Nothing,
     /// Each moment gets another food, that never fed, and another tongue.
@@ -82,7 +85,7 @@ pub enum Event {
     NewChoice,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Body {
     pub legs: usize,
     pub mouths: usize,
@@ -156,13 +159,14 @@ pub struct Scene<'a> {
     pub held: u32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Thing {
     pub at: (f32, f32),
     pub tastes: [bool; TONGUES],
 }
 
 /// Links from moments to senses, and what they remember.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct Attention {
     p: Heed,
     loud: Links,
@@ -173,6 +177,7 @@ struct Attention {
     satiety: f32,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct Links {
     links: [[f32; SENSES]; MOMENTS],
     traces: [[f32; SENSES]; MOMENTS],
@@ -249,220 +254,395 @@ impl Attention {
     }
 }
 
+impl Keep for Living {
+    const KIND: &'static str = "body";
+
+    fn age(&self) -> u64 {
+        self.age
+    }
+}
+
+/// What a body takes with it to another land.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Keeps {
+    /// What its cells have learned to do.
+    pub acts: bool,
+    /// Whom they have learned to listen to.
+    pub choices: bool,
+    /// The same kinds feed in the same moments there, and the same tongues tell how to hold them. Otherwise both
+    /// are drawn again.
+    pub meanings: bool,
+}
+
+/// A body and its land. As saved, it is all it takes to go on as if it had never stopped, whatever the step.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Living {
+    body: Body,
+    land: Shore,
+    age: u64,
+    /// Draws what comes, what cells do, and moments.
+    world: Dice,
+    dice: Dice,
+    calendar: Dice,
+    foods: Vec<usize>,
+    signs: Vec<usize>,
+    /// Foods and tongues are no longer those of birth.
+    changed: bool,
+    things: Vec<Vec<Thing>>,
+    mouths: Vec<bool>,
+    alive: Vec<bool>,
+    acts: Vec<Nerves>,
+    attentions: Vec<Attention>,
+    open: Vec<Vec<f32>>,
+    at: (f32, f32),
+    moving: (f32, f32),
+    grip: Option<bool>,
+    /// What foods usually bring.
+    usual: f32,
+    moment: usize,
+}
+
 impl Body {
+    /// `event` happens at half-life.
     pub fn live(
         &self,
         land: &Shore,
         seed: u64,
         (periods, period): (usize, usize),
-        mut watch: impl FnMut(Scene),
+        watch: impl FnMut(Scene),
     ) -> Told {
         assert!((periods * period).is_multiple_of(2));
-        let mut world = StdRng::seed_from_u64(seed);
-        let mut rng = StdRng::seed_from_u64(world.random());
-        let mut calendar = StdRng::seed_from_u64(world.random());
-        let mut foods: Vec<usize> = (0..NOSES).collect();
-        foods.shuffle(&mut world);
-        let mut signs: Vec<usize> = (0..TONGUES).collect();
-        signs.shuffle(&mut world);
-        let new = |world: &mut StdRng| Thing {
-            at: land.somewhere(world),
-            tastes: world.random(),
-        };
-        let mut things: Vec<Vec<Thing>> = (0..NOSES)
-            .map(|_| (0..THINGS).map(|_| new(&mut world)).collect())
-            .collect();
+        let mut living = self.born(land, seed);
+        living.live((periods, period), Some(periods * period / 2), watch)
+    }
+
+    pub fn born(&self, land: &Shore, seed: u64) -> Living {
+        let mut world = Dice::seed_from_u64(seed);
+        let mut dice = Dice::seed_from_u64(world.random());
+        let calendar = Dice::seed_from_u64(world.random());
+        let (foods, signs) = meanings(&mut world);
+        let things = scattered(land, &mut world);
         let cells = self.legs + self.mouths;
-        let mut mouths: Vec<bool> = (0..cells).map(|cell| cell >= self.legs).collect();
-        let mut alive = vec![true; cells];
+        let mouths: Vec<bool> = (0..cells).map(|cell| cell >= self.legs).collect();
+        let acts = mouths
+            .iter()
+            .map(|&mouth| self.newborn(mouth, &mut dice))
+            .collect();
+        Living {
+            body: *self,
+            land: *land,
+            age: 0,
+            world,
+            dice,
+            calendar,
+            foods,
+            signs,
+            changed: false,
+            things,
+            mouths,
+            alive: vec![true; cells],
+            acts,
+            attentions: self.attentions(),
+            open: vec![vec![1.0; SENSES]; cells],
+            at: (land.side / 2.0, land.side / 2.0),
+            moving: (0.0, 0.0),
+            grip: None,
+            usual: 0.0,
+            moment: 0,
+        }
+    }
+
+    fn newborn(&self, mouth: bool, dice: &mut Dice) -> Nerves {
         let rows = match self.hears {
             Hears::ByRote => SENSES * MOMENTS,
             _ => 1,
         };
-        let mut acts: Vec<Nerves> = mouths
-            .iter()
-            .map(|&mouth| Nerves::new(self.acts[usize::from(mouth)], rows, &mut rng))
-            .collect();
-        let mut attentions: Vec<Attention> = match self.hears {
-            Hears::Own(p) => (0..cells).map(|_| Attention::new(p)).collect(),
+        Nerves::new(self.acts[usize::from(mouth)], rows, dice)
+    }
+
+    fn attentions(&self) -> Vec<Attention> {
+        match self.hears {
+            Hears::Own(p) => vec![Attention::new(p); self.legs + self.mouths],
             Hears::Shared(p) => vec![Attention::new(p)],
             _ => Vec::new(),
-        };
+        }
+    }
+}
+
+/// Which kind feeds and which tongue tells, moment by moment. The next kinds feed if foods change.
+fn meanings(world: &mut Dice) -> (Vec<usize>, Vec<usize>) {
+    let mut foods: Vec<usize> = (0..NOSES).collect();
+    foods.shuffle(world);
+    let mut signs: Vec<usize> = (0..TONGUES).collect();
+    signs.shuffle(world);
+    (foods, signs)
+}
+
+fn thing(land: &Shore, world: &mut Dice) -> Thing {
+    Thing {
+        at: land.somewhere(world),
+        tastes: world.random(),
+    }
+}
+
+fn scattered(land: &Shore, world: &mut Dice) -> Vec<Vec<Thing>> {
+    (0..NOSES)
+        .map(|_| (0..THINGS).map(|_| thing(land, world)).collect())
+        .collect()
+}
+
+impl Living {
+    pub fn body(&self) -> Body {
+        self.body
+    }
+
+    /// Goes on for `periods` of `period` steps. The event of its body happens at step `half` of these, if any.
+    pub fn live(
+        &mut self,
+        (periods, period): (usize, usize),
+        half: Option<usize>,
+        mut watch: impl FnMut(Scene),
+    ) -> Told {
+        let cells = self.acts.len();
+        let links = self
+            .acts
+            .iter()
+            .map(|acts| acts.links().len())
+            .sum::<usize>();
         let mut told = Told {
             reached: vec![0; periods],
             held: vec![0; periods],
             heeded: vec![vec![[0.0; 2]; cells]; periods],
-            links: cells * rows * SIZE * SIZE + attentions.len() * 2 * MOMENTS * SENSES,
+            links: links * SIZE * SIZE + self.attentions.len() * 2 * MOMENTS * SENSES,
         };
-        let mut open = vec![vec![1.0; SENSES]; cells];
-        let mut at = (land.side / 2.0, land.side / 2.0);
-        let mut moving = (0.0f32, 0.0f32);
-        let mut grip = None;
-        let mut usual = 0.0;
-        let mut moment = 0;
         for step in 0..periods * period {
+            if half == Some(step) {
+                self.happens(self.body.event);
+            }
             let now = step / period;
-            let late = 2 * step >= periods * period;
-            if step % LASTS == 0 {
-                moment = calendar.random_range(0..MOMENTS);
-            }
-            if 2 * step == periods * period && !matches!(self.event, Event::Nothing | Event::Change)
-            {
-                alive[self.legs..].fill(false);
-                for cell in self.legs / 2..self.legs {
-                    mouths[cell] = true;
-                    acts[cell].learns_as(self.acts[1]);
-                    if matches!(self.event, Event::Newborns | Event::NewActs) {
-                        acts[cell] = Nerves::new(self.acts[1], rows, &mut rng);
-                    }
-                    if matches!(self.event, Event::Newborns | Event::NewChoice)
-                        && let (Hears::Own(p), Some(one)) = (self.hears, attentions.get_mut(cell))
-                    {
-                        *one = Attention::new(p);
+            self.step(|scene| {
+                told.reached[now] += scene.reached;
+                told.held[now] += scene.held;
+                for (cell, open) in scene.open.iter().enumerate() {
+                    if scene.alive[cell] {
+                        let share = 1.0 / (open.iter().sum::<f32>() * period as f32);
+                        let heeded = &mut told.heeded[now][cell];
+                        heeded[0] += open[scene.feeds] * share;
+                        heeded[1] += open[NOSES + scene.tells] * share;
                     }
                 }
-            }
-            let (feeds, tells) = match late && self.event == Event::Change {
-                true => (foods[MOMENTS + moment], signs[(moment + 1) % TONGUES]),
-                false => (foods[moment], signs[moment]),
-            };
-            let (mut reached, mut held) = (0, 0);
-            for (kind, things) in things.iter_mut().enumerate() {
-                for thing in things {
-                    let (x, y) = land.toward(at, thing.at);
-                    if x.hypot(y) > REACH {
-                        continue;
-                    }
-                    if kind == feeds {
-                        reached += 1;
-                        held += u32::from(grip == Some(thing.tastes[tells]));
-                    }
-                    *thing = new(&mut world);
-                }
-            }
-            told.reached[now] += reached;
-            told.held[now] += held;
-            // All cells know what the body eats, and that it spilled what it held badly.
-            let meal = held as f32;
-            let mut surprise = 0.0;
-            if reached > 0 {
-                surprise = meal - usual;
-                usual += USUAL * surprise;
-            }
-            acts.iter_mut()
-                .for_each(|acts| acts.reward(meal + surprise));
-            let learners = attentions.iter_mut();
-            learners.for_each(|one| one.reward(meal, surprise));
-
-            let mut said: Vec<[f32; SIZE]> = things
-                .iter()
-                .map(|things| {
-                    let places: Vec<(f32, f32)> = things.iter().map(|thing| thing.at).collect();
-                    land.smell(at, &places)
-                })
-                .collect();
-            let far = |thing: &Thing| {
-                let (x, y) = land.toward(at, thing.at);
-                x.hypot(y)
-            };
-            let near = things
-                .iter()
-                .flatten()
-                .min_by(|a, b| far(a).total_cmp(&far(b)));
-            let near = near.expect("things");
-            let strong = TASTE * (-(far(near) - REACH).max(0.0) / TASTES_AT).exp();
-            // One half of the tongue tastes one way to hold, the other half the other.
-            said.extend(near.tastes.map(|taste| {
-                std::array::from_fn(|place| {
-                    if (place < SIZE / 2) == taste {
-                        strong
-                    } else {
-                        0.0
-                    }
-                })
-            }));
-
-            let (mut push, mut votes) = ((0.0, 0.0), 0);
-            let mut all_sway = vec![0.0; SENSES];
-            for cell in (0..cells).filter(|&cell| alive[cell]) {
-                let mouth = mouths[cell];
-                open[cell] = match self.hears {
-                    Hears::All | Hears::ByRote => vec![1.0; SENSES],
-                    Hears::Own(_) => attentions[cell].open(moment),
-                    Hears::Shared(_) => attentions[0].open(moment),
-                    Hears::Told(others) | Hears::ToldAll(others) => {
-                        let all = matches!(self.hears, Hears::ToldAll(_));
-                        let needs = |sense| match sense {
-                            _ if sense == feeds => all || !mouth,
-                            _ if sense == NOSES + tells => all || mouth,
-                            _ => false,
-                        };
-                        (0..SENSES)
-                            .map(|sense| if needs(sense) { 1.0 } else { others })
-                            .collect()
-                    }
-                };
-                let open = &open[cell];
-                let share = 1.0 / (open.iter().sum::<f32>() * period as f32);
-                let heeded = &mut told.heeded[now][cell];
-                heeded[0] += open[feeds] * share;
-                heeded[1] += open[NOSES + tells] * share;
-                let heard: Vec<[f32; SIZE]> = said
-                    .iter()
-                    .zip(open)
-                    .map(|(said, open)| said.map(|said| open * said))
-                    .collect();
-                let heard = match self.hears {
-                    Hears::ByRote => by_moment(&heard, moment),
-                    _ => vec![mixed(&heard)],
-                };
-                let released = acts[cell].act(&heard, &mut rng);
-                match self.hears {
-                    Hears::Own(_) => {
-                        let sway = acts[cell].swayed(&said, open, &released);
-                        attentions[cell].remember(moment, &said, &sway);
-                    }
-                    Hears::Shared(_) => {
-                        let sway = acts[cell].swayed(&said, open, &released);
-                        all_sway
-                            .iter_mut()
-                            .zip(sway)
-                            .for_each(|(all, one)| *all += one);
-                    }
-                    _ => {}
-                }
-                for place in (0..SIZE).filter(|&place| released[place]) {
-                    if mouth {
-                        votes += if place < SIZE / 2 { 1 } else { -1 };
-                    } else {
-                        let (sin, cos) = (TAU * place as f32 / SIZE as f32).sin_cos();
-                        push = (push.0 + cos, push.1 + sin);
-                    }
-                }
-            }
-            if let Hears::Shared(_) = self.hears {
-                attentions[0].remember(moment, &said, &all_sway);
-            }
-            watch(Scene {
-                at,
-                things: &things,
-                feeds,
-                tells,
-                open: &open,
-                mouths: &mouths,
-                alive: &alive,
-                grip,
-                reached,
-                held,
+                watch(scene);
             });
-            grip = (votes != 0).then_some(votes > 0);
-            let kept = |old: f32, new: f32| INERTIA * old + (1.0 - INERTIA) * new;
-            moving = (kept(moving.0, push.0), kept(moving.1, push.1));
-            let slowed = SPEED / moving.0.hypot(moving.1).max(SPEED);
-            at.0 = (at.0 + slowed * moving.0).rem_euclid(land.side);
-            at.1 = (at.1 + slowed * moving.1).rem_euclid(land.side);
         }
         told
+    }
+
+    pub fn happens(&mut self, event: Event) {
+        match event {
+            Event::Nothing => return,
+            Event::Change => {
+                self.changed = true;
+                return;
+            }
+            _ => {}
+        }
+        let legs = self.body.legs;
+        self.alive[legs..].fill(false);
+        for cell in legs / 2..legs {
+            self.mouths[cell] = true;
+            self.acts[cell].learns_as(self.body.acts[1]);
+            if matches!(event, Event::Newborns | Event::NewActs) {
+                self.acts[cell] = self.body.newborn(true, &mut self.dice);
+            }
+            if matches!(event, Event::Newborns | Event::NewChoice)
+                && let (Hears::Own(p), Some(one)) = (self.body.hears, self.attentions.get_mut(cell))
+            {
+                *one = Attention::new(p);
+            }
+        }
+    }
+
+    /// Another land, the one where a body born from this seed would live. What it does not keep is as in a newborn.
+    /// What it expects of a food goes with its acts. Panics if its cells no longer have the jobs they were born with.
+    pub fn settles(self, land: &Shore, seed: u64, keeps: Keeps) -> Self {
+        assert_eq!(self.mouths, self.body.born(land, seed).mouths, "same jobs");
+        let mut settled = self.body.born(land, seed);
+        settled.age = self.age;
+        if !self.age.is_multiple_of(LASTS as u64) {
+            settled.moment = settled.calendar.random_range(0..MOMENTS);
+        }
+        if keeps.acts {
+            settled.acts = self.acts;
+            settled.usual = self.usual;
+        }
+        if keeps.choices {
+            settled.attentions = self.attentions;
+        }
+        if keeps.meanings {
+            settled.foods = self.foods;
+            settled.signs = self.signs;
+            settled.changed = self.changed;
+        }
+        settled
+    }
+
+    fn step(&mut self, watch: impl FnOnce(Scene)) {
+        let Self {
+            body,
+            land,
+            world,
+            dice,
+            things,
+            mouths,
+            alive,
+            acts,
+            attentions,
+            open,
+            ..
+        } = self;
+        let at = self.at;
+        if self.age.is_multiple_of(LASTS as u64) {
+            self.moment = self.calendar.random_range(0..MOMENTS);
+        }
+        let moment = self.moment;
+        let (feeds, tells) = match self.changed {
+            true => (
+                self.foods[MOMENTS + moment],
+                self.signs[(moment + 1) % TONGUES],
+            ),
+            false => (self.foods[moment], self.signs[moment]),
+        };
+        let (mut reached, mut held) = (0, 0);
+        for (kind, things) in things.iter_mut().enumerate() {
+            for one in things {
+                let (x, y) = land.toward(at, one.at);
+                if x.hypot(y) > REACH {
+                    continue;
+                }
+                if kind == feeds {
+                    reached += 1;
+                    held += u32::from(self.grip == Some(one.tastes[tells]));
+                }
+                *one = thing(land, world);
+            }
+        }
+        // All cells know what the body eats, and that it spilled what it held badly.
+        let meal = held as f32;
+        let mut surprise = 0.0;
+        if reached > 0 {
+            surprise = meal - self.usual;
+            self.usual += USUAL * surprise;
+        }
+        acts.iter_mut()
+            .for_each(|acts| acts.reward(meal + surprise));
+        let learners = attentions.iter_mut();
+        learners.for_each(|one| one.reward(meal, surprise));
+
+        let mut said: Vec<[f32; SIZE]> = things
+            .iter()
+            .map(|things| {
+                let places: Vec<(f32, f32)> = things.iter().map(|thing| thing.at).collect();
+                land.smell(at, &places)
+            })
+            .collect();
+        let far = |thing: &Thing| {
+            let (x, y) = land.toward(at, thing.at);
+            x.hypot(y)
+        };
+        let near = things
+            .iter()
+            .flatten()
+            .min_by(|a, b| far(a).total_cmp(&far(b)));
+        let near = near.expect("things");
+        let strong = TASTE * (-(far(near) - REACH).max(0.0) / TASTES_AT).exp();
+        // One half of the tongue tastes one way to hold, the other half the other.
+        said.extend(near.tastes.map(|taste| {
+            std::array::from_fn(|place| {
+                if (place < SIZE / 2) == taste {
+                    strong
+                } else {
+                    0.0
+                }
+            })
+        }));
+
+        let (mut push, mut votes) = ((0.0, 0.0), 0);
+        let mut all_sway = vec![0.0; SENSES];
+        for cell in (0..acts.len()).filter(|&cell| alive[cell]) {
+            let mouth = mouths[cell];
+            open[cell] = match body.hears {
+                Hears::All | Hears::ByRote => vec![1.0; SENSES],
+                Hears::Own(_) => attentions[cell].open(moment),
+                Hears::Shared(_) => attentions[0].open(moment),
+                Hears::Told(others) | Hears::ToldAll(others) => {
+                    let all = matches!(body.hears, Hears::ToldAll(_));
+                    let needs = |sense| match sense {
+                        _ if sense == feeds => all || !mouth,
+                        _ if sense == NOSES + tells => all || mouth,
+                        _ => false,
+                    };
+                    (0..SENSES)
+                        .map(|sense| if needs(sense) { 1.0 } else { others })
+                        .collect()
+                }
+            };
+            let open = &open[cell];
+            let heard: Vec<[f32; SIZE]> = said
+                .iter()
+                .zip(open)
+                .map(|(said, open)| said.map(|said| open * said))
+                .collect();
+            let heard = match body.hears {
+                Hears::ByRote => by_moment(&heard, moment),
+                _ => vec![mixed(&heard)],
+            };
+            let released = acts[cell].act(&heard, dice);
+            match body.hears {
+                Hears::Own(_) => {
+                    let sway = acts[cell].swayed(&said, open, &released);
+                    attentions[cell].remember(moment, &said, &sway);
+                }
+                Hears::Shared(_) => {
+                    let sway = acts[cell].swayed(&said, open, &released);
+                    all_sway
+                        .iter_mut()
+                        .zip(sway)
+                        .for_each(|(all, one)| *all += one);
+                }
+                _ => {}
+            }
+            for place in (0..SIZE).filter(|&place| released[place]) {
+                if mouth {
+                    votes += if place < SIZE / 2 { 1 } else { -1 };
+                } else {
+                    let (sin, cos) = (TAU * place as f32 / SIZE as f32).sin_cos();
+                    push = (push.0 + cos, push.1 + sin);
+                }
+            }
+        }
+        if let Hears::Shared(_) = body.hears {
+            attentions[0].remember(moment, &said, &all_sway);
+        }
+        watch(Scene {
+            at,
+            things,
+            feeds,
+            tells,
+            open,
+            mouths,
+            alive,
+            grip: self.grip,
+            reached,
+            held,
+        });
+        self.age += 1;
+        self.grip = (votes != 0).then_some(votes > 0);
+        let kept = |old: f32, new: f32| INERTIA * old + (1.0 - INERTIA) * new;
+        let moving = (kept(self.moving.0, push.0), kept(self.moving.1, push.1));
+        self.moving = moving;
+        let slowed = SPEED / moving.0.hypot(moving.1).max(SPEED);
+        self.at.0 = (at.0 + slowed * moving.0).rem_euclid(land.side);
+        self.at.1 = (at.1 + slowed * moving.1).rem_euclid(land.side);
     }
 }
 
@@ -805,5 +985,95 @@ mod tests {
             });
             assert_eq!(taught, teaches);
         }
+    }
+
+    fn saved(living: &Living) -> Living {
+        serde_json::from_str(&serde_json::to_string(living).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn a_life_cut_anywhere_goes_on_as_if_it_never_stopped() {
+        let heeds = [
+            Hears::Own(HEEDS),
+            Hears::Shared(HEEDS),
+            Hears::Told(0.1),
+            Hears::ByRote,
+        ];
+        for hears in heeds {
+            let mut whole = hearing(hears).born(&shore(), 3);
+            let mut cut = whole.clone();
+            whole.live((1, 3_000), None, |_| {});
+            // Not at the beginning of a moment.
+            for steps in [1, 777, 1_000, 1_222] {
+                cut.live((1, steps), None, |_| {});
+                cut = saved(&cut);
+            }
+            assert_eq!(cut, whole);
+        }
+    }
+
+    #[test]
+    fn what_happened_to_a_body_is_kept() {
+        for event in [Event::Change, Event::Retrained] {
+            let mut whole = body().born(&shore(), 3);
+            whole.live((1, 1_300), None, |_| {});
+            whole.happens(event);
+            let mut woken = saved(&whole);
+            let mut path = [Vec::new(), Vec::new()];
+            for (one, path) in [&mut whole, &mut woken].into_iter().zip(&mut path) {
+                one.live((1, 1_300), None, |scene| {
+                    path.push((scene.at, scene.feeds, scene.tells, scene.alive.to_vec()));
+                });
+            }
+            assert_eq!(path[0], path[1]);
+            assert_eq!(whole, woken);
+        }
+    }
+
+    #[test]
+    fn on_another_land_a_body_keeps_what_it_is_told_to() {
+        let mut old = body().born(&shore(), 3);
+        old.live((1, 6_200), None, |_| {});
+        old.happens(Event::Change);
+        let newborn = body().born(&shore(), 4);
+        for (acts, choices, meanings) in [
+            (true, true, true),
+            (true, false, false),
+            (false, true, false),
+            (false, false, true),
+        ] {
+            let keeps = Keeps {
+                acts,
+                choices,
+                meanings,
+            };
+            let moved = old.clone().settles(&shore(), 4, keeps);
+            let from = |kept| if kept { &old } else { &newborn };
+            assert_eq!(moved.acts, from(acts).acts);
+            assert_eq!(moved.attentions, from(choices).attentions);
+            assert_eq!(moved.foods, from(meanings).foods);
+            assert_eq!(moved.signs, from(meanings).signs);
+            assert_eq!(moved.things, newborn.things);
+            assert_ne!(old.foods, newborn.foods);
+            assert_eq!(moved.usual, from(acts).usual);
+            assert_ne!(old.usual, newborn.usual);
+            assert_eq!(moved.changed, meanings);
+            assert_eq!(moved.age, 6_200);
+        }
+    }
+
+    #[test]
+    fn a_body_that_settles_in_the_middle_of_a_moment_may_meet_any() {
+        let mut old = body().born(&shore(), 3);
+        old.live((1, LASTS / 2), None, |_| {});
+        let keeps = Keeps {
+            acts: true,
+            choices: true,
+            meanings: true,
+        };
+        let met: std::collections::HashSet<usize> = (0..60)
+            .map(|seed| old.clone().settles(&shore(), seed, keeps).moment)
+            .collect();
+        assert_eq!(met.len(), MOMENTS);
     }
 }
