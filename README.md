@@ -8,7 +8,7 @@ Details: [architecture](docs/architecture.md), [biology](docs/biological-inspira
 
 ## Where it stands
 
-This is a research notebook more than a tool: 30 small experiments, each with a question, controls, results and what it does not show, most with predictions written beforehand. Predictions that failed and mistakes found in review are kept.
+This is a research notebook more than a tool: 31 small experiments, each with a question, controls, results and what it does not show, most with predictions written beforehand. Predictions that failed and mistakes found in review are kept.
 
 - **What it does**: bodies of a few cells learn within one life where to push, how to hold what they reach, and whom to listen to, from what they eat. They can notice that part of their world has changed, learn to foresee a very simple physical world, be saved, and be woken up elsewhere. Lineages pass on genes.
 - **What is given**: the senses, the few basic acts, the learning rules and their settings, which cells push and which hold, and, but in experiments 28 and 29, which kind of moment it is. The recent experiments list it. The aim is to give less and less.
@@ -63,6 +63,7 @@ cargo run --release --example doubt            # can a body notice by itself tha
 cargo run --release --example situations       # can a body find by itself which situation it is in? (30 s, see target/situations.html)
 cargo run --release --example meanings         # can a body learn a new meaning without losing the old one? (100 s, see target/meanings.html)
 cargo run --release --example physics          # can a body learn to predict a small physical world? (90 s, see target/physics.html)
+cargo run --release --example species          # do whole bodies get better from generation to generation? (25 min, see target/species.html)
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test
@@ -157,6 +158,8 @@ cargo test
   When all situations turn back and forth it then gets 8.8 more foods per 1,000 steps than one that wipes out, and 3.0 less than one that is told all. What is put aside must not fade: if it does, the gain is 3.5. It needs time to be sure, and does not clearly learn a new meaning faster.
 - **Foresight**: a body that only smells a ball and feels its own pushes learns, from its own errors, to foresee 92% of what will change 5 steps ahead, and 91% of what its pushes change. It has learned something of shocks (68%), though nothing
   tells it that they exist. When the ground turns to mud, one that stopped learning falls to 32%, and one that goes on ends at 97%. Ice stays hard (45%), and new laws wear the old ones away. It does not use what it foresees yet.
+- **Whole bodies that reproduce**: 13 genes set how many cells and memories a body has and how it learns, not what is good to eat. From genes drawn at random, 25 generations bring bodies that do better than a random search with as many lives, and than those
+  I had set by hand for longer lives. One set by hand for these lives does as well or better. Unable to learn, the same bodies get next to nothing. It is not shown that lineages fit their own world.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments

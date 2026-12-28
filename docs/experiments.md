@@ -3321,3 +3321,87 @@ Written before the official seeds, from a rehearsal (4 lineages per world, seeds
 5. Unable to learn, they get less than 1.5 foods in both worlds.
 6. Over both worlds taken together, lineages do better in the world where they evolved than those that come from the other.
 7. In the restless world choices fade faster: this gene ends at least 0.1 higher, from 0 to 1.
+
+### Results
+
+8 lineages per row, seeds 470000 to 470007. Foods per 1,000 steps. "Worth" is foods less what the body burns.
+
+| Calm world | Worth | Foods | Foods in the last quarter of life | Cells | Sets of choices |
+|---|---|---|---|---|---|
+| Genes drawn at random | -1.84 ±0.22 | 2.55 ±0.20 | 3.42 ±0.34 | 13.05 ±0.36 | 4.74 ±0.36 |
+| Parents at random | -1.37 ±0.79 | 2.43 ±0.71 | 3.05 ±1.04 | 11.42 ±3.58 | 3.73 ±1.06 |
+| Set by hand | 3.42 ±0.51 | 6.22 ±0.51 | 10.93 ±0.76 | 8.00 ±0.00 | 4.00 ±0.00 |
+| By hand, with versions | 2.98 ±0.52 | 6.08 ±0.51 | 10.57 ±0.66 | 8.00 ±0.00 | 7.02 ±0.17 |
+| By hand again, for the calm world | 5.54 ±0.97 | 7.44 ±0.97 | 14.33 ±1.51 | 5.00 ±0.00 | 4.00 ±0.00 |
+| By hand again, for the restless world | 5.49 ±0.50 | 8.29 ±0.50 | 11.41 ±0.46 | 8.00 ±0.00 | 4.00 ±0.00 |
+| Random search in the calm world | 2.34 ±0.47 | 5.63 ±0.65 | 7.88 ±0.85 | 9.20 ±1.01 | 5.37 ±0.50 |
+| Random search in the restless world | 1.70 ±0.50 | 4.30 ±0.79 | 5.96 ±1.11 | 7.17 ±1.36 | 4.43 ±0.59 |
+| **Evolved in the calm world** | 4.84 ±0.93 | 7.48 ±1.09 | 11.69 ±2.10 | 7.06 ±1.07 | 5.23 ±0.80 |
+| **Evolved in the restless world** | 3.75 ±0.50 | 6.41 ±0.57 | 8.78 ±0.46 | 6.86 ±0.99 | 6.09 ±1.13 |
+| First of the random search here, alone | 2.94 ±0.76 | 6.07 ±0.94 | 8.50 ±1.16 | 8.75 ±2.92 | 5.11 ±0.92 |
+| First of the lineage from here, alone | 5.19 ±0.82 | 7.93 ±1.13 | 12.44 ±2.72 | 7.50 ±1.78 | 4.93 ±0.76 |
+| — evolved here, unable to learn | -1.89 ±0.37 | 0.90 ±0.07 | 0.89 ±0.07 | 7.06 ±1.07 | 6.73 ±2.23 |
+| — its structure, learning set by hand | 5.58 ±0.66 | 8.21 ±0.74 | 15.07 ±1.53 | 7.06 ±1.07 | 5.16 ±1.06 |
+| — its learning, structure set by hand | 4.33 ±0.90 | 7.17 ±0.90 | 10.55 ±1.02 | 8.00 ±0.00 | 4.33 ±0.38 |
+
+| Restless world | Worth | Foods | Foods in the last quarter of life | Cells | Sets of choices |
+|---|---|---|---|---|---|
+| Genes drawn at random | -2.11 ±0.24 | 2.29 ±0.20 | 2.86 ±0.29 | 13.05 ±0.36 | 4.80 ±0.33 |
+| Parents at random | -1.60 ±0.66 | 2.21 ±0.66 | 2.70 ±0.87 | 11.42 ±3.58 | 3.82 ±1.11 |
+| Set by hand | 0.77 ±0.35 | 3.57 ±0.35 | 5.09 ±0.42 | 8.00 ±0.00 | 4.00 ±0.00 |
+| By hand, with versions | 0.51 ±0.38 | 3.73 ±0.36 | 5.37 ±0.50 | 8.00 ±0.00 | 8.13 ±0.28 |
+| By hand again, for the calm world | 1.74 ±0.51 | 3.64 ±0.51 | 5.46 ±0.61 | 5.00 ±0.00 | 4.00 ±0.00 |
+| By hand again, for the restless world | 3.20 ±0.43 | 6.00 ±0.43 | 8.05 ±0.48 | 8.00 ±0.00 | 4.00 ±0.00 |
+| Random search in the calm world | 0.62 ±0.29 | 3.99 ±0.51 | 5.07 ±0.79 | 9.20 ±1.01 | 6.12 ±0.63 |
+| Random search in the restless world | 0.98 ±0.25 | 3.62 ±0.58 | 4.70 ±0.71 | 7.17 ±1.36 | 4.83 ±0.71 |
+| **Evolved in the calm world** | 1.81 ±0.46 | 4.52 ±0.47 | 6.07 ±0.61 | 7.06 ±1.07 | 5.95 ±1.33 |
+| **Evolved in the restless world** | 2.17 ±0.41 | 4.91 ±0.59 | 6.41 ±0.62 | 6.86 ±0.99 | 6.82 ±1.49 |
+| First of the random search here, alone | 1.62 ±0.51 | 4.58 ±0.87 | 6.09 ±1.25 | 8.25 ±2.85 | 4.79 ±1.29 |
+| First of the lineage from here, alone | 2.11 ±0.89 | 4.92 ±0.73 | 6.78 ±1.09 | 7.12 ±1.75 | 6.65 ±1.36 |
+| — evolved here, unable to learn | -2.03 ±0.35 | 0.89 ±0.07 | 0.88 ±0.11 | 6.86 ±0.99 | 8.57 ±2.49 |
+| — its structure, learning set by hand | 1.21 ±0.52 | 3.97 ±0.41 | 5.68 ±0.55 | 6.86 ±0.99 | 7.02 ±1.57 |
+| — its learning, structure set by hand | 2.03 ±0.48 | 5.19 ±0.46 | 6.72 ±0.64 | 8.00 ±0.00 | 7.58 ±0.21 |
+
+How much more lineages are worth in the world where they evolved, lineage by lineage:
+
+| More than | Calm | Restless |
+|---|---|---|
+| Genes drawn at random | +6.68 ±0.97 | +4.27 ±0.53 |
+| Parents at random | +6.22 ±1.23 | +3.77 ±0.49 |
+| Set by hand | +1.42 ±0.77 | +1.40 ±0.53 |
+| By hand, with versions | +1.86 ±0.81 | +1.65 ±0.49 |
+| By hand again, for this world | -0.69 ±1.49 | -1.04 ±0.50 |
+| The random search in this world | +2.51 ±0.92 | +1.18 ±0.63 |
+| Lineages from the other world | +1.10 ±1.22 | +0.36 ±0.71 |
+| First against first: the random search | +2.25 ±1.23 | +0.49 ±1.09 |
+
+**Predictions 1, 3, 4, 5, 6 and 7 hold; 2 holds but for one part.** First against first in the calm world, lineages are 2.25 ahead of the random search, and I had said less than 2. Predictions 6 and 7 hold on the means only: their margins include 0.
+
+What this shows:
+
+- **Selection makes whole bodies better from generation to generation**, from genes drawn at random: worth goes from -1.8 to 4.8 in the calm world, and from -2.1 to 2.2 in the restless one. With parents at random, next to nothing is gained. Most of the progress comes in the first 10 generations.
+- **It finds better bodies than a random search** with as many lives, by 2.5 ±0.9 and 1.2 ±0.6.
+- **It finds better bodies than those I had set by hand for longer lives**, by 1.4 to 1.9.
+- **Genes do not replace learning here.** The same bodies, unable to learn, get 0.9 foods instead of 7.5 and 4.9. What genes pass on is how to be built and how to learn, not what to eat.
+
+What does not go as hoped:
+
+- **A body set by hand for these lives does as well or better.** It is ahead by 1.0 ±0.5 in the restless world. In the calm one it is ahead by 0.7 ±1.5, which is not settled. Lineages stop getting better before they find it.
+- **In the calm world, the learning that lineages found is no better than mine**: with their structure, bodies are worth 4.8 with their learning and 5.6 with the one set by hand.
+- **It is not shown that lineages fit their own world.** They do better there than those from the other, by 1.1 ±1.2 and 0.4 ±0.7: neither excludes 0. No gene differs clearly between the two worlds.
+
+### What this does not show
+
+- That heredity as such is needed. In the review, a simple climb from one body, changed a little at a time with as many lives, did about as well in the calm world (4.3, against 4.3 for the first of each lineage, 3 lineages) and less well in the restless one (1.6, against 2.9).
+- That genes invent anything: I chose which 13 genes exist and their bounds. They set numbers of cells, not new kinds of cells or senses.
+- That versions of a meaning help in such short lives: the review found no gain from them, and genes do not agree on how many to have.
+- That it would work among mortals: nobody dies, and exactly 8 of 32 reproduce.
+- That these lineages are good at long lives: they were selected on 40,000 steps.
+
+### Run it again
+
+About 25 minutes on 18 cores when nothing else runs. `target/species.html` follows the run.
+
+```sh
+cargo run --release --example species
+```

@@ -33,6 +33,7 @@ The other modules are worlds and bodies made for one experiment or a few, with n
 | `situations.rs` | Finding from the air which situation one is in |
 | `versions.rs` | Several meanings kept for one situation |
 | `physics.rs` | A ball that rolls and is pushed, and a body that learns to foresee it |
+| `species.rs` | Whole bodies that reproduce: genes for how many cells and memories, and how to learn |
 | `jobs.rs` | Bodies whose cells have different jobs, doubt, and settling elsewhere |
 
 ## 1. Biology is separate from the actor
