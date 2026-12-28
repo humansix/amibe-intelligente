@@ -245,6 +245,48 @@ fn main() {
             ],
         ),
     ];
+    // Added after a review, with no prediction. Settings from its practice seeds.
+    let rote = |rate: f32| {
+        let lasting = |p: Plasticity| Plasticity {
+            memory: Memory {
+                forgetting: 0.00003,
+                ..p.memory
+            },
+            ..p
+        };
+        Body {
+            rote: true,
+            hears: Hears::All,
+            says: Says::Learned(lasting(with(VOICES, rate))),
+            pushes: lasting(with(EARS, 0.6)),
+            ..apart
+        }
+    };
+    let passed = |pushers: usize| Body {
+        pushers,
+        says: Says::Smells,
+        pushes: given,
+        ..eight
+    };
+    let mut groups = groups;
+    groups.push((
+        "Added after a review",
+        vec![
+            ("by rote, voices 9", rote(9.0)),
+            ("by rote, voices 6", rote(6.0)),
+            ("smells passed, 1 pushes", passed(1)),
+            ("smells passed, 2 push", passed(2)),
+            ("smells passed, 4 push", passed(4)),
+            (
+                "16 cells, all exchanged",
+                stops(happens(sixteen, Event::SwapAll), Stops::Everything),
+            ),
+            (
+                "strangers and ears",
+                stops(happens(eight, Event::Migrants), Stops::Everything),
+            ),
+        ],
+    ));
     println!("{lives} lives from seed {first}, of {PERIODS} periods of {PERIOD} steps.");
     println!(
         "Meals per 1,000 steps: whole life, before half-life (periods 4 and 5), just after (6), at the end (9 and 10)."
@@ -276,8 +318,9 @@ fn main() {
                 / (lives as usize * PERIOD) as f32;
             let likes: Vec<f32> = told.iter().map(|t| t.alike).collect();
             let (likes, margin) = margin(&likes);
+            let understood = told.iter().map(|t| t.understood).sum::<f32>() / lives as f32;
             print!(
-                "  right cells {heeded:>3.0}%  alike {likes:>5.2} ±{margin:.2}  links {}",
+                "  right cells {heeded:>3.0}%  alike {likes:>5.2} ±{margin:.2}  understood {understood:>5.2}  links {}",
                 told[0].links
             );
             if g == 0 {
@@ -324,6 +367,26 @@ fn main() {
         told[0].links,
         speed / 1_000.0
     );
+
+    println!("\nAdded after a review: one cell with all the senses, nothing happens");
+    let best = Plasticity {
+        rate: 3.0,
+        memory: Memory {
+            forgetting: 0.00003,
+            ..pushes.memory
+        },
+        ..pushes
+    };
+    for (name, pushes) in [("one cell", pushes), ("one cell, best settings", best)] {
+        // Its foods change at half-life: only the first half of a life twice as long is kept.
+        let life = (2 * PERIODS, PERIOD);
+        let told = in_parallel(&seeds, |&seed| {
+            meadow().live(&shore(), seed, Listens::Gate(gate), pushes, life, |_| {})
+        });
+        let meals: Vec<Vec<u32>> = told.iter().map(|t| t.meals[..PERIODS].to_vec()).collect();
+        show(name, &meals);
+        println!();
+    }
 
     let films = [change, happens(all(8), Event::Change)].map(|body| film(body, first));
     let data = format!(

@@ -43,10 +43,15 @@ pub enum Event {
     Death,
     /// The same cells say anything, as loud as they can.
     Sickness,
-    /// The cells that smell what feeds at some moment exchange their voices: each speaks as another did.
+    /// The first cells to smell what feeds at some moment exchange their voices: each speaks as another did. The
+    /// second ones, in a body of 16, keep theirs.
     Swap,
+    /// The second ones do the same.
+    SwapAll,
     /// The same cells speak as those of another body, as old and as skilled.
     Strangers,
+    /// The same, and all cells push as those of the other body.
+    Migrants,
 }
 
 /// What is no longer learned after half-life.
@@ -67,6 +72,10 @@ pub struct Body {
     pub event: Event,
     /// If so, each cell hears each other through links of their own: they need not speak alike.
     pub apart: bool,
+    /// If so, cells speak and hear through links of their own for each moment.
+    pub rote: bool,
+    /// Cells that push: the first ones.
+    pub pushers: usize,
     /// If so, a cell learns to speak only as much as it is listened to.
     pub echo: bool,
     pub stops: Stops,
@@ -104,6 +113,8 @@ pub fn body(cells: usize) -> Body {
         event: Event::Nothing,
         stops: Stops::Nothing,
         apart: false,
+        rote: false,
+        pushers: cells,
         echo: true,
     }
 }
@@ -129,6 +140,9 @@ pub struct Told {
     pub alike: f32,
     /// How the first cell to smell the food of each moment, before any change, speaks at the end.
     pub voices: Vec<Nerves>,
+    /// The same as `alike` for what these voices make the body do: from the side of a thing to that of the push.
+    pub understood: f32,
+    pub movers: Vec<Nerves>,
     pub links: usize,
 }
 
@@ -154,35 +168,76 @@ pub fn noses(cells: usize) -> Vec<Vec<usize>> {
     }
 }
 
-/// Mean likeness, for all pairs of cells, of what each place smells makes them say.
-fn alike(voices: &[Nerves]) -> f32 {
-    let codes: Vec<Vec<f32>> = voices
-        .iter()
-        .flat_map(|voice| voice.links())
-        .map(|links| {
-            // A thing on one side is smelled as a wave around the cell: what its side changes in what is said.
-            let mut code = Vec::new();
-            for to in 0..SIZE {
-                let (mut sin, mut cos) = (0.0, 0.0);
-                for (from, row) in links.iter().enumerate() {
-                    let way = (TAU * from as f32 / SIZE as f32).sin_cos();
-                    sin += way.0 * row[to];
-                    cos += way.1 * row[to];
-                }
-                code.extend([sin, cos]);
+/// What the side of a thing changes in each packet, for each kind that this cell smells: a thing on one side is
+/// smelled as a wave around the cell.
+fn codes(voice: &Nerves) -> impl Iterator<Item = [[f32; 2]; SIZE]> {
+    voice.links().iter().map(|links| {
+        std::array::from_fn(|to| {
+            let mut code = [0.0; 2];
+            for (from, row) in links.iter().enumerate() {
+                let (sin, cos) = (TAU * from as f32 / SIZE as f32).sin_cos();
+                code[0] += sin * row[to];
+                code[1] += cos * row[to];
             }
-            let length = code.iter().map(|c| c * c).sum::<f32>().sqrt().max(1e-6);
-            code.into_iter().map(|c| c / length).collect()
+            code
         })
-        .collect();
+    })
+}
+
+/// Mean cosine of all pairs.
+fn alike(codes: Vec<Vec<f32>>) -> f32 {
+    let cosine = |a: &[f32], b: &[f32]| {
+        let dot = |a: &[f32], b: &[f32]| a.iter().zip(b).map(|(a, b)| a * b).sum::<f32>();
+        dot(a, b) / (dot(a, a) * dot(b, b)).sqrt().max(1e-6)
+    };
     let (mut sum, mut pairs) = (0.0, 0);
     for (i, a) in codes.iter().enumerate() {
         for b in &codes[..i] {
-            sum += a.iter().zip(b).map(|(a, b)| a * b).sum::<f32>();
+            sum += cosine(a, b);
             pairs += 1;
         }
     }
     sum / pairs.max(1) as f32
+}
+
+/// How alike voices are, packet by packet.
+fn said_alike(voices: &[Nerves]) -> f32 {
+    let codes = voices.iter().flat_map(codes);
+    alike(codes.map(|code| code.concat()).collect())
+}
+
+/// How alike voices are once heard by all ears: from the side of a thing to the side where the body is pushed.
+fn understood(voices: &[Nerves], movers: &[Nerves]) -> f32 {
+    let mut ways = [[0.0f32; 2]; SIZE];
+    for links in movers.iter().flat_map(|mover| mover.links()) {
+        for (way, row) in ways.iter_mut().zip(links) {
+            for (to, link) in row.iter().enumerate() {
+                let (sin, cos) = (TAU * to as f32 / SIZE as f32).sin_cos();
+                way[0] += sin * link;
+                way[1] += cos * link;
+            }
+        }
+    }
+    let heard = voices.iter().flat_map(codes).map(|code| {
+        let mut heard = vec![0.0; 4];
+        for (code, way) in code.iter().zip(&ways) {
+            for i in 0..4 {
+                heard[i] += code[i / 2] * way[i % 2];
+            }
+        }
+        heard
+    });
+    alike(heard.collect())
+}
+
+/// Nothing for the moments that are not now.
+fn by_moment(felt: &[[f32; SIZE]], moment: usize) -> Vec<[f32; SIZE]> {
+    (0..MOMENTS)
+        .flat_map(|one| {
+            let now = f32::from(one == moment);
+            felt.iter().map(move |felt| felt.map(|felt| now * felt))
+        })
+        .collect()
 }
 
 fn unseen(_: Scene) {}
@@ -195,7 +250,9 @@ impl Body {
         (periods, period): (usize, usize),
         mut watch: impl FnMut(Scene),
     ) -> Told {
+        assert!((periods * period).is_multiple_of(2));
         let cells = self.cells;
+        let sets = if self.rote { MOMENTS } else { 1 };
         let mut world = StdRng::seed_from_u64(seed);
         let mut rng = StdRng::seed_from_u64(world.random());
         let mut calendar = StdRng::seed_from_u64(world.random());
@@ -208,13 +265,13 @@ impl Body {
         let mut voices: Vec<Nerves> = match self.says {
             Says::Learned(p) => noses
                 .iter()
-                .map(|nose| Nerves::new(p, nose.len(), &mut rng))
+                .map(|nose| Nerves::new(p, nose.len() * sets, &mut rng))
                 .collect(),
             Says::Smells => Vec::new(),
         };
         let ears = if self.apart { cells } else { 1 };
         let mut movers: Vec<Nerves> = (0..cells)
-            .map(|_| Nerves::new(self.pushes, ears, &mut rng))
+            .map(|_| Nerves::new(self.pushes, ears * sets, &mut rng))
             .collect();
         let mut gates: Vec<Choice> = match self.hears {
             Hears::Learned(p) => (0..cells).map(|_| Choice::new(p, MOMENTS, cells)).collect(),
@@ -232,7 +289,9 @@ impl Body {
             heeded: vec![0.0; periods],
             alike: 0.0,
             voices: Vec::new(),
-            links: (cells * ears + if voices.is_empty() { 0 } else { speaks }) * SIZE * SIZE
+            understood: 0.0,
+            movers: Vec::new(),
+            links: (cells * ears + if voices.is_empty() { 0 } else { speaks }) * sets * SIZE * SIZE
                 + gates.len() * MOMENTS * cells,
         };
         let mut at = (land.side / 2.0, land.side / 2.0);
@@ -244,16 +303,21 @@ impl Body {
             if step % LASTS == 0 {
                 moment = calendar.random_range(0..MOMENTS);
             }
-            if 2 * step == periods * period {
+            if 2 * step == periods * period && !voices.is_empty() {
                 // The first cell to smell each food.
                 let first = |food: usize| food % cells.min(KINDS);
                 match self.event {
-                    Event::Swap => {
+                    Event::Swap | Event::SwapAll => {
+                        let twins = cells >= 2 * KINDS && self.event == Event::SwapAll;
                         for pair in foods[..MOMENTS].windows(2) {
-                            voices.swap(first(pair[0]), first(pair[1]));
+                            let (a, b) = (first(pair[0]), first(pair[1]));
+                            voices.swap(a, b);
+                            if twins {
+                                voices.swap(KINDS + a, KINDS + b);
+                            }
                         }
                     }
-                    Event::Strangers => {
+                    Event::Strangers | Event::Migrants => {
                         let alone = Body {
                             event: Event::Nothing,
                             stops: Stops::Nothing,
@@ -262,6 +326,9 @@ impl Body {
                         let other = alone.live(land, !seed, (periods / 2, period), unseen);
                         for (&food, voice) in foods.iter().zip(other.voices) {
                             voices[first(food)] = voice;
+                        }
+                        if self.event == Event::Migrants {
+                            movers = other.movers;
                         }
                     }
                     _ => {}
@@ -308,9 +375,13 @@ impl Body {
                         noses[cell].iter().map(|&kind| smells[kind]).collect();
                     let all = mixed(&felt);
                     let loud = (LOUD * all.iter().sum::<f32>() / SIZE as f32).min(1.0);
+                    let sensed = match self.rote {
+                        true => by_moment(&felt, moment),
+                        false => felt,
+                    };
                     let mut packets = |loud: f32| {
                         voices[cell]
-                            .act(&felt, &mut rng)
+                            .act(&sensed, &mut rng)
                             .map(|out| loud * f32::from(out))
                     };
                     let says = match self.says {
@@ -369,6 +440,12 @@ impl Body {
                 if !self.apart {
                     heard = vec![mixed(&heard)];
                 }
+                if self.rote {
+                    heard = by_moment(&heard, moment);
+                }
+                if cell >= self.pushers {
+                    continue;
+                }
                 let pushes = movers[cell].act(&heard, &mut rng);
                 for place in (0..SIZE).filter(|&place| pushes[place]) {
                     let (sin, cos) = (TAU * place as f32 / SIZE as f32).sin_cos();
@@ -386,8 +463,10 @@ impl Body {
                 .iter()
                 .map(|food| voices[food % cells.min(KINDS)].clone())
                 .collect();
-            told.alike = alike(&told.voices);
+            told.alike = said_alike(&told.voices);
+            told.understood = understood(&told.voices, &movers);
         }
+        told.movers = movers;
         told
     }
 }
@@ -498,8 +577,128 @@ mod tests {
             let row = |from| std::array::from_fn(|to| if from == to { sign } else { 0.0 });
             Nerves::inborn(VOICES, vec![std::array::from_fn(row)])
         };
-        assert!((alike(&[links(1.0), links(2.0)]) - 1.0).abs() < 1e-5);
-        assert!((alike(&[links(1.0), links(-1.0)]) + 1.0).abs() < 1e-5);
+        assert!((said_alike(&[links(1.0), links(2.0)]) - 1.0).abs() < 1e-5);
+        assert!((said_alike(&[links(1.0), links(-1.0)]) + 1.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn ears_that_ignore_a_difference_understand_the_same() {
+        // Both voices tell the side, one in the first half of the packets and one in the second.
+        let voice = |half: usize| {
+            let row = |from: usize| {
+                std::array::from_fn(|to| {
+                    let way = TAU * (from as f32 / SIZE as f32 - (to % 6) as f32 / 6.0);
+                    if to / 6 == half { way.cos() } else { 0.0 }
+                })
+            };
+            Nerves::inborn(VOICES, vec![std::array::from_fn(row)])
+        };
+        let ears = |from: usize| {
+            std::array::from_fn(|to| (TAU * ((from % 6) as f32 / 6.0 - to as f32 / 12.0)).cos())
+        };
+        let mover = Nerves::inborn(EARS, vec![std::array::from_fn(ears)]);
+        let voices = [voice(0), voice(1)];
+        assert!(said_alike(&voices).abs() < 1e-3);
+        assert!(understood(&voices, &[mover]) > 0.99);
+    }
+
+    #[test]
+    fn nothing_is_learned_once_all_stops() {
+        let links = |nerves: &[Nerves]| -> Vec<Vec<_>> {
+            nerves.iter().map(|one| one.links().to_vec()).collect()
+        };
+        let until = body(8).live(&shore(), 1, (1, 6_000), |_| {});
+        for (stops, same) in [(Stops::Everything, true), (Stops::Listening, false)] {
+            let body = Body { stops, ..body(8) };
+            // For each food, what is let through after half-life.
+            let mut open: Vec<Option<Vec<f32>>> = vec![None; KINDS];
+            let mut step = 0;
+            let after = body.live(&shore(), 1, (2, 6_000), |scene| {
+                if step >= 6_000 {
+                    let before = open[scene.feeds].get_or_insert(scene.open[0].clone());
+                    assert_eq!(*before, scene.open[0]);
+                }
+                step += 1;
+            });
+            assert_eq!(links(&after.voices) == links(&until.voices), same);
+            assert_eq!(links(&after.movers) == links(&until.movers), same);
+        }
+    }
+
+    #[test]
+    fn strangers_are_not_understood_unless_they_come_with_their_ears() {
+        let after = |event| {
+            let stops = Stops::Everything;
+            let body = Body {
+                event,
+                stops,
+                ..body(8)
+            };
+            let meals = meals(body, (4, 15_000));
+            meals[2] + meals[3]
+        };
+        let usual = after(Event::Nothing);
+        assert!(2 * after(Event::Strangers) < usual);
+        assert!(3 * after(Event::Migrants) > 2 * usual);
+    }
+
+    #[test]
+    fn the_dead_do_not_push() {
+        // All 8 die.
+        let dead = Body {
+            event: Event::Death,
+            ..body(8)
+        };
+        let mut places = Vec::new();
+        dead.live(&shore(), 1, (2, 1_000), |scene| places.push(scene.at));
+        assert_ne!(places[900], places[999]);
+        assert_eq!(places[1_900], places[1_999]);
+    }
+
+    #[test]
+    fn those_told_listen_to_the_right_cells() {
+        let told = Body {
+            hears: Hears::Told(0.1),
+            event: Event::Death,
+            ..body(16)
+        };
+        let lives = told.live(&shore(), 1, (2, 1_000), |scene| {
+            for (cell, open) in scene.open[0].iter().enumerate() {
+                let right = cell % KINDS == scene.feeds;
+                assert_eq!(*open, if right { 1.0 } else { 0.1 });
+            }
+        });
+        for heeded in lives.heeded {
+            assert!((heeded / 1_000.0 - 2.0 / 3.4).abs() < 1e-3);
+        }
+    }
+
+    #[test]
+    fn foods_that_change_never_fed_before() {
+        let body = Body {
+            event: Event::Change,
+            ..body(8)
+        };
+        let mut fed = [[false; KINDS]; 2];
+        let mut step = 0;
+        body.live(&shore(), 1, (2, 10_000), |scene| {
+            fed[step / 10_000][scene.feeds] = true;
+            step += 1;
+        });
+        assert!((0..KINDS).all(|kind| !(fed[0][kind] && fed[1][kind])));
+    }
+
+    #[test]
+    fn smells_may_be_passed_on_as_they_are() {
+        let body = Body {
+            says: Says::Smells,
+            ..body(8)
+        };
+        body.live(&shore(), 1, (2, 100), |scene| {
+            for (said, things) in scene.said.iter().zip(scene.things) {
+                assert_eq!(*said, shore().smell(scene.at, things));
+            }
+        });
     }
 
     #[test]
@@ -511,6 +710,11 @@ mod tests {
             apart: true,
             ..body(8)
         };
+        let rote = Body {
+            rote: true,
+            ..apart
+        };
+        assert_eq!(links(rote), 4 * 72 * SIZE * SIZE + 8 * 4 * 8);
         assert_eq!(links(apart), 72 * SIZE * SIZE + 8 * 4 * 8);
     }
 
