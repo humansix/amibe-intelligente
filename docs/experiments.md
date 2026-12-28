@@ -3264,3 +3264,54 @@ About 90 seconds on 18 cores. It writes `target/physics.html`, where one can wat
 ```sh
 cargo run --release --example physics
 ```
+
+## 31. Do whole bodies get better from generation to generation?
+
+*Run on 28 December 2026.*
+
+### Question
+
+In experiment 21 genes held the strength of each link, one gene per link, for a body of two cells. That does not scale. Here genes are few, and set how a body is made: how many cells, how many memories, and how it learns. Do lineages of such bodies find by themselves better ones than those set by hand? And do they fit the world they live in?
+
+### Setup
+
+The body, land and moments of [experiment 29](#29-can-a-body-learn-a-new-meaning-without-losing-the-old-one): 8 kinds of things, 4 kinds of moments that the body has to find from the air, one kind that feeds in each, and one tongue that tells how to hold it. **A life lasts 40,000 steps only.**
+
+Two worlds:
+
+- **calm**: what feeds in each moment, and how to hold it, stays the same for life;
+- **restless**: all of it changes after each quarter of life, back and forth between two meanings.
+
+**13 genes**: legs (1 to 12), mouths (1 to 12), memories at most (1 to 12) and versions of a meaning at most (1 to 4); then how fast legs and mouths learn, how much a cell learns from what is loud and from what swayed it, how little it lets through at least, how wide a memory is and how long it waits before making one, how fast choices fade, and how fast doubt wipes them out.
+
+**What genes do not say**: which kind feeds, which tongue tells and what the air smells of are drawn at each birth. No parent could know them. All links are drawn at random at birth, and nothing that a parent learned is passed on.
+
+**What it costs**: 0.3 foods per 1,000 steps for each cell, and 0.1 for each memory used at least once. A life is worth the foods held well, less that. Nobody starves.
+
+**Lineages**: 32 bodies with genes drawn at random. Each lives 2 lives, on lands that all share and that are new at each generation. The best 8 are the parents. A child takes each gene from one of two parents, then each gene moves by about 4% of its range. 25 generations. The last 8 parents are then judged on lands never seen, 4 lives each.
+
+Compared with:
+
+- **genes drawn at random**, those of the first generation;
+- **parents at random**: the same births and mutations, whatever lives were worth;
+- **set by hand**: the settings of the experiments before, with versions or not. They were tuned for lives 3 to 6 times longer, and with nothing to pay for cells;
+- **a random search** with as many lives as a lineage: half of them to try 400 bodies, a quarter for the best 100, a quarter for the best 25, of which 8 are kept;
+- those that **evolved in the other world**;
+- the evolved bodies **unable to learn**, or with only their structure or only their learning, the rest being set by hand.
+
+| Given | Evolves | Learned in a life |
+|---|---|---|
+| The land, the senses, the jobs (leg or mouth), what is good for the body, the learning rules, which genes exist and their bounds, what cells and memories cost | How many cells, memories and versions; how it learns | Which moment it is, whom to listen to, where to push, how to hold |
+
+Margins are over lineages, not over bodies (Student's). Lineages of the same rank start from the same bodies in both worlds. Mutations of 4%, 8% and 15% were tried on one practice lineage per world (seed 921000), and 4% did best in both.
+
+### Predictions
+
+Written after a rehearsal with 4 lineages per world (seeds 931000 to 931003). Worth is in foods per 1,000 steps, less what the body burns; all are about means over 8 lineages.
+
+1. Lineages end at least 5 above genes drawn at random in the calm world, and at least 3.5 in the restless one. With parents at random, they end within 1.5 of them.
+2. They do better than a random search in their world: by at least 1 in the calm one, and 0.5 in the restless one.
+3. They do better than both bodies set by hand, by 0.5 to 3.5 in each world.
+4. Unable to learn, they are worth less than 0 in both worlds.
+5. In each world, lineages that evolved there do better on average than those of the other. It will be by less than 2, and I do not expect the margins to exclude 0 in both.
+6. In the restless world choices fade faster: the gene ends at least 0.1 higher, from 0 to 1. No gene of structure differs by more than its margin.
