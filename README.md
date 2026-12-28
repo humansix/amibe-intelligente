@@ -158,4 +158,4 @@ cargo test
 
 ## Licence
 
-[Apache License 2.0](LICENSE).
+Copyright 2026 Ludovic Drin. [Apache License 2.0](LICENSE).
