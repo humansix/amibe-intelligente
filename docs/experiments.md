@@ -2749,3 +2749,32 @@ About 4 minutes on 18 cores. It writes `target/jobs.html` at once, where a body 
 ```sh
 cargo run --release --example jobs
 ```
+
+## 26. What is a learned body worth once saved and woken up elsewhere?
+
+*Run on 28 December 2026.*
+
+### Question
+
+Until now all that bodies learned since experiment 17 was lost when the program stopped. Can a body be saved and go on as if nothing had happened? And is what it learned on one land worth anything on another?
+
+### Setup
+
+The body of experiment 25: 4 legs and 4 mouths, each with a choice of its own. A body learns for 160,000 steps and is saved in a database: its links and what they remember, its choices, its hunger, its land, and
+where chance stands. The database is closed, opened again, and the body woken up.
+
+Then it is moved to a land where none of them lived, for 80,000 more steps. Things are elsewhere. Either **the same kinds** feed in the same moments, and the same tongues tell how to hold them, or
+these **meanings are drawn again**. The body keeps all it learned, or only **what its cells learned to do** (their links), or only **whom they listen to** (their gates). What it does not keep is as in a newborn.
+
+A newborn lives on the same land, with the same things at the start.
+
+### Predictions
+
+Written after a rehearsal on other seeds (850000 to 850031) that showed much the same. Foods held well per 1,000 steps.
+
+1. Every body woken up lives the next 20,000 steps exactly as if it had never stopped.
+2. Where meanings are the same, a woken body gets at least 22 from the first 4,000 steps; a newborn gets less than 3.
+3. Where meanings are others, a woken body still gets at least 4 more than a newborn over the 80,000 steps.
+4. There, what cells learned to do is what serves: with it alone, a body does at least as well as with all it learned, within 1. With its choices alone, it does worse than a newborn.
+
+By mistake, a first run on the seeds meant to be official (390000 to 390031) came before these predictions were committed. It does not count: the results below come from fresh seeds, and the predictions were not changed in between.

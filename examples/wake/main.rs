@@ -1,4 +1,4 @@
-//! What is a learned body worth once woken up on another land?
+//! What is a learned body worth once woken up on another land? Writes target/wake.html.
 //!
 //!     cargo run --release --example wake -- [first seed] [lives]
 //!
@@ -73,7 +73,7 @@ async fn main() -> Result<(), Error> {
         args.get(i)
             .map_or(default, |a| a.parse().expect("a number"))
     };
-    let (first, lives) = (number(0, 390_000), number(1, 32));
+    let (first, lives) = (number(0, 395_000), number(1, 32));
     let seeds: Vec<u64> = (first..first + lives).collect();
     println!("{lives} bodies from seed {first}, saved after {LEARNS} steps.");
 
@@ -138,6 +138,7 @@ async fn main() -> Result<(), Error> {
         ("others, keeps its choices", keeps(false, true, false)),
     ];
     let mut all: Vec<Vec<f32>> = Vec::new();
+    let mut data = Vec::new();
     for (name, keeps) in rows {
         let jobs: Vec<usize> = (0..lives as usize).collect();
         let told: Vec<Told> = in_parallel(&jobs, |&i| {
@@ -150,6 +151,7 @@ async fn main() -> Result<(), Error> {
             living.live((PERIODS, PERIOD), None, |_| {})
         });
         print!("   {name:<26}");
+        let mut numbers = Vec::new();
         for periods in [0..1, 0..5, 5..10, 15..20, 0..PERIODS] {
             let long = (periods.len() * PERIOD) as f32 / 1_000.0;
             let each: Vec<f32> = told
@@ -158,8 +160,16 @@ async fn main() -> Result<(), Error> {
                 .collect();
             let (mean, margin) = margin(&each);
             print!("{mean:>6.1} ±{margin:<4.1}");
+            numbers.push([mean, margin]);
         }
         println!();
+        let curve: Vec<f32> = (0..PERIODS)
+            .map(|p| {
+                told.iter().map(|t| t.held[p]).sum::<u32>() as f32 * 1_000.0
+                    / (lives as usize * PERIOD) as f32
+            })
+            .collect();
+        data.push(serde_json::json!({ "numbers": numbers, "curve": curve }));
         let whole =
             |t: &Told| t.held.iter().sum::<u32>() as f32 * 1_000.0 / (PERIODS * PERIOD) as f32;
         all.push(told.iter().map(whole).collect());
@@ -170,5 +180,9 @@ async fn main() -> Result<(), Error> {
         let (mean, margin) = margin(&gains);
         println!("   {name:<26}{mean:>+6.1} ±{margin:<4.1}");
     }
+    let data = serde_json::to_string(&data)?;
+    std::fs::create_dir_all("target")?;
+    let page = include_str!("page.html").replace("/* data */ null", &data);
+    std::fs::write("target/wake.html", page)?;
     Ok(())
 }
