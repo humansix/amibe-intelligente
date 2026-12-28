@@ -176,6 +176,11 @@ impl Nerves {
         }
     }
 
+    /// Learns otherwise from now on, and keeps what it has learned.
+    pub fn learns_as(&mut self, p: Plasticity) {
+        self.p = p;
+    }
+
     /// Which compounds release a packet.
     pub fn act(&mut self, senses: &[[f32; SIZE]], rng: &mut StdRng) -> [bool; SIZE] {
         let mut received = [0.0f32; SIZE];
@@ -217,6 +222,39 @@ impl Nerves {
             }
         }
         released
+    }
+
+    /// How much each of these voices, heard as one, pushed this cell towards what it did, compared with what
+    /// was to be expected from all it heard. A voice hardly let through counts as if it were heard in full: it
+    /// is how much opening to it would have helped. To ask before links change.
+    pub fn swayed(
+        &self,
+        voices: &[[f32; SIZE]],
+        open: &[f32],
+        released: &[bool; SIZE],
+    ) -> Vec<f32> {
+        let through = |voice: &[f32; SIZE]| {
+            let common = voice.iter().sum::<f32>() / SIZE as f32;
+            let mut received = [0.0f32; SIZE];
+            for (links, voice) in self.links[0].iter().zip(voice) {
+                for (received, link) in received.iter_mut().zip(links) {
+                    *received += link * (voice - common);
+                }
+            }
+            received
+        };
+        let each: Vec<[f32; SIZE]> = voices.iter().map(through).collect();
+        let unexpected: [f32; SIZE] = std::array::from_fn(|to| {
+            let received: f32 = each
+                .iter()
+                .zip(open)
+                .map(|(one, open)| open * one[to])
+                .sum();
+            f32::from(released[to]) - 1.0 / (1.0 + (-received).exp())
+        });
+        each.iter()
+            .map(|one| one.iter().zip(&unexpected).map(|(a, b)| a * b).sum())
+            .collect()
     }
 
     /// Nothing changes these links: they have nothing to remember either.
@@ -357,6 +395,24 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(99);
         let acts = (0..2_000).filter(|_| nerves.act(&one_side(), &mut rng)[compound]);
         acts.count() as f32 / 2_000.0
+    }
+
+    #[test]
+    fn a_voice_that_pushed_to_what_was_done_swayed_it() {
+        // The first compound excites the first and holds back the second.
+        let mut links = [[0.0; SIZE]; SIZE];
+        links[0][0] = 4.0;
+        links[0][1] = -4.0;
+        let nerves = Nerves::inborn(PLASTICITY, vec![links]);
+        let voice = |loud: f32| std::array::from_fn(|i| if i == 0 { loud } else { 0.0 });
+        let voices = [voice(1.0), voice(0.0)];
+        let did = |first: bool| std::array::from_fn(|i| (i == 0) == first && i < 2);
+        let agreed = nerves.swayed(&voices, &[1.0, 1.0], &did(true));
+        let resisted = nerves.swayed(&voices, &[1.0, 1.0], &did(false));
+        assert!(agreed[0] > 0.0 && resisted[0] < 0.0);
+        assert_eq!([agreed[1], resisted[1]], [0.0, 0.0]);
+        // One hardly heard did not make it expected: it would have swayed more.
+        assert!(nerves.swayed(&voices, &[0.1, 1.0], &did(true))[0] > agreed[0]);
     }
 
     #[test]
