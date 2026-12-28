@@ -76,8 +76,8 @@ fn worths(groups: &[(Bodies, World, u64)], lives: usize) -> Vec<Vec<f32>> {
         .collect()
 }
 
-/// Set by hand again, for a short life where cells cost: found by the review of this experiment, with about as many
-/// lives as a lineage.
+/// Set by hand again, for a short life where cells cost: found by the review of this experiment, with one and a
+/// half times the lives of a lineage.
 fn adapted(world: World) -> Genes {
     let mut values = Genes::by_hand(false).values();
     match world {

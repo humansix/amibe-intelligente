@@ -56,7 +56,7 @@ impl Genes {
         Self::of([
             4.0,
             4.0,
-            // More are never made: there are 4 kinds of moments.
+            // More than 5 are never made with these settings: there are 4 kinds of moments.
             GENES[2].2,
             if versions { TURNS.most as f32 } else { 1.0 },
             LEGS.rate,
@@ -512,6 +512,17 @@ mod tests {
                 assert!(parents.iter().any(|parent| parent.0[i] == *gene));
             }
         }
+    }
+
+    #[test]
+    fn a_child_has_genes_of_both_parents() {
+        let of = |gene: f32| Genes([gene; GENES.len()]);
+        let mut species = Species::founded(20, 2, 0.0, 3);
+        species.bodies = (0..20).map(|i| of(i as f32 / 20.0)).collect();
+        let worths: Vec<f32> = (0..20).map(|i| i as f32).collect();
+        species.reproduce(&worths);
+        let mixed = |child: &Genes| child.0.contains(&0.95) && child.0.contains(&0.9);
+        assert!(species.bodies.iter().any(mixed));
     }
 
     #[test]

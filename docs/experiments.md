@@ -3295,7 +3295,7 @@ Compared with:
 - **genes drawn at random**, those of the first generation;
 - **parents at random**: the same births and mutations, whatever lives were worth;
 - **set by hand**: the settings of the experiments before, with versions or not. They were tuned for lives 3 to 6.5 times longer, and with nothing to pay for cells;
-- **by hand again**: one body for each world, found by a review of this experiment for these short lives and costs. It took about 1,900 lives per world, a little more than a lineage. For the calm world, one mouth instead of four. For the restless one, four settings of learning changed;
+- **by hand again**: one body for each world, found by a review of this experiment for these short lives and costs. It took about 2,400 lives per world, one and a half times a lineage. For the calm world, one mouth instead of four. For the restless one, four settings of learning changed;
 - **a random search** with as many lives as a lineage, 1,600: 640 bodies live once, the best 160 twice, the best 40 8 times and the best 10 32 times. The best 8 are kept, and the first of them is also judged alone, next to the first parent of each lineage;
 - those that **evolved in the other world**;
 - the evolved bodies **unable to learn**, or with only their structure or only their learning, the rest being set by hand.
@@ -3308,11 +3308,11 @@ Margins are over lineages, not over bodies (Student's). Lineages of the same ran
 
 **How it was set.** Mutations of 4%, 8% and 15% were tried on one practice lineage per world, and 4% did best. After the review, four ways of spending the same lives were tried on 3 lineages per world (smaller mutations, fewer bodies that live more, fewer parents): no difference stood out, and the first way was kept.
 
-**What a review changed before the official run.** The bodies set by hand and the random search were too easy to beat: both were made stronger. Two thirds of the values of one gene, the number of memories, did nothing: they were removed. Bodies unable to learn still forgot a little.
+**What a review changed before the official run.** The bodies set by hand and the random search were too easy to beat: both were made stronger. Above 5, the number of memories changed nothing around the settings made by hand: its highest value went from 12 to 6. Bodies unable to learn still forgot a little.
 
 ### Predictions
 
-Written before the official seeds, from a rehearsal (4 lineages per world, seeds 931000 to 931003, before these changes), the trials after them (3 lineages, from 933000) and the review (3 lineages, from 940000). There was no full rehearsal of the final version. Worth is in foods per 1,000 steps, less what the body burns; all are about means over 8 lineages.
+Written before the official seeds, from a rehearsal (4 lineages per world, seeds 931000 to 931003, before these changes), the trials after them (3 lineages, from 933000) and the review (3 lineages, from 940000). There was no full rehearsal of the final version, only one lineage per world (seed 934000) to check that it ran. Worth is in foods per 1,000 steps, less what the body burns; all are about means over 8 lineages.
 
 1. Lineages end at least 4.5 above genes drawn at random in the calm world, and at least 3.5 in the restless one. With parents at random, they end within 1.5 of them.
 2. They do better than the random search: by at least 1 in the calm world and 0.5 in the restless one. First against first, the difference is under 2 either way in the calm world, and above 0 in the restless one.
@@ -3375,7 +3375,7 @@ How much more lineages are worth in the world where they evolved, lineage by lin
 | Lineages from the other world | +1.10 ±1.22 | +0.36 ±0.71 |
 | First against first: the random search | +2.25 ±1.23 | +0.49 ±1.09 |
 
-**Predictions 1, 3, 4, 5, 6 and 7 hold; 2 holds but for one part.** First against first in the calm world, lineages are 2.25 ahead of the random search, and I had said less than 2. Predictions 6 and 7 hold on the means only: their margins include 0.
+**Predictions 1, 3, 4, 5, 6 and 7 hold; 2 holds but for one part.** First against first in the calm world, lineages are 2.25 ahead of the random search, and I had said less than 2. Four hold on the means only, as their margins reach further: 4 in the calm world (0.69 ±1.49, for at least 0.5), the restless part of first against first in 2 (0.49 ±1.09), 6, and 7 by a hair (0.11 ±0.30, for at least 0.1).
 
 What this shows:
 
@@ -3386,15 +3386,15 @@ What this shows:
 
 What does not go as hoped:
 
-- **A body set by hand for these lives does as well or better.** It is ahead by 1.0 ±0.5 in the restless world. In the calm one it is ahead by 0.7 ±1.5, which is not settled. Lineages stop getting better before they find it.
-- **In the calm world, the learning that lineages found is no better than mine**: with their structure, bodies are worth 4.8 with their learning and 5.6 with the one set by hand.
+- **A body set by hand for these lives does as well or better.** It is ahead by 1.0 ±0.5 in the restless world. In the calm one it is ahead by 0.7 ±1.5, which is not settled; on new lands, with the same lineages, the review found 0.9 ±0.4. After about 10 generations lineages gain little: 0.4 ±0.6 and 0.4 ±0.3.
+- **In the calm world, it is not shown that the learning that lineages found is better than mine**: with their structure, bodies are worth 4.8 with theirs and 5.6 with mine, 0.7 ±1.2 apart, and the order reverses on other lands (5.1 and 4.8, in the review). In the restless world theirs gives 2.2 and mine 1.2 (margin of the difference not computed).
 - **It is not shown that lineages fit their own world.** They do better there than those from the other, by 1.1 ±1.2 and 0.4 ±0.7: neither excludes 0. No gene differs clearly between the two worlds.
 
 ### What this does not show
 
-- That heredity as such is needed. In the review, a simple climb from one body, changed a little at a time with as many lives, did about as well in the calm world (4.3, against 4.3 for the first of each lineage, 3 lineages) and less well in the restless one (1.6, against 2.9).
+- That heredity as such is needed. In the review, a simple climb from the best of 100 bodies drawn at random, changed a little at a time with as many lives in all, did about as well in the calm world (4.3, against 4.3 for the first of each lineage, 3 lineages) and less well in the restless one (1.6, against 2.9).
 - That genes invent anything: I chose which 13 genes exist and their bounds. They set numbers of cells, not new kinds of cells or senses.
-- That versions of a meaning help in such short lives: the review found no gain from them, and genes do not agree on how many to have.
+- That versions of a meaning help in such short lives: the review found no clear gain from them, and genes do not agree on how many to have.
 - That it would work among mortals: nobody dies, and exactly 8 of 32 reproduce.
 - That these lineages are good at long lives: they were selected on 40,000 steps.
 
