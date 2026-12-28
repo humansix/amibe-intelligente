@@ -3431,7 +3431,7 @@ This is not about understanding a text. A reader only says, before each letter, 
 
 **The body** keeps memories of the contexts it meets, as the one of experiment 30 does of what it smells. Each memory belongs to the last letter read, and is made of the letter before and of a fading trace of those before it. When a context is unlike all memories of its letter, a new one is made, up to 64 per letter, starting from what the nearest one knows. The 3 nearest memories give the odds, through links from the context to each letter that may come; each of these corrects its links by its own error.
 
-**The body that sorts** is the same, but also follows how often each letter came lately, over about the last 1,000 letters. When this stays unlike all kinds of text it knows, and has settled, it makes a new kind, with a set of memories that starts as a copy of those it was using. It then uses the set of the kind nearest to what it reads. It is not told how many kinds there are (at most 4), nor when the text changes. As in [experiment 28](#28-can-a-body-find-by-itself-which-kind-of-moment-it-is), the way to sort is given; which kinds exist is found.
+**The body that sorts** is the same, but also follows how often each letter came lately, over about the last 1,000 letters. When this stays unlike all kinds of text it knows, and has settled, it makes a new kind, with a set of memories that starts as a copy of those it was using. It then uses the set of the kind nearest to what it reads. It is not told how many kinds there are (at most 4), nor when the text changes. As in [experiment 28](#28-can-a-body-find-by-itself-which-situation-it-is-in), the way to sort is given; which kinds exist is found.
 
 Compared with:
 
