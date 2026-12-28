@@ -2907,7 +2907,7 @@ What this shows:
 - **A body can notice by itself that part of its world has changed**, from nothing but what it eats, and forget what no longer holds there. It gains 3.2 to 4.5 over a body that never doubts.
 - **What matters is to forget only what changed.** Where one or two moments change, a body that doubts all of them together gains nothing clear. Where one changes, forgetting all choices by hand is worse than forgetting nothing. Where all change, the two ways to doubt are not told apart.
 - **What cells can do is to be kept**: starting over is by far the worst.
-- **Faster forgetting does not explain it.** The reviewer tried it on other seeds, 2 to 8 times faster all along: it gained at most 0.1 where one moment changes, against 3.7 for doubt.
+- **Faster forgetting does not explain it.** The reviewer tried it on other seeds (863000 to 863023). Where one moment changes, forgetting twice as fast all along gained nothing, 4 and 8 times as fast lost 1.8 and 11.1, against a gain of 3.7 for doubt.
 
 What does not go as hoped:
 

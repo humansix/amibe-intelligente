@@ -1296,6 +1296,14 @@ mod tests {
     }
 
     #[test]
+    #[should_panic(expected = "already changed")]
+    fn foods_that_changed_once_for_all_cannot_be_upset() {
+        let mut living = body().born(&shore(), 3);
+        living.happens(Event::Change);
+        living.upset(1, &mut Dice::seed_from_u64(1));
+    }
+
+    #[test]
     fn who_is_sure_forgets_nothing() {
         let mut one = Attention::new(HEEDS);
         let before = one.clone();
