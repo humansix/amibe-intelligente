@@ -2854,3 +2854,57 @@ Written after a rehearsal on other seeds (862000 to 862031) that showed much the
 5. Doubting all moments together does worse than doubting the one that fails when one changes, by at least 3.
 6. Forgetting acts as well is by far the worst: under 6 in all worlds that change.
 7. Never tried: when two moments change, doubting the moment that fails gains at least 2, and does at least as well as forgetting all choices by hand.
+
+### Results
+
+32 lives per row, seeds 400000 to 400031. Foods held well per 1,000 steps, with 95% margins, in all the steps after the first change (or where it would have been):
+
+| | Nothing changes | One moment changes | Two change | All change |
+|---|---|---|---|---|
+| Never doubts | 28.4 ±0.4 | 22.0 ±0.7 | 17.2 ±0.6 | 12.6 ±0.5 |
+| **Doubts the moment that fails** | 27.7 ±0.5 | 25.4 ±0.6 | 21.5 ±0.6 | 16.0 ±0.6 |
+| Doubts all moments together | 26.2 ±1.2 | 19.4 ±0.9 | 17.1 ±0.8 | 15.5 ±0.7 |
+| By hand: whom to listen to, where it changed | – | 26.3 ±0.6 | 24.2 ±0.5 | 18.1 ±0.7 |
+| By hand: whom to listen to, everywhere | – | 17.8 ±0.7 | 18.5 ±1.0 | 18.1 ±0.7 |
+| By hand: all, acts as well | – | 5.0 ±0.7 | 3.5 ±0.5 | 4.0 ±0.7 |
+
+In the first 10,000 steps after each change:
+
+| | Nothing changes | One moment changes | Two change | All change |
+|---|---|---|---|---|
+| Never doubts | 28.2 ±0.5 | 20.4 ±0.8 | 13.6 ±0.8 | 4.6 ±0.2 |
+| **Doubts the moment that fails** | 27.4 ±0.5 | 22.4 ±0.7 | 16.3 ±0.6 | 6.7 ±0.4 |
+| Doubts all moments together | 25.7 ±1.4 | 16.5 ±1.3 | 12.4 ±0.8 | 7.9 ±0.8 |
+| By hand: whom to listen to, where it changed | – | 24.7 ±0.6 | 19.9 ±0.7 | 10.3 ±0.9 |
+| By hand: whom to listen to, everywhere | – | 10.7 ±0.9 | 11.3 ±1.1 | 10.3 ±0.9 |
+| By hand: all, acts as well | – | 1.5 ±0.3 | 1.1 ±0.2 | 1.3 ±0.2 |
+
+While learning, before any change, a body that never doubts gets 17.2 ±1.6, one that doubts the moment that fails 15.6 ±2.1, one that doubts all of them together 12.6 ±2.5.
+
+**All seven predictions hold**, also the one never tried.
+
+What this shows:
+
+- **A body can notice by itself that part of its world has changed**, from nothing but what it eats, and forget what no longer holds there. It gains 3.4 to 4.3 over a body that never doubts.
+- **What matters is to forget little**: only the moments that fail, and whom to listen to, not what to do. If one moment changes, forgetting all choices is worse than forgetting nothing, and starting over is far worse.
+- **Doubting costs little when nothing changes**: 0.7.
+
+What does not go as hoped:
+
+- **It is slower than being told.** Forgetting by hand at the right step and in the right moments stays 0.9 to 2.7 better: doubt first has to see several failures.
+- **It never gets back in 40,000 steps all it had** when all moments change.
+- **It may slow the first learning a little**: 15.6 against 17.2, within the margins.
+
+### What this does not show
+
+- That the body feels which moment it is by itself: this is given, and doubt relies on it.
+- That it invents doubt: the rule, and that choices rather than acts are to be doubted, are given. In a land where acts lose their meaning it would forget the wrong part.
+- That it would cope with a slow change, or with foods that become rare without anything else changing: it would then doubt for nothing.
+
+### Run it again
+
+About 3 minutes on 18 cores. It writes `target/doubt.html`.
+
+```sh
+cargo run --release --example doubt
+```

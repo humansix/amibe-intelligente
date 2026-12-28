@@ -48,6 +48,7 @@ cargo run --release --example listening        # can cells learn to talk, and wh
 cargo run --release --example jobs             # can cells with different jobs each learn whom to listen to? (4 min, see target/jobs.html)
 cargo run --release --example wake             # what is a learned body worth once saved and woken up elsewhere? (10 s, see target/wake.html)
 cargo run --release --example wake -- live     # one body whose life goes on at each run
+cargo run --release --example doubt            # can a body notice by itself that its world has changed? (3 min, see target/doubt.html)
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test
@@ -134,6 +135,8 @@ cargo test
   choice and 33.5 if each is told. Learning by rote gets 23.8 with 29 times more links, or about 22 if it forgets enough to recover, much more slowly, when all changes. When all mouths die, legs can become mouths, but newborns learn it faster: what they had learned to do seems to slow them down.
 - **Waking up**: a learned body can be saved at any step and goes on exactly as if it had never stopped. Woken up on another land where the same things feed, it does as well at once (27.7 foods in the first 4,000
   steps, 1.5 for a newborn). If all has other meanings there, it still gets 4.8 more than a newborn over 80,000 steps, and 7.3 more if it forgets whom it listened to: what cells can do is worth something everywhere, their choices are not.
+- **Doubt**: a body that compares what each moment brings lately to what it usually does notices by itself that it has changed, and forgets whom it listened to in that moment only. When one moment of
+  four changes it gets 25.4 foods, against 22.0 if it never doubts, 17.8 if it is made to forget all its choices, and 5.0 if it starts over. It costs 0.7 when nothing changes.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments
