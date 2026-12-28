@@ -771,30 +771,39 @@ mod tests {
     fn influence_may_learn_from_rewards_or_from_surprises_alone() {
         let mut sway = [0.0; SENSES];
         sway[3] = 1.0;
-        for (rewards, learns) in [(true, true), (false, false)] {
+        // What is taught by a meal of 1 with a surprise of 0.5.
+        for (rewards, taught) in [(true, 1.5), (false, 0.5)] {
             let mut one = Attention::new(Heed { rewards, ..HEEDS });
             one.remember(2, &[[0.0; SIZE]; SENSES], &sway);
-            one.reward(1.0, 0.0);
-            assert_eq!(one.swayed.links[2][3] > 0.0, learns);
+            let remembered = one.swayed.traces[2][3];
+            one.reward(1.0, 0.5);
+            let expected = HEEDS.swayed * taught * remembered;
+            assert!((one.swayed.links[2][3] - expected).abs() < 1e-5);
         }
     }
 
     #[test]
-    fn mouths_also_teach_the_shared_choice() {
-        // Legs that go anywhere are swayed by nothing: without loudness, only mouths can teach.
+    fn legs_and_mouths_teach_the_shared_choice() {
+        // Cells without links are swayed by nothing: without loudness, only the others can teach.
         let lost = Plasticity {
             rate: 0.0,
             newborn: 0.0,
             ..LEGS
         };
-        let shared = Body {
-            acts: [lost, MOUTHS],
-            ..hearing(Hears::Shared(Heed { loud: 0.0, ..HEEDS }))
-        };
-        let mut taught = false;
-        shared.live(&shore(), 1, (2, 5_000), |scene| {
-            taught |= scene.open[0].iter().any(|open| *open < 1.0);
-        });
-        assert!(taught);
+        for (acts, teaches) in [
+            ([lost, MOUTHS], true),
+            ([LEGS, lost], true),
+            ([lost; 2], false),
+        ] {
+            let shared = Body {
+                acts,
+                ..hearing(Hears::Shared(Heed { loud: 0.0, ..HEEDS }))
+            };
+            let mut taught = false;
+            shared.live(&shore(), 1, (2, 5_000), |scene| {
+                taught |= scene.open[0].iter().any(|open| *open < 1.0);
+            });
+            assert_eq!(taught, teaches);
+        }
     }
 }

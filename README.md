@@ -129,7 +129,7 @@ cargo test
   learning to talk costs more (about 9 meals) than several cells that push bring (about 6).
 - **Jobs**: legs push a body and mouths hold what it reaches; each needs to listen to other cells, and nothing tells them so. Each cell learns it by the same
   rule: it listens more to what was loud before a reward, and to what pushed it to act before a good surprise. At the end they get 27.6 foods, against 15.8 if the whole body shares one
-  choice and 33.5 if each is told. Learning by rote gets 23.8 with 29 times more links, and recovers much more slowly when all changes. When all mouths die, legs can become mouths, but newborns learn it faster: what was learned to do slows them down.
+  choice and 33.5 if each is told. Learning by rote gets 23.8 with 29 times more links, or about 22 if it forgets enough to recover, much more slowly, when all changes. When all mouths die, legs can become mouths, but newborns learn it faster: what they had learned to do seems to slow them down.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments

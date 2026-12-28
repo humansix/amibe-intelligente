@@ -2722,12 +2722,12 @@ What this shows:
 - **To have a choice of one's own is what counts here**: 27.6 at the end, against 15.8 with one choice for all. It even ends higher than a body told the two right senses, but the same for all (24.8): each job gains by not hearing what serves the other.
 - **It takes both rules.** Loudness finds what is good for the body, and cannot tell a leg from a mouth. Influence can, but alone it hardly starts, probably because a body that seldom eats has few good surprises.
 - **It learns again when all changes**, from 5.5 to 25.3. Learning by rote stays about 4 lower as long as nothing changes (23.8), with 29 times more links, and
-  recovers much more slowly: 100,000 steps or more, if it forgets enough, against about 50,000.
+  comes back much more slowly to what it got in periods 4 and 5: about 100,000 steps, and only with the setting that forgets more, against about 50,000.
 - **A cell can change job.** After all mouths die, legs that become mouths bring the body from 7.7 back to 18.9, and to 27.6 if it lives longer: all that it had.
 
 What does not go as hoped:
 
-- **What a cell has learned slows it down in its new job.** Newborns learn faster: 24.5 against 18.9 after 80,000 steps, and 27.0 against 20.9 with 8 + 8. After 160,000 steps they are alike. What it had learned to do
+- **What a cell has learned slows it down in its new job.** Newborns learn faster: 24.5 against 18.9 after 80,000 steps, and 27.0 against 20.9 with 8 + 8. After 160,000 steps they are alike (tried with 4 + 4 only). What it had learned to do
   seems to blame more than whom it listened to: new acts are enough to do about as well as newborns (23.9), a new choice is not (19.1). If told whom to listen to, old acts cost nothing.
 - **Mouths choose badly**: only 58% listen more to the tongue than to the nose. Once foods are held well there are few surprises left, which may be why they stop there. The body stays 6 below one that is told.
 - **It is slow**: about 100,000 steps to reach its best, against about 30,000 for a body that is told.
