@@ -16,11 +16,16 @@ pub struct Turns {
     pub trial: u32,
     /// Steps in a row under that share before it is given up.
     pub patience: u32,
-    /// Steps after which a new version that does worse than another lets it be tried again. Doubles each time.
+    /// Steps after which a version that does much worse than another lets it be tried again. Doubles each time it
+    /// was for nothing, up to [`LONGEST`] times as many.
     pub again: u32,
     /// How many versions of a situation there may be.
     pub most: usize,
+    /// Old versions are taken up again. Otherwise a new one is opened each time.
+    pub reuses: bool,
 }
+
+const LONGEST: u32 = 4;
 
 /// The best of those tried on practice seeds.
 pub const TURNS: Turns = Turns {
@@ -31,6 +36,7 @@ pub const TURNS: Turns = Turns {
     patience: 200,
     again: 3_000,
     most: 3,
+    reuses: true,
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -53,6 +59,8 @@ struct Situation {
     failed: Vec<usize>,
     /// The version to go back to if this one, tried again, still fails.
     back: Option<usize>,
+    /// Versions tried again for nothing since one last worked.
+    retried: Vec<usize>,
     again: u32,
 }
 
@@ -86,6 +94,7 @@ impl Versions {
                 failing: 0,
                 failed: Vec::new(),
                 back: None,
+                retried: Vec::new(),
                 again: self.p.again,
             });
             self.places += 1;
@@ -113,19 +122,25 @@ impl Versions {
             return;
         }
         one.failing = 0;
-        one.failed.clear();
-        one.back = None;
-        one.versions[one.now].usual += p.usual * (one.lately - usual);
-        let best = one.best(&[one.now]);
-        if let Some(other) = best
-            && one.since >= one.again
-            && one.lately < p.under * one.versions[other].usual
-        {
-            one.again *= 2;
-            let now = one.now;
-            one.calls(other);
-            one.back = Some(now);
+        if one.back.take().is_some() || !one.failed.is_empty() {
+            // Taken up, and it works.
+            one.failed.clear();
+            one.retried.clear();
+            one.again = p.again;
         }
+        one.versions[one.now].usual += p.usual * (one.lately - usual);
+        if p.reuses && one.since >= one.again {
+            one.tries_again(p);
+        }
+    }
+
+    /// Which places are of no use for now: those of versions that were put aside.
+    pub fn aside(&self) -> Vec<bool> {
+        let mut aside = vec![true; self.places];
+        for one in &self.situations {
+            aside[one.versions[one.now].place] = false;
+        }
+        aside
     }
 }
 
@@ -138,12 +153,33 @@ impl Situation {
             .max_by(|a, b| usual(a).total_cmp(&usual(b)))
     }
 
+    /// Calls up a version that usually brought much more than this one does, each in turn.
+    fn tries_again(&mut self, p: Turns) {
+        let worth = |one: &Self, but: &[usize]| {
+            let other = one.best(but)?;
+            (one.lately < p.under * one.versions[other].usual).then_some(other)
+        };
+        let mut but = self.retried.clone();
+        but.push(self.now);
+        let other = worth(self, &but).or_else(|| {
+            self.retried.clear();
+            worth(self, &[self.now])
+        });
+        let Some(other) = other else { return };
+        self.retried.push(other);
+        self.again = (2 * self.again).min(LONGEST * p.again);
+        let now = self.now;
+        self.calls(other);
+        self.back = Some(now);
+    }
+
     fn gives_up(&mut self, p: Turns, places: &mut usize) {
         if let Some(back) = self.back.take() {
             return self.calls(back);
         }
         self.failed.push(self.now);
-        if let Some(other) = self.best(&self.failed) {
+        let known = self.best(&self.failed).filter(|_| p.reuses);
+        if let Some(other) = known {
             self.calls(other);
         } else if self.versions.len() < p.most {
             self.versions.push(Version {
@@ -152,6 +188,7 @@ impl Situation {
             });
             *places += 1;
             self.again = p.again;
+            self.retried.clear();
             self.calls(self.versions.len() - 1);
         } else {
             // No room: it learns again over what it has.
@@ -254,5 +291,106 @@ mod tests {
         feeds(&mut one, 0, 9, 2_000);
         assert_eq!(one.places, 1);
         assert!(one.situations[0].versions[0].usual < before / 3.0);
+    }
+
+    /// Three versions, places 0 to 2, learned one after the other.
+    fn three() -> Versions {
+        let mut one = Versions::new(TURNS);
+        for place in 0..3 {
+            assert_eq!(feeds(&mut one, 0, place, 12_000), place);
+        }
+        one
+    }
+
+    #[test]
+    fn no_version_is_lost_after_a_spell_when_nothing_feeds() {
+        for spell in [600, 1_500, 3_000, 8_000, 60_000] {
+            for place in 0..3 {
+                let mut one = three();
+                feeds(&mut one, 0, 9, spell);
+                // Two others may be tried before it, each after the longest wait.
+                let longest = 3 * (LONGEST * TURNS.again + 2_000) as usize;
+                assert_eq!(feeds(&mut one, 0, place, longest), place, "{spell}");
+                assert_eq!(one.places, 3);
+            }
+        }
+    }
+
+    #[test]
+    fn the_one_that_usually_brings_the_most_is_tried_first() {
+        let mut one = three();
+        for (version, usual) in [(0, 0.02), (1, 0.03), (2, 0.04)] {
+            one.situations[0].versions[version].usual = usual;
+        }
+        let mut met = vec![one.place(0)];
+        for _ in 0..2_500 {
+            one.brings(0, 0.0);
+            if met.last() != Some(&one.place(0)) {
+                met.push(one.place(0));
+            }
+        }
+        assert_eq!(met, [2, 1, 0]);
+    }
+
+    #[test]
+    fn a_version_is_given_time_before_it_is_judged() {
+        let mut one = three();
+        let mut steps = 0;
+        while one.place(0) == 2 {
+            one.brings(0, 0.0);
+        }
+        let second = one.place(0);
+        while one.place(0) == second {
+            one.brings(0, 0.0);
+            steps += 1;
+        }
+        assert_eq!(steps, TURNS.trial + TURNS.patience - 1);
+    }
+
+    #[test]
+    fn one_tried_again_for_nothing_leaves_the_place_to_the_one_that_was_there() {
+        let mut one = three();
+        // Brings a little, much less than the others did.
+        for (version, usual) in [(0, 0.04), (1, 0.03), (2, 0.004)] {
+            one.situations[0].versions[version].usual = usual;
+        }
+        let mut met = vec![one.place(0)];
+        for step in 0..60_000 {
+            let fed = one.place(0) == 2 && step % 200 == 0;
+            one.brings(0, if fed { 1.0 } else { 0.0 });
+            if met.last() != Some(&one.place(0)) {
+                met.push(one.place(0));
+            }
+        }
+        assert_eq!(met[..5], [2, 0, 2, 1, 2]);
+        assert_eq!(one.situations[0].again, LONGEST * TURNS.again);
+        // It works again: the next trouble is met without delay.
+        feeds(&mut one, 0, 0, 40_000);
+        assert_eq!(one.place(0), 0);
+        assert_eq!(one.situations[0].again, TURNS.again);
+    }
+
+    #[test]
+    fn the_places_put_aside_are_those_not_in_use() {
+        let mut one = three();
+        one.place(1);
+        assert_eq!(one.aside(), [true, true, false, false]);
+        feeds(&mut one, 0, 0, 3_000);
+        assert_eq!(one.aside(), [false, true, true, false]);
+    }
+
+    #[test]
+    fn without_reuse_it_always_opens_another() {
+        let mut one = Versions::new(Turns {
+            reuses: false,
+            most: usize::MAX,
+            ..TURNS
+        });
+        feeds(&mut one, 0, 0, 10_000);
+        assert_eq!(feeds(&mut one, 0, 1, 10_000), 1);
+        for _ in 0..3_000 {
+            one.brings(0, 0.0);
+        }
+        assert!(one.place(0) > 1);
     }
 }

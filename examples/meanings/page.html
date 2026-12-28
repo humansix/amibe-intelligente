@@ -60,18 +60,18 @@ th { font-weight: 500; color: var(--soft); } td.group { font-weight: 600; paddin
 </main>
 <script>
 const D = /* data */ null;
-const ROWS = ["never doubts", "wipes out", "keeps versions", "told all"];
-const COLORS = ["--learning", "--genes", "--both", "--soft"];
+const ROWS = ["never doubts", "wipes out", "always afresh", "lets them fade", "keeps versions", "told all"];
+const COLORS = ["--learning", "--genes", "--attention", "--food", "--both", "--soft"];
 const T = {
   en: { other: "Français", title: "Learning a new meaning without losing the old one",
     about: "Each body learns for 100,000 steps. Then what feeds in some situations changes, though they smell the same. 40,000 steps later the old meaning is back, then the new one, then the old one. Nothing tells the body. One wipes out what it knew when it fails. The other puts it aside, and takes it up again if it works again.",
     worlds: ["Nothing turns", "Two situations of four turn", "All situations turn"], axis: "Foods held well per 1,000 steps, by thousands of steps of life. Dashed lines: new meaning, old, new, old.",
-    rows: ["Never doubts", "Wipes out when it doubts", "Keeps several versions", "Told all"],
+    rows: ["Never doubts", "Wipes out when it doubts", "Always starts afresh", "Keeps versions that fade", "Keeps versions intact", "Told all"],
     head: ["Per 1,000 steps", "New meaning", "Old one back", "New one back", "Old one back", "More than wiping out"], step: "Thousands of steps" },
   fr: { other: "English", title: "Apprendre un nouveau sens sans perdre l'ancien",
     about: "Chaque corps apprend pendant 100 000 pas. Puis ce qui nourrit dans certaines situations change, alors qu'elles sentent toujours pareil. 40 000 pas plus tard, l'ancien sens revient, puis le nouveau, puis l'ancien. Rien ne prévient le corps. L'un efface ce qu'il savait quand cela échoue. L'autre le met de côté, et le reprend si cela remarche.",
     worlds: ["Rien ne change", "Deux situations sur quatre changent", "Toutes les situations changent"], axis: "Nourritures bien tenues pour 1 000 pas, par milliers de pas de vie. Traits pointillés : nouveau sens, ancien, nouveau, ancien.",
-    rows: ["Ne doute jamais", "Efface quand il doute", "Garde plusieurs versions", "On lui dit tout"],
+    rows: ["Ne doute jamais", "Efface quand il doute", "Repart toujours de zéro", "Garde des versions qui s'effacent", "Garde des versions intactes", "On lui dit tout"],
     head: ["Pour 1 000 pas", "Nouveau sens", "L'ancien revient", "Le nouveau revient", "L'ancien revient", "De plus qu'en effaçant"], step: "Milliers de pas" },
 };
 const PICK = [1, 2, 3, 4, 6];
@@ -100,7 +100,7 @@ function draw(canvas, world, over) {
   for (let v = 0; v <= max; v += 5) { c.beginPath(); c.moveTo(left, Y(v)); c.lineTo(w - 16, Y(v)); c.stroke(); c.textAlign = "right"; c.fillText(v, left - 6, Y(v) + 4); }
   c.textAlign = "center"; for (let p = 1; p < N; p += w < 600 ? 6 : 2) c.fillText(10 * (p + 1), X(p), h - 5);
   if (world) { c.setLineDash([4, 4]); c.strokeStyle = css("--soft"); for (let p = 9.5; p < N - 1; p += 4) { c.beginPath(); c.moveTo(X(p), top); c.lineTo(X(p), bottom); c.stroke(); } c.setLineDash([]); }
-  rows.forEach(r => { c.strokeStyle = css(COLORS[index(r)]); c.lineWidth = index(r) === 2 ? 3 : 1.5; c.beginPath(); r.curve.forEach((v, p) => p ? c.lineTo(X(p), Y(v)) : c.moveTo(X(p), Y(v))); c.stroke(); });
+  rows.forEach(r => { c.strokeStyle = css(COLORS[index(r)]); c.lineWidth = index(r) === 4 ? 3 : 1.5; c.beginPath(); r.curve.forEach((v, p) => p ? c.lineTo(X(p), Y(v)) : c.moveTo(X(p), Y(v))); c.stroke(); });
   const tip = canvas.nextElementSibling; tip.hidden = over === null;
   if (over !== null) {
     c.strokeStyle = css("--soft"); c.lineWidth = 1; c.beginPath(); c.moveTo(X(over), top); c.lineTo(X(over), bottom); c.stroke();

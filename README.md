@@ -11,7 +11,7 @@ Details: [architecture](docs/architecture.md), [biology](docs/biological-inspira
 This is a research notebook more than a tool: 29 small experiments, each with a question, controls, results and what it does not show, most with predictions written beforehand. Predictions that failed and mistakes found in review are kept.
 
 - **What it does**: bodies of a few cells learn within one life where to push, how to hold what they reach, and whom to listen to, from what they eat. They can notice that part of their world has changed, be saved, and be woken up elsewhere. Lineages pass on genes.
-- **What is given**: the senses, the few basic acts, the learning rules and their settings, which cells push and which hold, and, but in the last experiment, which kind of moment it is. The recent experiments list it. The aim is to give less and less.
+- **What is given**: the senses, the few basic acts, the learning rules and their settings, which cells push and which hold, and, but in the last two experiments, which kind of moment it is. The recent experiments list it. The aim is to give less and less.
 - **What it is not**: it does not handle language or images, and is nowhere near a large language model. Its worlds are tiny.
 - **What is not claimed**: that its parts are new. Learning from local rewards, gates of attention and evolved networks have a long history, and no survey of it was made here.
 

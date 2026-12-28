@@ -7,8 +7,9 @@ use amibe_intelligente::gestures::shore;
 use amibe_intelligente::jobs::{Body, DOUBTS, Doubt, HEEDS, Hears, Heed, body};
 use amibe_intelligente::lab::in_parallel;
 use amibe_intelligente::situations::FINDS;
-use amibe_intelligente::versions::TURNS;
+use amibe_intelligente::versions::{TURNS, Turns};
 use rand::SeedableRng;
+use std::collections::HashSet;
 
 /// Steps between two points of the curves.
 const PERIOD: usize = 10_000;
@@ -23,6 +24,7 @@ struct Life {
     held: Vec<f32>,
     /// The same in the moments whose meaning never turns, in the first period after each turn.
     steady: f32,
+    /// Sets of choices used at least once.
     places: f32,
 }
 
@@ -40,7 +42,12 @@ fn live(body: Body, moments: usize, seed: u64) -> Life {
     let mut living = body.born(&shore(), seed);
     // Drawn apart, so that the same moments turn in the same way for all bodies born from this seed.
     let mut dice = Dice::seed_from_u64(seed ^ 0xd0b7);
-    let mut held = living.live((LEARNS, PERIOD), None, |_| {}).held;
+    let mut used = HashSet::new();
+    let mut held = living
+        .live((LEARNS, PERIOD), None, |scene| {
+            used.insert(scene.taken);
+        })
+        .held;
     let mut other = living.meanings();
     let which = living.upset(moments, &mut dice);
     let (mut steady, mut long) = (0, 0);
@@ -49,13 +56,17 @@ fn live(body: Body, moments: usize, seed: u64) -> Life {
             living.turns(&which, &mut other);
         }
         let told = living.live((1, PERIOD), None, |scene| {
+            used.insert(scene.taken);
             if !which.contains(&scene.moment) {
                 steady += scene.held;
                 long += 1;
             }
         });
         held.extend(told.held);
-        held.extend(living.live((LASTS - 1, PERIOD), None, |_| {}).held);
+        let told = living.live((LASTS - 1, PERIOD), None, |scene| {
+            used.insert(scene.taken);
+        });
+        held.extend(told.held);
     }
     Life {
         held: held
@@ -63,7 +74,7 @@ fn live(body: Body, moments: usize, seed: u64) -> Life {
             .map(|&held| held as f32 * 1_000.0 / PERIOD as f32)
             .collect(),
         steady: steady as f32 * 1_000.0 / long.max(1) as f32,
-        places: living.places() as f32,
+        places: used.len() as f32,
     }
 }
 
@@ -73,7 +84,7 @@ fn main() {
         args.next()
             .map_or(default, |a| a.parse().expect("a number"))
     };
-    let (first, lives) = (number(440_000), number(32));
+    let (first, lives) = (number(450_000), number(32));
     let finds = Body {
         finds: Some(FINDS),
         ..body()
@@ -93,9 +104,28 @@ fn main() {
             },
         ),
         (
+            "always afresh",
+            Body {
+                turns: Some(Turns {
+                    reuses: false,
+                    most: usize::MAX,
+                    ..TURNS
+                }),
+                ..finds
+            },
+        ),
+        (
+            "lets them fade",
+            Body {
+                turns: Some(TURNS),
+                ..finds
+            },
+        ),
+        (
             "keeps versions",
             Body {
                 turns: Some(TURNS),
+                shelves: true,
                 ..finds
             },
         ),
@@ -103,6 +133,7 @@ fn main() {
             "told all",
             Body {
                 warned: true,
+                shelves: true,
                 ..body()
             },
         ),
@@ -116,7 +147,9 @@ fn main() {
     println!(
         "after the last three turns; in all steps after them, more than one that wipes out; in moments that never"
     );
-    println!("turn, 10,000 steps after each turn. Then sets of choices.");
+    println!(
+        "turn, 10,000 steps after each turn. Then sets of choices, and later, more than versions that fade."
+    );
     let mut data = Vec::new();
     for (world, moments) in [
         ("Nothing turns", 0),
@@ -157,6 +190,12 @@ fn main() {
             );
             columns.push(lived.iter().map(|life| life.steady).collect());
             columns.push(lived.iter().map(|life| life.places).collect());
+            let gains = lived.iter().zip(&all[3]);
+            columns.push(
+                gains
+                    .map(|(one, fades)| later(one) - later(fades))
+                    .collect(),
+            );
             print!("   {name:<16}");
             let mut numbers = Vec::new();
             for values in &columns {

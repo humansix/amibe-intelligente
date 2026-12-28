@@ -3027,75 +3027,46 @@ In experiment 27 a body that doubts wipes out what fails, then learns again. In 
 
 The body, land and air of experiment 28, with 4 kinds of moments. A body learns for 100,000 steps. Then the meaning of some moments turns: another food feeds, one that never fed, and another tongue tells how to hold it. The air stays the same. After 40,000 steps the first meaning is back, then the second, then the first: four turns in all.
 
-A body that **keeps versions** follows, for each situation, what it brings lately and what it usually brings. When it brings under a quarter of the usual for 200 steps in a row, the body does not wipe out whom it listens to there: it puts that aside. It tries the other versions it has, the one that usually brings the most first, each for at least 500 steps. If all fail it opens a new one, up to 3 per situation. If a version does much worse than another usually did, the other is tried again after 3,000 steps, then after twice as long each time.
+A body that **keeps versions** follows, for each situation, what it brings lately and what it usually brings. All steps below are steps of that situation, about four times as many steps of life.
+
+- When it brings under a quarter of the usual for 200 steps in a row, the body does not wipe out whom it listens to there: it puts that aside. **What is put aside neither learns nor fades.**
+- It tries the other versions it has, the one that usually brings the most first, each for at least 500 steps. If all fail it opens a new one, up to 3 per situation. If there is no room left, it learns over the last one it tried.
+- If a version does much worse than another usually did, the others are tried again, each in turn: after 3,000 steps, then after twice as long each time it was for nothing, up to 12,000.
 
 | Given | Not given |
 |---|---|
 | The rule that puts aside, tries and opens versions, and its settings | That a meaning turned, when, in which moments, and that it came back |
 | An air for each kind of moment | Which version goes with which meaning, and whom to listen to in each |
 
-Compared with: a body that **never doubts**; one that **wipes out** when it doubts, as in experiment 27; and one that is **told all**, both the kind of moment and which of its two meanings holds, with choices apart for each. The first two find situations as well.
+Compared with:
 
-Settings were chosen on practice seeds (880000 to 881023), for the body that keeps versions (14 settings tried) and for the one that wipes out (4 tried; it now forgets three times as fast as in experiment 27).
+- a body that **never doubts**;
+- one that **wipes out** when it doubts, as in experiment 27;
+- one that **always starts afresh**: it notices in the same way, but opens a new version each time, without limit, and never takes up an old one;
+- one whose **versions fade**: what is put aside goes on being forgotten slowly, like all the rest;
+- one that is **told all**, both the kind of moment and which of its two meanings holds, with choices apart for each, kept intact as well.
+
+All but the last find situations by themselves.
+
+Settings were chosen on practice seeds (880000 to 881023), for versions that fade (14 settings tried) and for the body that wipes out (4 tried; it now forgets three times as fast as in experiment 27). None were chosen again for versions kept intact.
+
+### A first run, and what its review changed
+
+The first official run (seeds 440000 to 440031, commit c5268e7 for its predictions) had only versions that fade. Its five predictions held: once known meanings came back, such a body got 4.0 ±1.3 more than one that wipes out when all moments turned, and 2.6 ±0.9 when two did. The review found:
+
+- that versions put aside faded, to about a fifth of their strength before they served again, so that the body did not keep what it knew, as was first written here;
+- that a third version could be lost for good after a spell when nothing fed, and that the wait before trying again grew without limit;
+- that tests would not have seen a body told of the turns.
+
+All three were fixed, the control that always starts afresh comes from the review, and everything below is a second run on new seeds, with new predictions.
 
 ### Predictions
 
-Written after a rehearsal on other seeds (882000 to 882031) that showed much the same. Foods held well per 1,000 steps. "Later" is all steps after the second turn, when only known meanings come.
+Written after a rehearsal on other seeds (883000 to 883031) that showed much the same. Foods held well per 1,000 steps. "Later" is all steps after the second turn, when only known meanings come.
 
-1. When all moments turn, a body that keeps versions gets more later than one that wipes out, by at least 1.5, and the 95% margin of the difference excludes 0. When two turn, by at least 0.5, margin excluding 0 too.
-2. It does not learn a new meaning faster: in the 40,000 steps after the first turn, it gets at most 1 more than the one that wipes out, in both worlds.
-3. When all moments turn, it does better with each return: more after the fourth turn than after the second. The one that wipes out gains at most 1 between the two.
-4. It stays behind the body that is told all: later, when all moments turn, by at least 3.
-5. When nothing turns, versions cost little: later, within 1 of the one that wipes out, though it opens at least 2 sets of choices that it does not need.
-
-### Results
-
-32 lives per row, seeds 440000 to 440031. Foods held well per 1,000 steps, with 95% margins, in the 40,000 steps after each turn. "Later" is the difference with the body that wipes out, on the same lives, in all steps after the second turn.
-
-| | First turn: new meaning | Second: the old one is back | Third: the new one is back | Fourth: the old one is back | Later, than wiping out | Sets of choices |
-|---|---|---|---|---|---|---|
-| **All moments turn** | | | | | | |
-| Never doubts | 10.3 ±1.1 | 12.9 ±0.8 | 12.6 ±0.9 | 13.2 ±1.0 | -4.1 ±0.9 | 4.0 |
-| Wipes out | 16.6 ±1.4 | 16.7 ±1.2 | 17.1 ±1.2 | 17.1 ±1.1 | – | 4.0 |
-| **Keeps versions** | 15.8 ±1.2 | 20.3 ±1.3 | 20.0 ±1.1 | 22.5 ±0.9 | +4.0 ±1.3 | 9.9 |
-| Told all | 17.4 ±1.6 | 23.2 ±1.8 | 25.9 ±1.1 | 26.6 ±1.7 | +8.3 ±1.7 | 10.0 |
-| **Two moments of four turn** | | | | | | |
-| Never doubts | 16.1 ±1.1 | 19.9 ±1.6 | 18.3 ±1.0 | 20.7 ±1.2 | -2.7 ±1.1 | 4.0 |
-| Wipes out | 22.3 ±1.2 | 22.0 ±0.8 | 22.0 ±1.1 | 22.8 ±1.0 | – | 4.0 |
-| **Keeps versions** | 21.2 ±1.2 | 24.3 ±1.0 | 24.3 ±1.0 | 26.1 ±0.9 | +2.6 ±0.9 | 9.1 |
-| Told all | 23.0 ±1.4 | 27.2 ±1.0 | 27.2 ±0.7 | 27.6 ±0.7 | +5.1 ±1.0 | 9.4 |
-| **Nothing turns** | | | | | | |
-| Never doubts | 26.3 ±1.5 | 27.7 ±0.5 | 27.6 ±0.7 | 28.2 ±0.6 | +0.2 ±0.9 | 4.0 |
-| Wipes out | 26.4 ±1.1 | 27.2 ±0.8 | 27.4 ±1.0 | 28.3 ±0.8 | – | 4.0 |
-| **Keeps versions** | 27.0 ±0.6 | 27.0 ±0.8 | 27.1 ±0.5 | 27.6 ±0.7 | -0.4 ±0.8 | 8.0 |
-| Told all | 26.6 ±1.2 | 27.5 ±0.6 | 27.8 ±0.7 | 28.2 ±0.5 | +0.3 ±0.8 | 4.0 |
-
-**All five predictions hold.**
-
-What this shows:
-
-- **A body can take up again what it knew, instead of learning it once more.** When all moments turn, it gets 4.0 ±1.3 more than one that wipes out once known meanings come back. In the first 10,000 steps after each of the last three turns, it gets 12.9 ±0.9 against 8.4 ±0.6.
-- **It gets better from return to return**, while the one that wipes out stays where it was: 20.3 then 22.5 for the old meaning, against 16.7 then 17.1.
-- **What did not turn is left alone.** When two moments of four turn, it gets 27.0 ±0.9 in the two others in the 10,000 steps after each turn, as much as a body that is told all (27.1 ±0.9).
-
-What does not go as hoped:
-
-- **Coming back is not immediate.** A body told all gets 20.5 ±1.6 in the first 10,000 steps after a return, against 12.9. It takes hundreds of steps of failure to be sure, in each situation, then a trial of each version.
-- **A new meaning is not learned faster**: 15.8 against 16.6 for the one that wipes out. In the rehearsal it was even slower, 14.5 against 17.0.
-- **It opens versions for nothing**: 8 sets of choices where 4 are enough when nothing turns. Here they cost no more than can be measured in foods, but they do cost memory.
-
-### What this does not show
-
-- That it could cope with many meanings: there are two for each situation, and room for three versions.
-- That it could tell the versions apart by a sign. It only finds out by failing.
-- That what one meaning taught helps to learn the next: each version starts from nothing in whom to listen to.
-- That it learns languages. This is a small case of the same question: learn a second thing, then find the first one intact.
-- That keeping several models and calling up the one that works is new. It is an old idea, and the rule here is a simple form of it.
-
-### Run it again
-
-About 70 seconds on 18 cores. It writes `target/meanings.html`.
-
-```sh
-cargo run --release --example meanings
-```
+1. A body that keeps versions intact gets more later than one that wipes out: by at least 6 when all moments turn, and at least 3 when two do. Both 95% margins exclude 0.
+2. Keeping them intact matters: when all moments turn, it gets at least 2.5 more later than if they fade, and the margin excludes 0.
+3. Starting afresh each time is not enough: later, within 2 of wiping out in both worlds.
+4. It does not learn a new meaning faster: in the 40,000 steps after the first turn, at most 1.5 more than the one that wipes out, in both worlds.
+5. It stays behind the body that is told all: later, by 1 to 5 when all moments turn.
+6. When nothing turns, versions cost little: later, within 1 of the one that wipes out, though it uses at least 2 more sets of choices.
