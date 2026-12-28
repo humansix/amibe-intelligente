@@ -21,10 +21,15 @@ pub enum Listens {
     Each,
     /// All senses at once, each through links of its own for each moment.
     ByRote,
-    /// The right sense, given by hand.
-    Right,
+    /// All senses three times: as if they were one, each through its own links, and each through links of its
+    /// own for each moment.
+    Layers,
+    /// The right sense, given by hand. The others are let through this much.
+    Right(f32),
     /// The senses that a gate lets through, as if they were one.
     Gate(Gate),
+    /// The senses that a gate lets through, each through its own links.
+    GateEach(Gate),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -54,6 +59,8 @@ pub struct Gate {
     /// How fast it gets used to how strong each sense usually is. It compares them with each other if 0.
     pub habit: f32,
     pub opens: Opens,
+    /// What is let through at least of each sense, when it opens softly.
+    pub least: f32,
     /// Steps by which the rewards reach it later than they reach the links that push.
     pub late: usize,
 }
@@ -67,6 +74,7 @@ pub const HEED: Gate = Gate {
     knows: true,
     habit: 0.01,
     opens: Opens::Softly,
+    least: 0.0,
     late: 0,
 };
 
@@ -114,7 +122,8 @@ pub struct Scene<'a> {
     pub feeds: usize,
     /// How much each sense is let through, from 0 to 1.
     pub open: &'a [f32],
-    pub fed: bool,
+    /// Meals of this step.
+    pub fed: u32,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -131,7 +140,7 @@ pub struct Told {
 
 const STRONGEST: f32 = 8.0;
 
-/// Links from moments to senses. Senses compete: one is chosen, by chance, more often if its link is strong.
+/// Links from moments to senses. Senses compete: what counts is how strong a link is beside the others.
 struct Choice {
     p: Gate,
     links: Vec<Vec<f32>>,
@@ -178,7 +187,7 @@ impl Choice {
                 let expected = if self.p.habit > 0.0 { *usual } else { mean };
                 *trace += strong[sense] - expected;
                 *usual += self.p.habit * (strong[sense] - *usual);
-                self.open[sense] = (links[sense] - most).exp();
+                self.open[sense] = (links[sense] - most).exp().max(self.p.least);
             }
             return &self.open;
         }
@@ -267,7 +276,8 @@ impl Meadow {
             })
             .collect();
         let kinds = match listens {
-            Listens::Each | Listens::ByRote => self.senses,
+            Listens::Each | Listens::ByRote | Listens::GateEach(_) => self.senses,
+            Listens::Layers => 1 + self.senses * (1 + self.moments),
             _ => 1,
         };
         let sets = if listens == Listens::ByRote {
@@ -279,7 +289,9 @@ impl Meadow {
             .map(|_| Nerves::new(plasticity, kinds, &mut rng))
             .collect();
         let mut gate = match listens {
-            Listens::Gate(p) => Some(Choice::new(p, self.moments, self.senses)),
+            Listens::Gate(p) | Listens::GateEach(p) => {
+                Some(Choice::new(p, self.moments, self.senses))
+            }
             _ => None,
         };
         let mut at = (land.side / 2.0, land.side / 2.0);
@@ -288,17 +300,22 @@ impl Meadow {
         // Rewards on their way.
         let longest = self.late
             + match listens {
-                Listens::Gate(gate) => gate.late,
+                Listens::Gate(gate) | Listens::GateEach(gate) => gate.late,
                 _ => 0,
             };
         let mut coming = vec![0.0; longest + 1];
         let gates = if gate.is_some() { self.senses } else { 0 };
+        // Those of other moments receive nothing.
+        let heard = match listens {
+            Listens::Layers => 1 + 2 * self.senses,
+            _ => kinds,
+        };
         let mut told = Told {
             meals: vec![0; periods],
             others: vec![0; periods],
             heeded: vec![0.0; periods],
             links: sets * kinds * SIZE * SIZE + gates * self.moments,
-            used: kinds * SIZE * SIZE + gates,
+            used: heard * SIZE * SIZE + gates,
         };
         for step in 0..periods * period {
             let now = step / period;
@@ -342,8 +359,8 @@ impl Meadow {
                     gate.reward(sent(self.late + gate.p.late), plasticity.satiety);
                     gate.choose(moment, &felt, &mut rng).to_vec()
                 }
-                (_, Listens::Right) => (0..self.senses)
-                    .map(|sense| f32::from(sense == feeds))
+                (_, Listens::Right(others)) => (0..self.senses)
+                    .map(|sense| if sense == feeds { 1.0 } else { others })
                     .collect(),
                 _ => vec![1.0; self.senses],
             };
@@ -352,15 +369,20 @@ impl Meadow {
                 things: &things,
                 feeds,
                 open: &open,
-                fed: told.meals[now] > before,
+                fed: told.meals[now] - before,
             });
             told.heeded[now] += open[feeds] / open.iter().sum::<f32>().max(1e-6);
-            if kinds == 1 {
-                let mut all = [0.0; SIZE];
-                for (felt, open) in felt.iter().zip(&open) {
-                    (0..SIZE).for_each(|i| all[i] += open * felt[i]);
+            for (felt, open) in felt.iter_mut().zip(&open) {
+                felt.iter_mut().for_each(|one| *one *= open);
+            }
+            if kinds == 1 || listens == Listens::Layers {
+                let all = std::array::from_fn(|i| felt.iter().map(|felt| felt[i]).sum());
+                let each = std::mem::replace(&mut felt, vec![all]);
+                if listens == Listens::Layers {
+                    felt.extend(&each);
+                    felt.resize(kinds, [0.0; SIZE]);
+                    felt[1 + self.senses * (1 + moment)..][..self.senses].copy_from_slice(&each);
                 }
-                felt = vec![all];
             }
             let pushes = nerves[set].act(&felt, &mut rng);
             let mut push = (0.0, 0.0);
@@ -399,13 +421,18 @@ mod tests {
         Choice::new(p, 2, 3)
     }
 
+    const STILL: Plasticity = Plasticity {
+        rate: 0.0,
+        ..PUSHES
+    };
+
     /// The second sense smells most.
     const SMELLS: [[f32; SIZE]; 3] = [[0.1; SIZE], [0.6; SIZE], [0.2; SIZE]];
 
     #[test]
     fn a_body_that_heeds_eats_almost_as_well_as_if_it_was_told_what_to_smell() {
         let heeds = meals(meadow(), Listens::Gate(HEED));
-        let told = meals(meadow(), Listens::Right);
+        let told = meals(meadow(), Listens::Right(0.0));
         let all = meals(meadow(), Listens::Mixed);
         for half in 0..2 {
             assert!(5 * heeds[half] > 3 * told[half], "{heeds:?} {told:?}");
@@ -447,8 +474,16 @@ mod tests {
         assert_eq!(gate.choose(0, &SMELLS, &mut rng), [1.0; 3]);
         // A harm does the opposite.
         gate.links = vec![vec![0.0; 3]; 2];
+        gate.satiety = 0.0;
         gate.reward(-1.0, 0.999);
         assert!(gate.links[1][1] < gate.links[1][0]);
+        assert_eq!(gate.satiety, 0.0, "a harm does not sate");
+        // It may keep all senses a little open.
+        let mut ajar = self::gate(Gate { least: 0.1, ..HEED });
+        ajar.links[0] = vec![STRONGEST, 0.0, STRONGEST - 1.0];
+        let open = ajar.choose(0, &SMELLS, &mut rng);
+        assert_eq!([open[0], open[1]], [1.0, 0.1]);
+        assert!((open[2] - (-1.0f32).exp()).abs() < 1e-6);
         let mut blind = self::gate(Gate {
             knows: false,
             ..HEED
@@ -493,6 +528,14 @@ mod tests {
             gate.reward(1.0, 0.999);
             for (link, open) in gate.links[0].iter().zip(&first) {
                 assert_eq!(*link > 0.0, *open == 1.0);
+                assert!(*link != 0.0, "what was not chosen loses");
+            }
+            // Strong links decide, and a new moment chooses again before the time is up.
+            gate.links = vec![vec![STRONGEST, -STRONGEST, -STRONGEST]; 2];
+            gate.links[1].rotate_right(1);
+            for _ in 0..5 {
+                assert_eq!(gate.choose(1, &SMELLS, &mut rng), [0.0, 1.0, 0.0]);
+                assert_eq!(gate.choose(0, &SMELLS, &mut rng), [1.0, 0.0, 0.0]);
             }
         }
     }
@@ -506,7 +549,7 @@ mod tests {
             assert_eq!(scene.things.len(), 8);
             step += 1;
         };
-        let told = meadow().live(&shore(), 4, Listens::Right, PUSHES, (4, 10_000), watch);
+        let told = meadow().live(&shore(), 4, Listens::Right(0.0), PUSHES, (4, 10_000), watch);
         assert_eq!(told.heeded, [10_000.0; 4]);
         let kinds = |half: &[usize]| {
             let mut kinds = half.to_vec();
@@ -515,6 +558,17 @@ mod tests {
             kinds.len()
         };
         assert_eq!([kinds(&feeds[0]), kinds(&feeds[1])], [4, 4]);
+        // One kind of moment: its food is another in the second half.
+        let one = Meadow {
+            moments: 1,
+            ..meadow()
+        };
+        let mut feeds = Vec::new();
+        let watch = |scene: Scene| feeds.push(scene.feeds);
+        one.live(&shore(), 5, Listens::Mixed, PUSHES, (2, 100), watch);
+        assert!(feeds[..100].iter().all(|kind| *kind == feeds[0]));
+        assert!(feeds[100..].iter().all(|kind| *kind == feeds[100]));
+        assert_ne!(feeds[0], feeds[100]);
         for seed in 0..20 {
             let [before, after] = meadow().meanings(&mut StdRng::seed_from_u64(seed));
             assert!(before.iter().zip(&after).all(|(a, b)| a != b));
@@ -527,8 +581,8 @@ mod tests {
             late: 40,
             ..meadow()
         };
-        let [_, late] = meals(late, Listens::Right);
-        let [_, usual] = meals(meadow(), Listens::Right);
+        let [_, late] = meals(late, Listens::Right(0.0));
+        let [_, usual] = meals(meadow(), Listens::Right(0.0));
         assert!(usual > 2 * late, "{usual} {late}");
         let harmful = Meadow {
             others: -0.3,
@@ -536,6 +590,81 @@ mod tests {
         };
         let reached = |meadow| live(meadow, Listens::Mixed, 1, (2, 15_000)).others[1];
         assert!(reached(meadow()) > 2 * reached(harmful));
+    }
+
+    #[test]
+    fn a_gate_waits_for_late_rewards_as_the_rest_of_the_body_does() {
+        // With no patience at all, what smells when a late reward comes has nothing to do with it.
+        let short = Gate { trace: 0.0, ..HEED };
+        let long = Gate {
+            rate: 0.3,
+            trace: 0.95,
+            ..HEED
+        };
+        let late = Meadow {
+            late: 10,
+            ..meadow()
+        };
+        let [_, short] = meals(late, Listens::Gate(short));
+        let [_, long] = meals(late, Listens::Gate(long));
+        assert!(3 * long > 4 * short, "{long} {short}");
+    }
+
+    #[test]
+    fn uneven_senses_change_lives_and_what_is_heeded_is_a_share() {
+        let uneven = Meadow {
+            uneven: 4.0,
+            ..meadow()
+        };
+        let long = (2, 5_000);
+        let [even, uneven] = [meadow(), uneven].map(|m| live(m, Listens::Mixed, 1, long));
+        assert_ne!((&even.meals, &even.others), (&uneven.meals, &uneven.others));
+        assert!(
+            even.heeded
+                .iter()
+                .all(|sum| (sum / 5_000.0 - 0.125).abs() < 1e-3)
+        );
+        let leaks = live(meadow(), Listens::Right(0.5), 1, long);
+        assert!((leaks.heeded[0] / 5_000.0 - 1.0 / 4.5).abs() < 1e-3);
+    }
+
+    #[test]
+    fn by_rote_each_moment_learns_apart() {
+        // With one kind of moment it is the body whose senses have their own links.
+        let one = Meadow {
+            moments: 1,
+            ..meadow()
+        };
+        let long = (2, 5_000);
+        let lives =
+            |m| [Listens::ByRote, Listens::Each].map(|listens| live(m, listens, 1, long).meals);
+        let [rote, each] = lives(one);
+        assert_eq!(rote, each);
+        let [rote, each] = lives(meadow());
+        assert_ne!(rote, each);
+        // Once it has learned, before half-life, knowing the moment pays.
+        let quick = Plasticity {
+            rate: 12.0,
+            ..PUSHES
+        };
+        let learned = |listens| -> u32 {
+            let live = |seed| {
+                let told = meadow().live(&shore(), seed, listens, quick, (10, 6_000), |_| {});
+                told.meals[3..5].iter().sum::<u32>()
+            };
+            (0..6).map(live).sum()
+        };
+        let [rote, each] = [Listens::ByRote, Listens::Each].map(learned);
+        assert!(4 * rote > 5 * each, "{rote} {each}");
+    }
+
+    #[test]
+    fn layers_and_gates_with_own_links_learn_too() {
+        let born = meadow().live(&shore(), 1, Listens::Layers, STILL, (2, 15_000), |_| {});
+        for listens in [Listens::Layers, Listens::GateEach(HEED)] {
+            let told = live(meadow(), listens, 1, (2, 15_000));
+            assert!(told.meals[1] > 2 * born.meals[1], "{listens:?}");
+        }
     }
 
     #[test]
@@ -548,5 +677,7 @@ mod tests {
         assert_eq!(count(Listens::Gate(HEED)), [144 + 32, 144 + 8]);
         assert_eq!(count(Listens::Each), [8 * 144; 2]);
         assert_eq!(count(Listens::ByRote), [32 * 144, 8 * 144]);
+        assert_eq!(count(Listens::GateEach(HEED)), [8 * 144 + 32, 8 * 144 + 8]);
+        assert_eq!(count(Listens::Layers), [41 * 144, 17 * 144]);
     }
 }

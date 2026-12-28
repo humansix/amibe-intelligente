@@ -43,7 +43,7 @@ fn film(listens: Listens, rate: f32, seed: u64) -> String {
     // Birth, then what it has learned, then the change at half-life.
     let windows = [0..4_500, 25_500..34_500, 40_000..43_000];
     let watch = |scene: Scene| {
-        meals += u32::from(scene.fed);
+        meals += scene.fed;
         if step % EVERY == 0 && windows.iter().any(|window| window.contains(&step)) {
             for (kind, things) in scene.things.iter().enumerate() {
                 for (i, at) in things.iter().enumerate() {
@@ -96,9 +96,10 @@ fn main() {
         ..HEED
     };
     // The rates of the bodies without a gate are the best for each meadow, on practice seeds: all at once, each
-    // through its own links, by rote, and the right sense given.
+    // through its own links, by rote, and the right sense given. Then, for the rows added after a review: all at
+    // once in a body that forgets less, and in layers (0 where it was not tuned).
     let meadows = [
-        ("8 senses", usual, [3.0, 6.0, 12.0, 6.0]),
+        ("8 senses", usual, [3.0, 6.0, 12.0, 6.0], [3.0, 3.0]),
         (
             "16 senses",
             Meadow {
@@ -106,6 +107,7 @@ fn main() {
                 ..usual
             },
             [3.0, 6.0, 6.0, 12.0],
+            [1.5, 1.5],
         ),
         (
             "32 senses",
@@ -114,6 +116,7 @@ fn main() {
                 ..usual
             },
             [3.0, 6.0, 6.0, 6.0],
+            [0.4, 0.0],
         ),
         (
             "16 senses, 16 moments",
@@ -123,6 +126,7 @@ fn main() {
                 ..usual
             },
             [3.0, 12.0, 12.0, 12.0],
+            [1.5, 1.5],
         ),
         (
             "uneven senses",
@@ -131,6 +135,7 @@ fn main() {
                 ..usual
             },
             [3.0, 3.0, 3.0, 12.0],
+            [1.5, 1.5],
         ),
         (
             "others harm",
@@ -139,11 +144,13 @@ fn main() {
                 ..usual
             },
             [12.0, 24.0, 6.0, 12.0],
+            [3.0, 12.0],
         ),
         (
             "late rewards",
             Meadow { late: 10, ..usual },
             [3.0, 12.0, 12.0, 12.0],
+            [1.5, 3.0],
         ),
         // Never tried on practice seeds: the rates are those of the first meadow.
         (
@@ -153,6 +160,7 @@ fn main() {
                 ..usual
             },
             [3.0, 6.0, 12.0, 6.0],
+            [3.0, 3.0],
         ),
     ];
     println!("{lives} lives from seed {first}, of {PERIODS} periods of {PERIOD} steps.");
@@ -160,13 +168,13 @@ fn main() {
         "Worth per 1,000 steps: whole life, before the change (periods 4 and 5), just after (6), at the end (9 and 10)."
     );
     let mut curves = String::new();
-    for (m, (name, meadow, rates)) in meadows.into_iter().enumerate() {
+    for (m, (name, meadow, rates, later)) in meadows.into_iter().enumerate() {
         let mut rows = vec![
             ("attention", Listens::Gate(HEED), 6.0),
             ("all, mixed", Listens::Mixed, rates[0]),
             ("all, own links", Listens::Each, rates[1]),
             ("by rote", Listens::ByRote, rates[2]),
-            ("told what to smell", Listens::Right, rates[3]),
+            ("told what to smell", Listens::Right(0.0), rates[3]),
         ];
         if m == 0 {
             let blind = Gate {
@@ -182,14 +190,33 @@ fn main() {
         if m == 0 || meadow.late > 0 {
             rows.push(("attention, long memory", Listens::Gate(long), 6.0));
         }
+        // Added after a review, with no prediction.
+        let ajar = Gate { least: 0.1, ..HEED };
+        let patient = Gate {
+            rate: 0.3,
+            trace: 0.95,
+            ..HEED
+        };
+        let added = rows.len();
+        rows.push(("told, others at 0.1", Listens::Right(0.1), 6.0));
+        rows.push(("attention, least 0.1", Listens::Gate(ajar), 6.0));
+        rows.push(("attention, patient", Listens::Gate(patient), 6.0));
+        rows.push(("attention, own links", Listens::GateEach(HEED), 12.0));
+        rows.push(("mixed, forgets less", Listens::Mixed, later[0]));
+        if later[1] > 0.0 {
+            rows.push(("layers, no gate", Listens::Layers, later[1]));
+        }
         let jobs: Vec<(usize, u64)> = (0..rows.len())
             .flat_map(|r| (0..lives).map(move |life| (r, life)))
             .collect();
         let live = |r: usize, life: u64| {
-            let pushes = Plasticity {
+            let mut pushes = Plasticity {
                 rate: rows[r].2,
                 ..PUSHES
             };
+            if rows[r].0 == "mixed, forgets less" {
+                pushes.memory.forgetting = 0.0003;
+            }
             meadow.live(
                 &shore(),
                 first + life,
@@ -213,6 +240,9 @@ fn main() {
                     .collect();
                 margin(&each)
             };
+            if r == added {
+                println!("   Added after a review:");
+            }
             print!("   {:<24}", rows[r].0);
             for periods in [0..PERIODS, 3..5, 5..6, 8..10] {
                 let (mean, margin) = mean(periods);

@@ -2260,15 +2260,15 @@ table from moments to senses, no comparison between things, no layers.
 |---|---|
 | All, mixed | The same body without a gate: all senses at once |
 | All, own links | Each sense has its own links that push. It does not feel the moment |
-| By rote | Its own links for each sense in each moment: it can learn everything, case by case |
-| Told what to smell | A perfect gate, given by hand: the ceiling |
+| By rote | Its own links for each sense in each moment: it can learn everything, case by case. Those of other moments wait, unchanged |
+| Told what to smell | The right sense only, given by hand. I took it for a ceiling: it is not, see the controls |
 | Attention, no moment | The gate does not feel the moment |
 | Attention, misled | Rewards reach the gate 200 steps late |
 | Some, or one, by trial | The gate opens to senses drawn by chance, and a reward keeps what was tried. One was my first idea |
 | Attention, long memory | The gate remembers smells four times longer |
 
 Settings were chosen on practice seeds from 780000 to 782015. The gate keeps the same ones everywhere, the best over five meadows.
-The rivals without a gate have the best of four rates in each meadow. Gates by trial had fewer settings tried in the final form.
+The rivals without a gate have the best of four rates in each meadow (3 to 24, too high for all mixed with many senses). Gates by trial had fewer settings tried in the final form.
 
 Other meadows: 16 and 32 senses; 16 senses and 16 kinds of moments; **uneven** senses, some up to 4 times stronger and others 4 times weaker; **others harm**
 (-0.3 each); **late rewards**, 10 steps after the thing is reached; **short moments** of 100 steps.
@@ -2323,31 +2323,61 @@ With late rewards, attention with a long memory gets 6.9 ±0.7.
 
 **All eight predictions hold.** Seven were written after practices that had shown much the same; the last one, on short moments, had never been tried.
 
+Two were less severe than they look. All mixed falls under half in prediction 2 partly because its rates were too high for 32 senses: with better ones it falls from 11.6
+to 6.3, just over half. In prediction 7, the lead over by rote when others harm is 2.8 ±1.2, so it could be under 2.
+
+### Controls added after a review
+
+On the same seeds, with settings chosen on practice seeds from 783000, and no prediction. Worth over a whole life:
+
+| Meadow | Attention | Attention, least 0.1 | Attention, patient | Attention, own links | Mixed, forgets less | Layers, no gate | Told | Told, others at 0.1 |
+|---|---|---|---|---|---|---|---|---|
+| 8 senses | 19.8 ±0.4 | 22.8 ±0.5 | 19.3 ±0.4 | 13.6 ±0.4 | 11.6 ±0.3 | 12.4 ±0.3 | 20.5 ±0.4 | 24.8 ±0.4 |
+| 16 senses | 19.5 ±0.6 | 22.4 ±0.6 | 18.9 ±0.6 | 13.2 ±0.4 | 8.1 ±0.3 | 8.0 ±0.4 | 20.5 ±0.3 | 26.3 ±0.4 |
+| 32 senses | 18.8 ±0.7 | 21.0 ±0.7 | 18.1 ±0.7 | 12.8 ±0.4 | 6.3 ±0.3 | not run | 20.7 ±0.4 | 25.9 ±0.4 |
+| 16 senses, 16 moments | 17.6 ±0.5 | 20.6 ±0.6 | 16.5 ±0.6 | 6.7 ±0.3 | 8.0 ±0.3 | 7.0 ±0.3 | 20.7 ±0.3 | 25.8 ±0.3 |
+| Uneven senses | 14.7 ±1.1 | 16.9 ±1.2 | 13.5 ±1.0 | 7.1 ±0.7 | 9.6 ±0.6 | 8.1 ±0.8 | 16.8 ±0.7 | 21.1 ±0.9 |
+| Others harm | 5.8 ±1.2 | 5.0 ±0.9 | 3.7 ±1.1 | 3.1 ±0.6 | -0.3 ±0.0 | -0.4 ±0.1 | 14.1 ±0.3 | 11.0 ±0.4 |
+| Late rewards | 2.3 ±0.2 | 2.4 ±0.2 | 9.9 ±0.7 | 1.7 ±0.1 | 6.3 ±0.6 | 4.9 ±0.6 | 16.4 ±0.5 | 17.8 ±0.8 |
+| Short moments | 20.8 ±0.5 | 22.3 ±0.5 | 20.4 ±0.4 | 14.5 ±0.4 | 11.7 ±0.2 | 11.8 ±0.4 | 23.0 ±0.4 | 25.1 ±0.3 |
+
+- **Least 0.1**: the gate never closes a sense under a tenth.
+- **Patient**: it learns three times slower and remembers smells four times longer.
+- **Own links**: a gate too, but behind it each sense has its own links that push.
+- **Forgets less**: mixed, with links that fade three times slower, and lower rates where there are many senses.
+- **Layers**: no gate, but links shared by all senses, links for each sense, and links for each sense in each moment, all at once.
+- **Told, others at 0.1**: the right sense by hand, and a tenth of the others.
+
 What this shows:
 
-- **A body can learn what to listen to, moment by moment**, almost as well as if it was told: 19.8 against 20.5 with 8 senses, when a body that hears all at once
-  gets 10.1.
-- **The more senses, the more it is worth.** From 8 to 32 senses attention goes from 19.8 to 18.8, all mixed from 10.1 to 3.6, and by rote from 11.5 to 7.9.
+- **A body can learn what to listen to, moment by moment.** It does about as well as one given the right sense and nothing else (19.8 against 20.5 with 8 senses), and far better than
+  all those without a gate: 10.1 to 12.4.
+- **The more senses, the more it is worth.** From 8 to 32 senses attention goes from 19.8 to 18.8, the best mixed body from 11.6 to 6.3, and by rote from 11.5 to 7.9.
+- **It is better not to close the other senses.** With a tenth of them the body that is told goes from 20.5 to 24.8, and the one that learns from 19.8 to 22.8. Perhaps other things draw it
+  across the land when no food is near: I did not test why. When others harm, it does not help.
 - **It needs few links**: 176 against 4,608 by rote with 8 senses and 4 moments, 400 against 36,864 with 16 and 16. A sense or a moment more adds
   a few links to the gate, not a new way to walk. On one core, land included, a life with 8 senses runs at about 930,000 steps per second, against 610,000 by rote.
 - **It learns again when all changes**, without being told. In the period that follows it falls to 11.8, about what a body that hears everything gets, then comes back whole
-  (23.5). By rote falls to 5.1: it has to learn to walk again for each case. Attention only has to learn again what to listen to.
-- **It must feel the moment, and its rewards must come in time.** Without the moment it gets 8.8, misled 6.1: less than with no gate at all.
-- **Trying by chance does not do as well** with the settings I tried: 11.9 if several senses may open, 4.2 if only one may. In the second case, the body hears the right sense too rarely to learn to walk.
+  (23.5).
+- **Sharing the walk counts too.** With a gate but own links behind it, a body gets 13.6 rather than 19.8, and falls to 5.7 after the change: it walks badly towards what it seldom followed.
+- **It must feel the moment.** Without it, it gets 8.8, a little less than with no gate. Misled, it gets 6.1, much less.
+- **Late rewards ask for another setting.** With the usual one, it gets 2.3 when rewards come 10 steps late, less than all those without a gate. A patient gate gets 9.9, more than all bodies that are
+  not told, and loses about 1 or less in the other meadows, 2 when others harm. It stays far below the 16.4 of the body that is told.
+- **Trying by chance does not do as well** with the settings I tried: 11.9 if several senses may open, 4.2 if only one may. The last one opens to the right sense a third of the time only, and
+  lives differ a lot. I did not look for the cause.
 
 ### What this does not show
 
-- That it finds what matters when that is not what smells strong before a reward. This is given, and it is most of the trick. When rewards come 10 steps late, attention gets
-  2.3, less than all the others. A longer memory helps (6.9), far from the 16.4 of the body that is told.
+- That it finds what matters when that is not what smells strong before a reward. This is given, and it is most of the trick.
 - That it copes well with harm. When all that does not feed harms, it gets 5.8 against 14.1 when told, and lives differ a lot.
 - That it understands. It learns a table from moments to senses. It cannot guess what to listen to in a moment it has never lived, or compare things with each other, as language
   models do.
 - That the moment can be anything: here the body feels it without error, among 4 to 16 that are given.
-- That a cleverer rival could not do as well: a body without a gate has one layer of links here.
+- That no body without a gate could do as well: I tried those above.
 
 ### Run it again
 
-About 30 seconds on 18 cores. It writes `target/attention.html`, where a body with attention and one that hears all live side by side.
+About 80 seconds on 18 cores. It writes `target/attention.html`, where a body with attention and one that hears all live side by side.
 
 ```sh
 cargo run --release --example attention
