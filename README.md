@@ -61,7 +61,7 @@ cargo run --release --example wake             # what is a learned body worth on
 cargo run --release --example wake -- live     # one body whose life goes on at each run
 cargo run --release --example doubt            # can a body notice by itself that its world has changed? (3 min, see target/doubt.html)
 cargo run --release --example situations       # can a body find by itself which situation it is in? (30 s, see target/situations.html)
-cargo run --release --example meanings         # can a body learn a new meaning without losing the old one? (70 s, see target/meanings.html)
+cargo run --release --example meanings         # can a body learn a new meaning without losing the old one? (100 s, see target/meanings.html)
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test
@@ -153,7 +153,7 @@ cargo test
 - **Situations**: a body finds by itself which kind of moment it is, from a blurred air that goes with each. It is not told how many there are: it makes a memory when the air stays unlike all those it knows.
   It gets 26.8 foods at the end, against 28.6 if it is told, 17.6 with memories drawn at random and 5.9 with one for all. When new kinds of moments come, it learns them and keeps the old ones. With the same settings, an air twice as blurred defeats it.
 - **Several meanings**: when a known situation comes to mean something else, a body can put aside what it knew instead of wiping it out, and take it up again if the old meaning comes back.
-  When all situations turn back and forth it then gets 4.0 more foods than one that wipes out, and better at each return. It needs time to be sure, does not learn a new meaning faster, and stays 4.3 behind a body that is told all.
+  When all situations turn back and forth it then gets 8.8 more foods per 1,000 steps than one that wipes out, and 3.0 less than one that is told all. What is put aside must not fade: if it does, the gain is 3.5. It needs time to be sure, and does not clearly learn a new meaning faster.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments
