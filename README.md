@@ -8,10 +8,10 @@ Details: [architecture](docs/architecture.md), [biology](docs/biological-inspira
 
 ## Where it stands
 
-This is a research notebook more than a tool: 27 small experiments, each with a question, controls, results and what it does not show, most with predictions written beforehand. Predictions that failed and mistakes found in review are kept.
+This is a research notebook more than a tool: 28 small experiments, each with a question, controls, results and what it does not show, most with predictions written beforehand. Predictions that failed and mistakes found in review are kept.
 
 - **What it does**: bodies of a few cells learn within one life where to push, how to hold what they reach, and whom to listen to, from what they eat. They can notice that part of their world has changed, be saved, and be woken up elsewhere. Lineages pass on genes.
-- **What is given**: the senses, the few basic acts, the learning rules and their settings, which cells push and which hold, and which kind of moment it is. The recent experiments list it. The aim is to give less and less.
+- **What is given**: the senses, the few basic acts, the learning rules and their settings, which cells push and which hold, and, but in the last experiment, which kind of moment it is. The recent experiments list it. The aim is to give less and less.
 - **What it is not**: it does not handle language or images, and is nowhere near a large language model. Its worlds are tiny.
 - **What is not claimed**: that its parts are new. Learning from local rewards, gates of attention and evolved networks have a long history, and no survey of it was made here.
 
@@ -60,6 +60,7 @@ cargo run --release --example jobs             # can cells with different jobs e
 cargo run --release --example wake             # what is a learned body worth once saved and woken up elsewhere? (10 s, see target/wake.html)
 cargo run --release --example wake -- live     # one body whose life goes on at each run
 cargo run --release --example doubt            # can a body notice by itself that its world has changed? (3 min, see target/doubt.html)
+cargo run --release --example situations       # can a body find by itself which situation it is in? (30 s, see target/situations.html)
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test
@@ -148,6 +149,8 @@ cargo test
   steps, 1.5 for a newborn). If all has other meanings there, it still gets 4.8 more than a newborn over 80,000 steps, and 7.3 more if it forgets whom it listened to: what cells can do is worth something everywhere, their choices are not.
 - **Doubt**: a body that compares what each moment brings lately to what it usually does notices by itself that it has changed, and forgets whom it listened to in that moment only. When one moment of
   four changes it gets 25.2 foods, against 21.0 if it never doubts, 17.7 if it is made to forget all its choices, and 7.3 if it starts over. It costs 0.9 when nothing changes.
+- **Situations**: a body finds by itself which kind of moment it is, from a blurred air that goes with each. It is not told how many there are: it makes a memory when the air stays unlike all those it knows.
+  It gets 26.8 foods at the end, against 28.6 if it is told, 17.6 with memories drawn at random and 5.9 with one for all. When new kinds of moments come, it learns them and keeps the old ones. With the same settings, an air twice as blurred defeats it.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments

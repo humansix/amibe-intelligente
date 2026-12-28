@@ -18,6 +18,7 @@ use crate::gestures::{INERTIA, REACH, SPEED, Shore};
 use crate::listening::by_moment;
 use crate::nerves::{FADING, Memory, Nerves, PLASTICITY, Plasticity};
 use crate::persistence::Keep;
+use crate::situations::{Air, Finds, Situations};
 
 /// Each smells one kind of thing. One kind only feeds at a time.
 pub const NOSES: usize = 8;
@@ -26,6 +27,8 @@ pub const TONGUES: usize = 4;
 /// Cells that sense, noses first.
 pub const SENSES: usize = NOSES + TONGUES;
 pub const MOMENTS: usize = 4;
+/// Once others have come. Each has a food of its own, but not a tongue of its own.
+pub const MORE_MOMENTS: usize = 6;
 const THINGS: usize = 4;
 /// How long a moment lasts.
 const LASTS: usize = 500;
@@ -119,6 +122,8 @@ pub enum Event {
     Nothing,
     /// Each moment gets another food, that never fed, and another tongue.
     Change,
+    /// Kinds of moments never met come among the others.
+    Arrivals,
     /// All mouths die, and the second half of the legs become mouths. They keep all they have learned, but
     /// learn as fast as mouths do from now on.
     Retrained,
@@ -137,6 +142,9 @@ pub struct Body {
     pub hears: Hears,
     pub acts: [Plasticity; 2],
     pub event: Event,
+    /// If so, it is not told which moment it is: it finds situations by itself, from the air.
+    #[serde(default)]
+    pub finds: Option<Finds>,
 }
 
 /// The best of those tried on practice seeds.
@@ -174,6 +182,7 @@ pub fn body() -> Body {
         hears: Hears::Own(HEEDS),
         acts: [LEGS, MOUTHS],
         event: Event::Nothing,
+        finds: None,
     }
 }
 
@@ -195,6 +204,9 @@ pub struct Scene<'a> {
     pub things: &'a [Vec<Thing>],
     pub feeds: usize,
     pub tells: usize,
+    pub moment: usize,
+    /// Which one the body takes it for: the same number if it is told.
+    pub taken: usize,
     /// `[cell][sense]`, from 0 to 1, legs first.
     pub open: &'a [Vec<f32>],
     pub mouths: &'a [bool],
@@ -222,16 +234,16 @@ struct Attention {
     size: f32,
     satiety: f32,
     /// What each moment brings by step, lately and usually.
-    #[serde(default)]
-    lately: [f32; MOMENTS],
-    #[serde(default)]
-    often: [f32; MOMENTS],
+    #[serde(default = "nothing_yet")]
+    lately: Vec<f32>,
+    #[serde(default = "nothing_yet")]
+    often: Vec<f32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct Links {
-    links: [[f32; SENSES]; MOMENTS],
-    traces: [[f32; SENSES]; MOMENTS],
+    links: Vec<[f32; SENSES]>,
+    traces: Vec<[f32; SENSES]>,
 }
 
 const STRONGEST: f32 = 8.0;
@@ -239,8 +251,8 @@ const STRONGEST: f32 = 8.0;
 impl Links {
     fn new() -> Self {
         Self {
-            links: [[0.0; SENSES]; MOMENTS],
-            traces: [[0.0; SENSES]; MOMENTS],
+            links: vec![[0.0; SENSES]; MOMENTS],
+            traces: vec![[0.0; SENSES]; MOMENTS],
         }
     }
 
@@ -262,9 +274,35 @@ impl Attention {
             usual: [0.0; SENSES],
             size: 0.1,
             satiety: 0.0,
-            lately: [0.0; MOMENTS],
-            often: [0.0; MOMENTS],
+            lately: vec![0.0; MOMENTS],
+            often: vec![0.0; MOMENTS],
         }
+    }
+
+    /// Room for one moment only: the others come as they are found.
+    fn keeps_one(&mut self) {
+        for links in [&mut self.loud, &mut self.swayed] {
+            links.links.truncate(1);
+            links.traces.truncate(1);
+        }
+        self.lately.truncate(1);
+        self.often.truncate(1);
+    }
+
+    /// Makes room for that many moments.
+    fn grows(&mut self, moments: usize) {
+        for links in [&mut self.loud, &mut self.swayed] {
+            for links in [&mut links.links, &mut links.traces] {
+                links.resize(links.len().max(moments), [0.0; SENSES]);
+            }
+        }
+        for one in [&mut self.lately, &mut self.often] {
+            one.resize(self.loud.links.len(), 0.0);
+        }
+    }
+
+    fn links(&self) -> usize {
+        2 * self.loud.links.len() * SENSES
     }
 
     fn open(&self, moment: usize) -> Vec<f32> {
@@ -306,7 +344,7 @@ impl Attention {
         // It soon expects little more than what it gets, and stops doubting. If it gets nothing at all, it goes on.
         self.often[of] += p.lately * (self.lately[of] - self.often[of]);
         let doubted = if p.all {
-            0..MOMENTS
+            0..self.often.len()
         } else {
             moment..moment + 1
         };
@@ -381,6 +419,20 @@ pub struct Living {
     /// What foods usually bring.
     usual: f32,
     moment: usize,
+    #[serde(default = "few")]
+    kinds: usize,
+    #[serde(default)]
+    air: Option<Air>,
+    #[serde(default)]
+    situations: Option<Situations>,
+}
+
+fn nothing_yet() -> Vec<f32> {
+    vec![0.0; MOMENTS]
+}
+
+fn few() -> usize {
+    MOMENTS
 }
 
 impl Body {
@@ -398,6 +450,7 @@ impl Body {
     }
 
     pub fn born(&self, land: &Shore, seed: u64) -> Living {
+        assert!(self.finds.is_none() || self.hears != Hears::ByRote);
         let mut world = Dice::seed_from_u64(seed);
         let mut dice = Dice::seed_from_u64(world.random());
         let calendar = Dice::seed_from_u64(world.random());
@@ -430,6 +483,10 @@ impl Body {
             grip: None,
             usual: 0.0,
             moment: 0,
+            kinds: MOMENTS,
+            air: (self.finds).map(|p| Air::new(MORE_MOMENTS, p.noise, seed ^ 0xa14)),
+            situations: (self.finds)
+                .map(|p| Situations::new(p, &mut Dice::seed_from_u64(seed ^ 0x517))),
         }
     }
 
@@ -442,6 +499,14 @@ impl Body {
     }
 
     fn attentions(&self) -> Vec<Attention> {
+        let mut all = self.unled();
+        if self.finds.is_some() {
+            all.iter_mut().for_each(|one| one.keeps_one());
+        }
+        all
+    }
+
+    fn unled(&self) -> Vec<Attention> {
         match self.hears {
             Hears::Own(p) => vec![Attention::new(p); self.legs + self.mouths],
             Hears::Shared(p) => vec![Attention::new(p)],
@@ -494,7 +559,8 @@ impl Living {
             reached: vec![0; periods],
             held: vec![0; periods],
             heeded: vec![vec![[0.0; 2]; cells]; periods],
-            links: links * SIZE * SIZE + self.attentions.len() * 2 * MOMENTS * SENSES,
+            links: links * SIZE * SIZE
+                + self.attentions.iter().map(Attention::links).sum::<usize>(),
         };
         for step in 0..periods * period {
             if half == Some(step) {
@@ -521,7 +587,10 @@ impl Living {
     /// This many moments, drawn at random, get a food that fed in none, and another tongue. Returns which.
     /// Not to be used after [`Event::Change`].
     pub fn upset(&mut self, moments: usize, dice: &mut Dice) -> Vec<usize> {
-        assert!(!self.changed, "foods have already changed");
+        assert!(
+            !self.changed && self.kinds == MOMENTS,
+            "foods have already changed"
+        );
         let mut which: Vec<usize> = (0..MOMENTS).collect();
         which.shuffle(dice);
         which.truncate(moments);
@@ -536,8 +605,9 @@ impl Living {
         which
     }
 
-    /// Forgets whom to listen to in these moments.
+    /// Forgets whom to listen to in these moments. Only for a body that is told which one it is.
     pub fn forget(&mut self, moments: &[usize]) {
+        assert!(self.situations.is_none(), "it knows memories, not moments");
         for one in &mut self.attentions {
             for links in [&mut one.loud, &mut one.swayed] {
                 for &moment in moments {
@@ -554,6 +624,7 @@ impl Living {
             *acts = self.body.newborn(mouth, &mut self.dice);
         }
         self.attentions = self.body.attentions();
+        self.situations = (self.body.finds).map(|p| Situations::new(p, &mut self.dice));
         self.usual = 0.0;
     }
 
@@ -561,7 +632,14 @@ impl Living {
         match event {
             Event::Nothing => return,
             Event::Change => {
+                assert!(self.kinds == MOMENTS, "no foods left");
                 self.changed = true;
+                return;
+            }
+            Event::Arrivals => {
+                assert!(!self.changed, "no foods left");
+                assert!(self.body.hears != Hears::ByRote, "no links for them");
+                self.kinds = MORE_MOMENTS;
                 return;
             }
             _ => {}
@@ -588,8 +666,11 @@ impl Living {
         assert_eq!(self.mouths, self.body.born(land, seed).mouths, "same jobs");
         let mut settled = self.body.born(land, seed);
         settled.age = self.age;
+        if keeps.meanings {
+            settled.kinds = self.kinds;
+        }
         if !self.age.is_multiple_of(LASTS as u64) {
-            settled.moment = settled.calendar.random_range(0..MOMENTS);
+            settled.moment = settled.calendar.random_range(0..settled.kinds);
         }
         if keeps.acts {
             settled.acts = self.acts;
@@ -597,11 +678,15 @@ impl Living {
         }
         if keeps.choices {
             settled.attentions = self.attentions;
+            settled.situations = self.situations;
         }
         if keeps.meanings {
             settled.foods = self.foods;
             settled.signs = self.signs;
             settled.changed = self.changed;
+            if let (Some(air), Some(old)) = (&mut settled.air, self.air) {
+                air.kinds = old.kinds;
+            }
         }
         settled
     }
@@ -622,7 +707,7 @@ impl Living {
         } = self;
         let at = self.at;
         if self.age.is_multiple_of(LASTS as u64) {
-            self.moment = self.calendar.random_range(0..MOMENTS);
+            self.moment = self.calendar.random_range(0..self.kinds);
         }
         let moment = self.moment;
         let (feeds, tells) = match self.changed {
@@ -630,8 +715,15 @@ impl Living {
                 self.foods[MOMENTS + moment],
                 self.signs[(moment + 1) % TONGUES],
             ),
-            false => (self.foods[moment], self.signs[moment]),
+            false => (self.foods[moment], self.signs[moment % TONGUES]),
         };
+        // From here on, only what the body takes the moment for.
+        let truth = moment;
+        let moment = match (&mut self.air, &mut self.situations) {
+            (Some(air), Some(situations)) => situations.feels(&air.blows(truth)),
+            _ => truth,
+        };
+        attentions.iter_mut().for_each(|one| one.grows(moment + 1));
         let (mut reached, mut held) = (0, 0);
         for (kind, things) in things.iter_mut().enumerate() {
             for one in things {
@@ -751,6 +843,8 @@ impl Living {
             things,
             feeds,
             tells,
+            moment: truth,
+            taken: moment,
             open,
             mouths,
             alive,
@@ -774,6 +868,7 @@ mod tests {
     use super::*;
     use crate::gestures::shore;
     use crate::lab::in_parallel;
+    use crate::situations::FINDS;
 
     const LIFE: (usize, usize) = (4, 24_000);
 
@@ -1190,7 +1285,7 @@ mod tests {
         for all in [false, true] {
             let doubt = Doubt { all, ..DOUBTS };
             let mut one = Attention::new(Heed { doubt, ..HEEDS });
-            one.loud.links = [[4.0; SENSES]; MOMENTS];
+            one.loud.links = vec![[4.0; SENSES]; MOMENTS];
             // Both moments feed well for long: nothing is forgotten.
             for step in 0..40_000 {
                 one.doubt(step / 500 % 2, if step % 30 == 0 { 1.0 } else { 0.0 });
@@ -1222,8 +1317,8 @@ mod tests {
                 doubt: DOUBTS,
                 ..HEEDS
             });
-            one.loud.links = [[4.0; SENSES]; MOMENTS];
-            one.swayed.links = [[2.0; SENSES]; MOMENTS];
+            one.loud.links = vec![[4.0; SENSES]; MOMENTS];
+            one.swayed.links = vec![[2.0; SENSES]; MOMENTS];
             (one.lately[2], one.often[2]) = (lately, 0.1);
             one.doubt(2, 0.0);
             let kept = 1.0 - 0.01 * faded;
@@ -1277,7 +1372,7 @@ mod tests {
             if let Some(fields) = value.as_object_mut() {
                 // Links have a doubt of their own, a number, which is older.
                 fields.retain(|name, field| match name.as_str() {
-                    "lately" | "often" => false,
+                    "lately" | "often" | "finds" | "kinds" | "air" | "situations" => false,
                     "doubt" => field.is_number(),
                     _ => true,
                 });
@@ -1395,5 +1490,184 @@ mod tests {
             .map(|seed| old.clone().settles(&shore(), seed, keeps).moment)
             .collect();
         assert_eq!(met.len(), MOMENTS);
+    }
+
+    fn finder(p: Finds) -> Body {
+        Body {
+            finds: Some(p),
+            ..body()
+        }
+    }
+
+    #[test]
+    fn a_body_that_finds_situations_is_not_told_which_moment_it_is() {
+        let mut living = finder(FINDS).born(&shore(), 3);
+        // All moments smell the same: nothing tells them apart.
+        let air = living.air.as_mut().unwrap();
+        air.kinds = vec![air.kinds[0]; MORE_MOMENTS];
+        let (mut moments, mut taken) = (Vec::new(), Vec::new());
+        living.live((1, 20_000), None, |scene| {
+            moments.push(scene.moment);
+            taken.push(scene.taken);
+        });
+        assert!((0..MOMENTS).all(|moment| moments.contains(&moment)));
+        assert!(taken.iter().all(|taken| *taken == 0));
+        assert_eq!(living.attentions[0].loud.links.len(), 1);
+    }
+
+    #[test]
+    fn a_body_that_finds_situations_goes_on_once_saved() {
+        let mut whole = finder(FINDS).born(&shore(), 3);
+        whole.live((1, 5_300), None, |_| {});
+        whole.happens(Event::Arrivals);
+        whole.live((1, 5_300), None, |_| {});
+        let mut woken = saved(&whole);
+        assert_eq!(whole, woken);
+        whole.live((1, 5_000), None, |_| {});
+        woken.live((1, 5_000), None, |_| {});
+        assert_eq!(whole, woken);
+        assert!(whole.attentions[0].loud.links.len() > MOMENTS);
+    }
+
+    #[test]
+    fn moments_never_met_come_with_foods_of_their_own() {
+        let mut living = body().born(&shore(), 3);
+        let mut foods = [None; MORE_MOMENTS];
+        let signs = living.signs.clone();
+        for (kinds, event) in [(MOMENTS, Event::Nothing), (MORE_MOMENTS, Event::Arrivals)] {
+            living.happens(event);
+            living.live((1, 30_000), None, |scene| {
+                assert!(scene.moment < kinds && scene.taken == scene.moment);
+                let food = foods[scene.moment].get_or_insert(scene.feeds);
+                assert_eq!(*food, scene.feeds);
+                assert_eq!(scene.tells, signs[scene.moment % TONGUES]);
+            });
+            let met: std::collections::HashSet<_> = foods.iter().flatten().collect();
+            assert_eq!(met.len(), kinds);
+        }
+    }
+
+    #[test]
+    fn on_another_land_situations_go_with_choices_and_airs_with_meanings() {
+        let mut old = finder(FINDS).born(&shore(), 3);
+        old.live((1, 6_000), None, |_| {});
+        old.happens(Event::Arrivals);
+        let newborn = finder(FINDS).born(&shore(), 4);
+        for (choices, meanings) in [(true, false), (false, true)] {
+            let keeps = Keeps {
+                acts: true,
+                choices,
+                meanings,
+            };
+            let moved = old.clone().settles(&shore(), 4, keeps);
+            let from = |kept| if kept { &old } else { &newborn };
+            assert_eq!(moved.situations, from(choices).situations);
+            assert_eq!(moved.kinds, from(meanings).kinds);
+            let airs = |one: &Living| one.air.as_ref().unwrap().kinds.clone();
+            assert_eq!(airs(&moved), airs(from(meanings)));
+            assert_ne!(airs(&old), airs(&newborn));
+            assert_ne!(old.situations, newborn.situations);
+        }
+    }
+
+    #[test]
+    fn finding_situations_feeds_far_better_than_taking_all_for_one() {
+        let one = Finds { most: 1, ..FINDS };
+        let life = (1, 60_000);
+        assert!(held(finder(FINDS), life, 0) > 2 * held(finder(one), life, 0));
+    }
+
+    #[test]
+    fn nothing_of_the_calendar_reaches_a_body_that_finds_situations() {
+        // Where all moments are alike, only the calendar tells them apart.
+        let alike = |body: Body, doubt, calendar: u64, kinds| {
+            let hears = Hears::Own(Heed { doubt, ..HEEDS });
+            let mut living = Body { hears, ..body }.born(&shore(), 3);
+            living.foods = vec![living.foods[0]; NOSES];
+            living.signs = vec![living.signs[0]; TONGUES];
+            if let Some(air) = &mut living.air {
+                air.kinds = vec![air.kinds[0]; MORE_MOMENTS];
+            }
+            living.calendar = Dice::seed_from_u64(calendar);
+            // Moments do not end at the same steps either.
+            living.age = 250 * (calendar - 1);
+            living.kinds = kinds;
+            let mut path = Vec::new();
+            living.live((1, 12_000), None, |scene| {
+                path.push((scene.at, scene.grip, scene.held, scene.taken));
+            });
+            path
+        };
+        // So blurred that it makes several memories of one air.
+        let many = Finds {
+            noise: 2.0,
+            near: 0.1,
+            ..FINDS
+        };
+        for doubt in [SURE, DOUBTS, DOUBTS_ALL] {
+            let path = alike(finder(many), doubt, 1, MOMENTS);
+            assert!(path.iter().any(|(_, _, _, taken)| *taken > 2));
+            assert_eq!(path, alike(finder(many), doubt, 2, MOMENTS));
+            assert_eq!(path, alike(finder(many), doubt, 1, MORE_MOMENTS));
+            // One that is told does not live the same.
+            assert_ne!(
+                alike(body(), doubt, 1, MOMENTS),
+                alike(body(), doubt, 2, MOMENTS)
+            );
+        }
+    }
+
+    #[test]
+    fn a_body_that_settles_among_more_moments_may_wake_up_in_any() {
+        let mut old = body().born(&shore(), 3);
+        old.live((1, LASTS / 2), None, |_| {});
+        old.happens(Event::Arrivals);
+        let keeps = Keeps {
+            acts: true,
+            choices: true,
+            meanings: true,
+        };
+        let met: std::collections::HashSet<usize> = (0..80)
+            .map(|seed| old.clone().settles(&shore(), seed, keeps).moment)
+            .collect();
+        assert_eq!(met.len(), MORE_MOMENTS);
+    }
+
+    #[test]
+    #[should_panic(expected = "no foods left")]
+    fn foods_cannot_change_once_more_moments_came() {
+        let mut living = body().born(&shore(), 3);
+        living.happens(Event::Arrivals);
+        living.happens(Event::Change);
+    }
+
+    #[test]
+    #[should_panic(expected = "memories, not moments")]
+    fn a_body_that_finds_situations_cannot_be_told_which_moment_to_forget() {
+        finder(FINDS).born(&shore(), 3).forget(&[1]);
+    }
+
+    #[test]
+    fn starting_over_forgets_situations_too() {
+        let mut living = finder(FINDS).born(&shore(), 3);
+        living.live((1, 5_000), None, |_| {});
+        assert!(!living.situations.as_ref().unwrap().known.is_empty());
+        living.starts_over();
+        assert!(living.situations.as_ref().unwrap().known.is_empty());
+        assert_eq!(living.attentions[0].loud.links.len(), 1);
+    }
+
+    #[test]
+    fn doubting_all_reaches_all_memories() {
+        let heed = Heed {
+            doubt: DOUBTS_ALL,
+            ..HEEDS
+        };
+        let mut one = Attention::new(heed);
+        one.grows(9);
+        one.loud.links = vec![[4.0; SENSES]; 9];
+        one.often[0] = 0.1;
+        one.doubt(2, 0.0);
+        assert!(one.loud.links.iter().flatten().all(|link| *link < 4.0));
     }
 }

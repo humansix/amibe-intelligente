@@ -2929,3 +2929,88 @@ About 3 minutes on 18 cores. It writes `target/doubt.html`.
 ```sh
 cargo run --release --example doubt
 ```
+
+## 28. Can a body find by itself which situation it is in?
+
+*Run on 28 December 2026.*
+
+### Question
+
+Since experiment 23, bodies learn whom to listen to in each kind of moment, but they are told which kind it is. Doubt, in experiment 27, relies on it too. Can a body find it by itself?
+
+It could not on the land as it was: nothing a body sensed there depended on the kind of moment, only what fed it. A first measure on practice seeds (870000 to 870015) showed what is at stake: told the moment, a body ends at 28 foods per 1,000 steps. With one choice for all moments it ends at 5, and at 6 at best with other settings.
+
+### Setup
+
+The body and land of experiment 25, with one thing more: **each kind of moment has an air of its own**, 12 substances drawn at random. At each step the air is blurred: each substance is up to 1 above or below its level, itself between 0 and 1. One step says little.
+
+A body that **finds situations** keeps what the air smells of lately (about the last 14 steps), and memories of airs. The nearest memory is called up. If it is near enough, it follows the air a little. When the air stays unlike all memories for 60 steps, it becomes a new one, up to 12.
+Each cell then learns whom to listen to for each memory, as it did for each kind of moment. All cells of a body share the memories.
+
+A life has 120,000 steps with 4 kinds of moments, then 80,000 with 6: **two kinds never met** come among the others, each with a food that never fed. They use the tongues of two of the first four.
+
+| Given | Not given |
+|---|---|
+| That an air goes with each kind of moment, and lasts | Which kind of moment it is, how many there are, when one ends, when new ones come |
+| The rule that makes and calls up memories, and its settings | Which memory goes with what feeds, and with whom to listen to |
+
+Compared with: a body **told** the moment; at most **3 memories**; **24 memories drawn at random** that never change; a body that judges the air **step by step**; **one memory for all**. The same body also lives in an air not blurred, and twice as blurred, with settings that were not chosen for it.
+
+A moment is *known* when it calls up its own memory: the one it calls up most, if no other kind of moment calls it up more.
+
+Settings were chosen on practice seeds (871000 to 872023), those of the rivals too: 4 numbers of drawn memories, 4 ways to judge step by step, and 4 other settings of learning with a single choice.
+
+### Predictions
+
+Written after a rehearsal on other seeds (873000 to 873031) that showed much the same. Foods held well per 1,000 steps.
+
+1. A body that finds situations makes one memory for each kind of moment: 4.0 on average before the new ones come, within 0.2, and 6.0 at the end, within 0.3. It knows the moment at least 95% of the time.
+2. It gets less than a body that is told, by 0 to 5 over the whole life, and at least 22 in its last 40,000 steps.
+3. New situations do not wipe out old ones: in the last 40,000 steps it gets at least 24 in the first four kinds of moments.
+4. With 3 memories, with drawn ones, step by step, or with one for all, a body gets less in the last 40,000 steps, by at least 7. With one for all it gets under 8.
+5. An air twice as blurred defeats it: it knows the moment under 50% of the time and gets under 16 at the end.
+
+### Results
+
+32 lives per row, seeds 430000 to 430031. Foods held well per 1,000 steps, with 95% margins. New kinds of moments come after step 120,000. "Old kinds" is what a body gets in the first four kinds of moments, in the last 40,000 steps. "Known" and "memories" (those called up at least 1% of the time) are given for the 40,000 steps before the new kinds come, then for the last 40,000.
+
+| | 1 to 40,000 | 80,001 to 120,000 | 120,001 to 160,000 | Last 40,000 | Than told, whole life | Old kinds, last 40,000 | Known, before | Known, last | Memories, before | Memories, last |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Told the moment | 6.2 ±1.8 | 25.5 ±1.4 | 25.0 ±1.1 | 28.6 ±0.8 | – | 29.4 ±0.7 | 100.0% | 100.0% | 4.0 | 6.0 |
+| **Finds situations** | 7.0 ±1.3 | 24.4 ±2.6 | 23.4 ±1.8 | 26.8 ±1.5 | -0.5 ±2.3 | 28.1 ±1.4 | 98.5% | 98.3% | 4.0 | 6.0 |
+| 3 memories at most | 4.7 ±1.0 | 18.3 ±1.6 | 13.6 ±1.1 | 13.4 ±1.0 | -8.3 ±1.5 | 17.0 ±1.3 | 76.3% | 53.9% | 3.0 | 3.0 |
+| 24 memories drawn at random | 4.9 ±1.0 | 17.8 ±1.3 | 16.3 ±0.9 | 17.6 ±1.1 | -7.1 ±1.5 | 19.1 ±1.3 | 57.0% | 53.2% | 10.1 | 12.0 |
+| Judges step by step | 3.6 ±0.8 | 14.8 ±1.8 | 13.1 ±1.2 | 13.8 ±1.3 | -9.9 ±1.7 | 14.3 ±1.3 | 71.3% | 61.9% | 4.0 | 6.0 |
+| Makes its memories so too | 2.7 ±0.5 | 6.1 ±1.1 | 5.4 ±0.9 | 5.6 ±0.9 | -15.9 ±1.2 | 5.8 ±1.0 | 33.3% | 29.8% | 6.8 | 7.8 |
+| One memory for all | 2.9 ±0.7 | 5.6 ±0.5 | 5.8 ±0.5 | 5.9 ±0.3 | -15.8 ±1.2 | 5.9 ±0.4 | 31.1% | 22.8% | 1.0 | 1.0 |
+| Finds, air not blurred | 6.7 ±1.5 | 25.9 ±1.5 | 23.5 ±1.3 | 27.7 ±1.3 | -0.0 ±1.8 | 29.0 ±1.2 | 98.6% | 98.0% | 4.0 | 6.0 |
+| Finds, air twice as blurred | 3.8 ±1.0 | 12.6 ±2.0 | 11.0 ±1.6 | 11.3 ±1.8 | -11.4 ±1.9 | 12.6 ±2.2 | 38.8% | 35.8% | 11.5 | 11.7 |
+
+**All five predictions hold.** In a review on other seeds (875000 to 875031), four held; the second did not strictly, as the body that finds got 0.7 ±2.4 more than the one that is told. The row "judges step by step" was added after that review: the first run only had the one below it, where memories are made of single steps as well, which is a weaker rival. The new row has the settings of the favourite: none were chosen for it.
+
+What this shows:
+
+- **A body can find which situation it is in, without being told how many there are.** It makes four memories, then two more when new kinds come, and calls up the right one 98% of the time. The rest is mostly the few steps it needs to recognise a change.
+- **It lives about as well as a body that is told**: 0.5 ±2.3 less over the whole life. At the end a small cost shows: 1.8 ±1.3 less here, 0.6 ±1.2 and 1.1 ±1.0 on the reviewer's seeds (64 lives each, from 430000, 875000 and 960000).
+- **New situations do not wipe out old ones**: it gets 28.1 in the old kinds at the end, against 24.4 before the new ones came. A body that is told goes from 25.5 to 29.4 meanwhile: both go on learning.
+- **Memories must be made from what is met.** Twice as many as it makes at most, but drawn at random, bring 17.6. Several kinds of moments then call up the same one, or one kind calls up several, each to be learned apart.
+- **It must take its time.** Judging by the air of each step, with memories just as good, brings half as much. If memories are made of single steps too, it is worth no more than one memory for all.
+
+What does not go as hoped:
+
+- **An air twice as blurred defeats it.** Its settings suit one blur: with more, it makes nearly all the memories it can, and knows the moment a third of the time. The best of 8 other settings the reviewer tried gets 14.9 there, against 10.2 with these on the same seeds.
+
+### What this does not show
+
+- That a body could do without an air. Here a sign goes with each kind of moment, and it is put there for the body to find. It does not find a situation from what happens to it alone.
+- That it knows which signs matter: the air is a sense apart, given as such, and says nothing else.
+- That it could tell that two airs mean the same, or that one air has come to mean something else. The doubt of experiment 27 might serve there; the two were not tried together.
+- That grouping what looks alike is new. It is an old idea, and the rule here is a simple form of it.
+
+### Run it again
+
+About 30 seconds on 18 cores. It writes `target/situations.html`.
+
+```sh
+cargo run --release --example situations
+```
