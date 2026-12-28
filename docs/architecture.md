@@ -31,6 +31,7 @@ The other modules are worlds and bodies made for one experiment or a few, with n
 | `lineage.rs` | Lineages that inherit genes and learn during life |
 | `attention.rs`, `listening.rs` | Gates that learn which sense, then which cell, to listen to |
 | `situations.rs` | Finding from the air which situation one is in |
+| `versions.rs` | Several meanings kept for one situation |
 | `jobs.rs` | Bodies whose cells have different jobs, doubt, and settling elsewhere |
 
 ## 1. Biology is separate from the actor

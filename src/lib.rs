@@ -29,4 +29,5 @@ pub mod soup;
 pub mod talk;
 pub mod tank;
 pub mod trust;
+pub mod versions;
 pub mod world;
