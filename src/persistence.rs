@@ -168,7 +168,7 @@ impl Store {
         })
     }
 
-    /// Fails as long as the last save of this one did, in this program: what is on disk is older.
+    /// Fails if the last save of this one did, as long as this store stays open: what is on disk is older.
     pub async fn wake<T: Keep>(&self, name: &str) -> Result<Option<T>, Error> {
         let key = (T::KIND, name.into());
         let state = self.ask(|reply| Command::Wake { key, reply }).await?;
