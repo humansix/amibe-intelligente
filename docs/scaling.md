@@ -94,7 +94,7 @@ short list of numbers, and scoring it is a separate function.
 - Attention that copes with late rewards without being set for them, and that compares things with each other rather than learning a table from moments to senses ([experiment 23](experiments.md)).
 - Done in [experiment 25](experiments.md): cells with different jobs each learn whom to listen to. Still to do: jobs that cells find by themselves, and cells that also learn what to say.
 - Save the bodies that talk (experiments 18, 19 and 24) as those of [experiment 26](experiments.md) are. Lineages can be saved too.
-- Let a body find which moment it is by itself: attention, and the doubt of [experiment 27](experiments.md), are told.
+- Done in [experiment 28](experiments.md): a body finds which moment it is, from an air that goes with it. Still to do: from what happens to it alone, and with an air that comes to mean something else.
 - Skip the senses that a gate has closed: so far all are smelled, then most are ignored.
 - Keep several memories, so that a world that comes back is not learned again.
 

@@ -2958,7 +2958,7 @@ Compared with: a body **told** the moment; at most **3 memories**; **24 memories
 
 A moment is *known* when it calls up its own memory: the one it calls up most, if no other kind of moment calls it up more.
 
-Settings were chosen on practice seeds (871000 to 872023), those of the rivals too: 4 numbers of drawn memories, 5 ways to judge step by step, and 4 other settings of learning with a single choice.
+Settings were chosen on practice seeds (871000 to 872023), those of the rivals too: 4 numbers of drawn memories, 4 ways to judge step by step, and 4 other settings of learning with a single choice.
 
 ### Predictions
 
@@ -2969,3 +2969,47 @@ Written after a rehearsal on other seeds (873000 to 873031) that showed much the
 3. New situations do not wipe out old ones: in the last 40,000 steps it gets at least 24 in the first four kinds of moments.
 4. With 3 memories, with drawn ones, step by step, or with one for all, a body gets less in the last 40,000 steps, by at least 7. With one for all it gets under 8.
 5. An air twice as blurred defeats it: it knows the moment under 50% of the time and gets under 16 at the end.
+
+### Results
+
+32 lives per row, seeds 430000 to 430031. Foods held well per 1,000 steps, with 95% margins. New kinds of moments come after step 120,000. "Old kinds" is what a body gets in the first four kinds of moments, in the last 40,000 steps. "Known" and "memories" (those called up at least 1% of the time) are given for the 40,000 steps before the new kinds come, then for the last 40,000.
+
+| | 1 to 40,000 | 80,001 to 120,000 | 120,001 to 160,000 | Last 40,000 | Than told, whole life | Old kinds, last 40,000 | Known, before | Known, last | Memories, before | Memories, last |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Told the moment | 6.2 ±1.8 | 25.5 ±1.4 | 25.0 ±1.1 | 28.6 ±0.8 | – | 29.4 ±0.7 | 100.0% | 100.0% | 4.0 | 6.0 |
+| **Finds situations** | 7.0 ±1.3 | 24.4 ±2.6 | 23.4 ±1.8 | 26.8 ±1.5 | -0.5 ±2.3 | 28.1 ±1.4 | 98.5% | 98.3% | 4.0 | 6.0 |
+| 3 memories at most | 4.7 ±1.0 | 18.3 ±1.6 | 13.6 ±1.1 | 13.4 ±1.0 | -8.3 ±1.5 | 17.0 ±1.3 | 76.3% | 53.9% | 3.0 | 3.0 |
+| 24 memories drawn at random | 4.9 ±1.0 | 17.8 ±1.3 | 16.3 ±0.9 | 17.6 ±1.1 | -7.1 ±1.5 | 19.1 ±1.3 | 57.0% | 53.2% | 10.1 | 12.0 |
+| Judges step by step | 2.7 ±0.5 | 6.1 ±1.1 | 5.4 ±0.9 | 5.6 ±0.9 | -15.9 ±1.2 | 5.8 ±1.0 | 33.3% | 29.8% | 6.8 | 7.8 |
+| One memory for all | 2.9 ±0.7 | 5.6 ±0.5 | 5.8 ±0.5 | 5.9 ±0.3 | -15.8 ±1.2 | 5.9 ±0.4 | 31.1% | 22.8% | 1.0 | 1.0 |
+| Finds, air not blurred | 6.7 ±1.5 | 25.9 ±1.5 | 23.5 ±1.3 | 27.7 ±1.3 | -0.0 ±1.8 | 29.0 ±1.2 | 98.6% | 98.0% | 4.0 | 6.0 |
+| Finds, air twice as blurred | 3.8 ±1.0 | 12.6 ±2.0 | 11.0 ±1.6 | 11.3 ±1.8 | -11.4 ±1.9 | 12.6 ±2.2 | 38.8% | 35.8% | 11.5 | 11.7 |
+
+**All five predictions hold.**
+
+What this shows:
+
+- **A body can find which situation it is in, without being told how many there are.** It makes four memories, then two more when new kinds come, and calls up the right one 98% of the time. The rest is mostly the few steps it needs to recognise a change.
+- **It lives about as well as a body that is told**: 0.5 ±2.3 less over the whole life, and 1.8 less at the end.
+- **New situations do not wipe out old ones**: it gets 28.1 in the old kinds at the end, against 24.4 before the new ones came.
+- **Memories must be made from what is met.** Twice as many as it makes at most, but drawn at random, bring 17.6. Several kinds of moments then call up the same one.
+- **It must take its time.** Judging step by step is worth no more than having one memory for all.
+
+What does not go as hoped:
+
+- **An air twice as blurred defeats it.** Its settings suit one blur: with more, it makes all the memories it can, and none is the right one for long.
+
+### What this does not show
+
+- That a body could do without an air. Here a sign goes with each kind of moment, and it is put there for the body to find. It does not find a situation from what happens to it alone.
+- That it knows which signs matter: the air is a sense apart, given as such, and says nothing else.
+- That it could tell that two airs mean the same, or that one air has come to mean something else. The doubt of experiment 27 might serve there; the two were not tried together.
+- That grouping what looks alike is new. It is an old idea, and the rule here is a simple form of it.
+
+### Run it again
+
+About 30 seconds on 18 cores. It writes `target/situations.html`.
+
+```sh
+cargo run --release --example situations
+```
