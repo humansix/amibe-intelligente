@@ -2816,3 +2816,41 @@ About 10 seconds on 18 cores. It writes `target/wake.html`.
 cargo run --release --example wake
 cargo run --release --example wake -- live    # one body whose life goes on at each run
 ```
+
+## 27. Can a body notice by itself that its world has changed?
+
+*Run on 28 December 2026.*
+
+### Question
+
+In experiment 26 a body did better on a land where all had other meanings once it had forgotten whom it listened to, but not what it could do. It was made to forget by hand. Can it notice by itself, and forget the right part?
+
+### Setup
+
+The body and land of experiment 25. It learns for 100,000 steps. Then, four times, every 40,000 steps, none, one, two or all of the four moments change: each of them gets a food that fed in none, and another tongue. Nothing tells the body.
+
+**Doubt.** For each moment, each cell keeps what a step brings lately (about the last 250 steps of that moment) and what it usually brings (about the last 10,000). When what comes lately falls under half of the usual, it doubts:
+the links that say whom to listen to in that moment fade, faster when it has fallen further. What the cell can do does not fade more than usual. Meanwhile it lowers what it expects, so it stops doubting once it gets used to little.
+
+| Given | Not given |
+|---|---|
+| That a moment that brings far less than usual is to be learned again | That something has changed, when, and in which moments |
+| That choices are to be forgotten, not acts | |
+| The two spans, the threshold, how fast links fade | |
+
+Compared with: a body that **never doubts**; one that **doubts all moments together**; and bodies that never doubt but are made to forget **by hand** at the very step of the change: whom to listen to in the moments that changed, in all
+moments, or everything, acts as well.
+
+Settings were chosen on practice seeds (860000 to 861015), those that doubt all moments together keep the same.
+
+### Predictions
+
+Written after a rehearsal on other seeds (862000 to 862031) that showed much the same, except for two moments, never tried. Foods held well per 1,000 steps, in all steps after the first change. "Gains" are over a body that never doubts in the same world.
+
+1. When nothing changes, doubt costs less than 1.5.
+2. When one moment or all change, doubting the moment that fails gains at least 2.
+3. When one moment changes, that is better than forgetting all choices by hand, by at least 4. Forgetting them all by hand does worse than never doubting.
+4. When all change, forgetting by hand at once stays better than doubt, by 1 to 4.
+5. Doubting all moments together does worse than doubting the one that fails when one changes, by at least 3.
+6. Forgetting acts as well is by far the worst: under 6 in all worlds that change.
+7. Never tried: when two moments change, doubting the moment that fails gains at least 2, and does at least as well as forgetting all choices by hand.

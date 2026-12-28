@@ -51,7 +51,36 @@ pub struct Heed {
     pub forgetting: [f32; 2],
     /// What is let through at least of each cell.
     pub least: f32,
+    pub doubt: Doubt,
 }
+
+/// When what a moment brings falls far below the usual, a cell forgets whom it listened to in that moment.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Doubt {
+    /// Share of the links lost at each step of full doubt. Nothing is doubted if 0.
+    pub forgets: f32,
+    /// Weight of a step in what happens lately, and in what is usual.
+    pub lately: f32,
+    pub usual: f32,
+    /// It doubts under this share of the usual.
+    pub under: f32,
+    /// All moments are doubted together.
+    pub all: bool,
+}
+
+/// The best of those tried on practice seeds.
+pub const DOUBTS: Doubt = Doubt {
+    forgets: 0.01,
+    lately: 0.004,
+    usual: 0.0001,
+    under: 0.5,
+    all: false,
+};
+/// Never doubts.
+pub const SURE: Doubt = Doubt {
+    forgets: 0.0,
+    ..DOUBTS
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum Hears {
@@ -102,6 +131,7 @@ pub const HEEDS: Heed = Heed {
     traces: [0.8, 0.5],
     forgetting: [0.001, 0.0003],
     least: 0.1,
+    doubt: SURE,
 };
 
 const LASTING: Memory = Memory {
@@ -175,6 +205,9 @@ struct Attention {
     /// How much voices usually sway this cell.
     size: f32,
     satiety: f32,
+    /// What each moment brings by step, lately and usually.
+    lately: [f32; MOMENTS],
+    often: [f32; MOMENTS],
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -211,6 +244,8 @@ impl Attention {
             usual: [0.0; SENSES],
             size: 0.1,
             satiety: 0.0,
+            lately: [0.0; MOMENTS],
+            often: [0.0; MOMENTS],
         }
     }
 
@@ -233,6 +268,34 @@ impl Attention {
             self.usual[sense] += 0.01 * (loud - self.usual[sense]);
             // About as strong for all cells, whatever the strength of their links.
             self.swayed.traces[moment][sense] += 0.1 * sway[sense] / self.size.max(1e-3);
+        }
+    }
+
+    /// Compares what this moment brings lately to what it usually does, and forgets if it falls far below.
+    fn doubt(&mut self, moment: usize, meal: f32) {
+        let p = self.p.doubt;
+        if p.forgets == 0.0 {
+            return;
+        }
+        let of = if p.all { 0 } else { moment };
+        self.lately[of] += p.lately * (meal - self.lately[of]);
+        let expected = p.under * self.often[of];
+        if self.lately[of] >= expected {
+            self.often[of] += p.usual * (self.lately[of] - self.often[of]);
+            return;
+        }
+        let doubt = 1.0 - self.lately[of] / expected;
+        // It soon expects little more than what it gets, and stops doubting. If it gets nothing at all, it goes on.
+        self.often[of] += p.lately * (self.lately[of] - self.often[of]);
+        let doubted = if p.all {
+            0..MOMENTS
+        } else {
+            moment..moment + 1
+        };
+        for links in [&mut self.loud, &mut self.swayed] {
+            for link in links.links[doubted.clone()].iter_mut().flatten() {
+                *link *= 1.0 - p.forgets * doubt;
+            }
         }
     }
 
@@ -437,6 +500,42 @@ impl Living {
         told
     }
 
+    /// This many moments, drawn at random, get a food that fed in none, and another tongue. Returns which.
+    pub fn upset(&mut self, moments: usize) -> Vec<usize> {
+        let mut which: Vec<usize> = (0..MOMENTS).collect();
+        which.shuffle(&mut self.world);
+        which.truncate(moments);
+        // Drawn first, so that none gets the food that another one had.
+        let mut others: Vec<usize> = (MOMENTS..NOSES).collect();
+        others.shuffle(&mut self.world);
+        for (&moment, other) in which.iter().zip(others) {
+            self.foods.swap(moment, other);
+            let further = self.world.random_range(1..TONGUES);
+            self.signs[moment] = (self.signs[moment] + further) % TONGUES;
+        }
+        which
+    }
+
+    /// Forgets whom to listen to in these moments.
+    pub fn forget(&mut self, moments: &[usize]) {
+        for one in &mut self.attentions {
+            for links in [&mut one.loud, &mut one.swayed] {
+                for &moment in moments {
+                    links.links[moment] = [0.0; SENSES];
+                    links.traces[moment] = [0.0; SENSES];
+                }
+            }
+        }
+    }
+
+    /// Newborn cells take the place of all, with the same jobs.
+    pub fn starts_over(&mut self) {
+        for (acts, &mouth) in self.acts.iter_mut().zip(&self.mouths) {
+            *acts = self.body.newborn(mouth, &mut self.dice);
+        }
+        self.attentions = self.body.attentions();
+    }
+
     pub fn happens(&mut self, event: Event) {
         match event {
             Event::Nothing => return,
@@ -535,7 +634,10 @@ impl Living {
         acts.iter_mut()
             .for_each(|acts| acts.reward(meal + surprise));
         let learners = attentions.iter_mut();
-        learners.for_each(|one| one.reward(meal, surprise));
+        learners.for_each(|one| {
+            one.doubt(moment, meal);
+            one.reward(meal, surprise);
+        });
 
         let mut said: Vec<[f32; SIZE]> = things
             .iter()
@@ -1054,5 +1156,102 @@ mod tests {
             assert_eq!(moved.things, newborn.things);
             assert_ne!(old.foods, newborn.foods);
         }
+    }
+
+    #[test]
+    fn a_moment_that_fails_is_doubted_and_the_others_are_not() {
+        for all in [false, true] {
+            let doubt = Doubt { all, ..DOUBTS };
+            let mut one = Attention::new(Heed { doubt, ..HEEDS });
+            one.loud.links = [[4.0; SENSES]; MOMENTS];
+            // Both moments feed well for long: nothing is forgotten.
+            for step in 0..40_000 {
+                one.doubt(step / 500 % 2, if step % 30 == 0 { 1.0 } else { 0.0 });
+            }
+            assert_eq!(one.loud.links[1], [4.0; SENSES]);
+            // Then one brings nothing.
+            for _ in 0..2_000 {
+                one.doubt(1, 0.0);
+            }
+            assert!(one.loud.links[1][0] < 0.5);
+            assert_eq!(one.loud.links[0][0] < 0.5, all);
+            // It gets used to little, then what it learns stays.
+            let little = |one: &mut Attention| {
+                for step in 0..4_000 {
+                    one.doubt(1, if step % 200 == 0 { 1.0 } else { 0.0 });
+                }
+            };
+            little(&mut one);
+            one.loud.links[1] = [4.0; SENSES];
+            little(&mut one);
+            assert!(one.loud.links[1][0] > 2.0);
+        }
+    }
+
+    #[test]
+    fn who_is_sure_forgets_nothing() {
+        let mut one = Attention::new(HEEDS);
+        let before = one.clone();
+        for step in 0..5_000 {
+            one.doubt(0, if step < 2_500 { 1.0 } else { 0.0 });
+        }
+        assert_eq!(one, before);
+    }
+
+    #[test]
+    fn upset_moments_get_foods_that_fed_in_none_and_other_tongues() {
+        for moments in [0, 1, 4] {
+            let mut living = body().born(&shore(), 3);
+            for _ in 0..20 {
+                let (foods, signs) = (living.foods.clone(), living.signs.clone());
+                let upset = living.upset(moments);
+                assert_eq!(upset.len(), moments);
+                for moment in 0..MOMENTS {
+                    let changed = upset.contains(&moment);
+                    assert_eq!(living.foods[moment] != foods[moment], changed);
+                    assert_eq!(living.signs[moment] != signs[moment], changed);
+                    assert!(!changed || !foods[..MOMENTS].contains(&living.foods[moment]));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_body_forgets_the_moments_it_is_told_to_or_all() {
+        let mut living = body().born(&shore(), 3);
+        living.live((1, 6_000), None, |_| {});
+        let old = living.clone();
+        living.forget(&[2]);
+        for (new, old) in living.attentions.iter().zip(&old.attentions) {
+            assert_eq!(new.loud.links[2], [0.0; SENSES]);
+            assert_eq!(new.swayed.links[2], [0.0; SENSES]);
+            assert_eq!(new.loud.links[1], old.loud.links[1]);
+        }
+        assert_eq!(living.acts, old.acts);
+        living.starts_over();
+        assert_eq!(living.attentions, body().attentions());
+        assert!(
+            living
+                .acts
+                .iter()
+                .zip(&old.acts)
+                .all(|(new, old)| new != old)
+        );
+    }
+
+    #[test]
+    fn a_body_that_doubts_recovers_sooner() {
+        let after = |doubt| {
+            let seeds: Vec<u64> = (808_000..808_012).collect();
+            let hears = Hears::Own(Heed { doubt, ..HEEDS });
+            let held = in_parallel(&seeds, |&seed| {
+                let mut living = hearing(hears).born(&shore(), seed);
+                living.live((1, 100_000), None, |_| {});
+                living.upset(4);
+                living.live((1, 30_000), None, |_| {}).held[0]
+            });
+            held.iter().sum::<u32>()
+        };
+        assert!(after(DOUBTS) > after(SURE));
     }
 }
