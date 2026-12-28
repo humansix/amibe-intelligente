@@ -8,6 +8,7 @@ use amibe_intelligente::jobs::{self, Living};
 use amibe_intelligente::lineage::{Lineage, Population, Way, World};
 use amibe_intelligente::persistence::{Keep, Store};
 use amibe_intelligente::phrase::both;
+use serde::{Deserialize, Serialize};
 
 struct TempDb(std::path::PathBuf);
 
@@ -163,10 +164,46 @@ async fn a_body_that_cannot_be_read_does_not_wake_up_as_a_newborn() {
     let cut = "UPDATE kept SET state = substr(state, 1, 1000)";
     assert_eq!(other.execute(cut, []).unwrap(), 1);
     assert!(store.wake::<Living>("one").await.is_err());
-    // A save that fails is told too.
+}
+
+#[tokio::test]
+async fn a_body_whose_last_save_failed_does_not_wake_up() {
+    let db = TempDb::new("not-kept");
+    let store = Store::open(&db.0).unwrap();
+    let body = jobs::body().born(&shore(), 5);
+    store.keep("two", &body).unwrap();
+    store.flush().await.unwrap();
+    let other = rusqlite::Connection::open(&db.0).unwrap();
     other
-        .execute_batch("ALTER TABLE kept RENAME TO away")
+        .execute_batch(
+            "CREATE TRIGGER full BEFORE INSERT ON kept BEGIN SELECT RAISE(FAIL, 'full'); END",
+        )
         .unwrap();
-    store.keep("one", &jobs::body().born(&shore(), 5)).unwrap();
+    store.keep("one", &body).unwrap();
+    // Told each time, whatever else is asked in between.
+    assert!(store.wake::<Living>("one").await.is_err());
+    assert!(store.wake::<Living>("two").await.unwrap().is_some());
     assert!(store.flush().await.is_err());
+    assert!(store.wake::<Living>("one").await.is_err());
+    other.execute_batch("DROP TRIGGER full").unwrap();
+    store.keep("one", &body).unwrap();
+    assert!(store.wake::<Living>("one").await.unwrap().is_some());
+}
+
+#[tokio::test]
+async fn what_could_not_be_read_again_does_not_replace_what_can() {
+    #[derive(Serialize, Deserialize)]
+    struct Number(f32);
+    impl Keep for Number {
+        const KIND: &'static str = "number";
+        fn age(&self) -> u64 {
+            0
+        }
+    }
+    let db = TempDb::new("number");
+    let store = Store::open(&db.0).unwrap();
+    store.keep("one", &Number(2.0)).unwrap();
+    assert!(store.keep("one", &Number(f32::NAN)).is_err());
+    let woken: Number = store.wake("one").await.unwrap().expect("a number");
+    assert_eq!(woken.0, 2.0);
 }

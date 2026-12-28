@@ -180,6 +180,9 @@ async fn main() -> Result<(), Error> {
         let (mean, margin) = margin(&gains);
         println!("   {name:<26}{mean:>+6.1} ±{margin:<4.1}");
     }
+    let gains: Vec<f32> = all[3].iter().zip(&all[2]).map(|(a, b)| a - b).collect();
+    let (mean, margin) = margin(&gains);
+    println!("Keeping its acts only, more than keeping all: {mean:+.1} ±{margin:.1}");
     let data = serde_json::to_string(&data)?;
     std::fs::create_dir_all("target")?;
     let page = include_str!("page.html").replace("/* data */ null", &data);

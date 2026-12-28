@@ -2789,18 +2789,30 @@ By mistake, a first run on the seeds meant to be official (390000 to 390031) cam
 | **Same meanings**, woken with all it learned | 27.7 ±2.4 | 27.4 ±1.9 | 26.8 ±1.8 | 27.4 ±1.8 | 27.2 ±1.8 | +12.5 ±2.8 |
 | **Other meanings**, woken with all it learned | 4.7 ±1.5 | 8.5 ±1.3 | 18.3 ±1.8 | 27.2 ±1.3 | 19.5 ±1.3 | +4.8 ±2.2 |
 | Other meanings, keeps only what it can do | 7.5 ±2.0 | 13.3 ±1.7 | 21.9 ±1.8 | 27.2 ±1.0 | 22.0 ±1.3 | +7.3 ±2.2 |
-| Other meanings, keeps only whom it listens to | 1.0 ±0.2 | 1.1 ±0.3 | 4.0 ±1.8 | 14.8 ±3.6 | 7.2 ±2.0 | -7.5 ±2.3 |
+| Other meanings, keeps only whom it listens to | 1.2 ±0.5 | 2.5 ±0.8 | 8.9 ±2.3 | 20.4 ±3.0 | 11.9 ±2.2 | -2.8 ±2.7 |
 
 All 32 lived the next 20,000 steps exactly as if they had never stopped. A body takes about 62 KB, is handed over and written in less than 1 ms, and read again in less than 1 ms.
 
-**All four predictions hold.** The run that did not count (seeds from 390000) showed the same.
+**The last row was corrected after a review.** A body that kept only its choices also kept what it expected of a food, so its newborn cells were disappointed by nearly all they got. That alone cost most of what the row first showed: 7.2, or 7.5 less than a newborn. What a body expects now goes with what it can do. The other rows are not changed by it.
+
+As the code had changed, 96 more bodies were tried on fresh seeds (410000 to 410095), all steps together:
+
+| | All | More than a newborn |
+|---|---|---|
+| Newborn | 12.2 ±1.2 | |
+| Same meanings, woken with all it learned | 28.2 ±0.3 | +16.1 ±1.2 |
+| Other meanings, woken with all it learned | 19.4 ±0.6 | +7.2 ±1.3 |
+| Other meanings, keeps only what it can do | 22.5 ±0.5 | +10.4 ±1.3 |
+| Other meanings, keeps only whom it listens to | 10.7 ±1.1 | -1.5 ±1.6 |
+
+**Predictions 1 to 3 hold, and the first half of the fourth.** Its second half is not shown: with its choices alone, a body does no better than a newborn, but the 96 fresh bodies do not say clearly that it does worse.
 
 What this shows:
 
 - **A learned body can be saved at any step and woken up as if nothing had happened.** The first amibe could only do so at planned steps.
 - **What it learned works at once on another land where the same things feed.**
 - **Where all has other meanings, experience still helps**: pushing towards what one listens to, and holding as the tongue says, are worth something everywhere. Which nose and which tongue to listen to are not.
-- **Old choices are a burden there.** A body that forgets them does better than one that keeps all, and with them alone it does worse than a newborn. Nothing in the body tells it to forget them: here it is done by hand.
+- **Old choices are a burden there.** A body that forgets them does better than one that keeps all (+2.4 ±1.1, and +3.2 ±0.8 on the fresh seeds), and with them alone it does no better than a newborn. Nothing in the body tells it to forget them: here it is done by hand.
 
 ### What this does not show
 
