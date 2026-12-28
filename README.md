@@ -136,7 +136,7 @@ cargo test
 - **Waking up**: a learned body can be saved at any step and goes on exactly as if it had never stopped. Woken up on another land where the same things feed, it does as well at once (27.7 foods in the first 4,000
   steps, 1.5 for a newborn). If all has other meanings there, it still gets 4.8 more than a newborn over 80,000 steps, and 7.3 more if it forgets whom it listened to: what cells can do is worth something everywhere, their choices are not.
 - **Doubt**: a body that compares what each moment brings lately to what it usually does notices by itself that it has changed, and forgets whom it listened to in that moment only. When one moment of
-  four changes it gets 25.4 foods, against 22.0 if it never doubts, 17.8 if it is made to forget all its choices, and 5.0 if it starts over. It costs 0.7 when nothing changes.
+  four changes it gets 25.4 foods, against 22.0 if it never doubts, 17.8 if it is made to forget all its choices, and 6.5 if it starts over. It costs 0.7 when nothing changes.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments

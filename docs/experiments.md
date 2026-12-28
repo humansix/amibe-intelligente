@@ -2878,7 +2878,7 @@ Written after a rehearsal on other seeds (862000 to 862031) that showed much the
 | Doubts all moments together | 26.2 ±1.2 | 19.4 ±0.9 | 17.1 ±0.8 | 15.5 ±0.7 |
 | By hand: whom to listen to, where it changed | – | 26.3 ±0.6 | 24.2 ±0.5 | 18.1 ±0.7 |
 | By hand: whom to listen to, everywhere | – | 17.8 ±0.7 | 18.5 ±1.0 | 18.1 ±0.7 |
-| By hand: all, acts as well | – | 5.0 ±0.7 | 3.5 ±0.5 | 4.0 ±0.7 |
+| By hand: all, acts as well | – | 6.5 ±0.8 | 6.7 ±0.9 | 6.4 ±0.7 |
 
 In the first 10,000 steps after each change:
 
@@ -2889,11 +2889,13 @@ In the first 10,000 steps after each change:
 | Doubts all moments together | 25.7 ±1.4 | 16.5 ±1.3 | 12.4 ±0.8 | 7.9 ±0.8 |
 | By hand: whom to listen to, where it changed | – | 24.7 ±0.6 | 19.9 ±0.7 | 10.3 ±0.9 |
 | By hand: whom to listen to, everywhere | – | 10.7 ±0.9 | 11.3 ±1.1 | 10.3 ±0.9 |
-| By hand: all, acts as well | – | 1.5 ±0.3 | 1.1 ±0.2 | 1.3 ±0.2 |
+| By hand: all, acts as well | – | 2.3 ±0.4 | 2.4 ±0.4 | 2.4 ±0.4 |
 
 While learning, before any change, a body that never doubts gets 17.2 ±1.6, one that doubts the moment that fails 15.6 ±2.1, one that doubts all of them together 12.6 ±2.5.
 
-**All seven predictions hold**, also the one never tried.
+**Six of the seven predictions hold**, also the one never tried. The sixth holds in part: forgetting acts as well is by far the worst, but gets 6.4 to 6.7, not under 6.
+
+The last row was corrected after the first run, on the same seeds: as in experiment 26, bodies that started over kept what they expected of a food, and got only 3.5 to 5.0. The sixth prediction came from a rehearsal with that flaw. The other rows are the same to the last digit.
 
 What this shows:
 
