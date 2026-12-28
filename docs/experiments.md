@@ -2944,7 +2944,7 @@ It could not on the land as it was: nothing a body sensed there depended on the 
 
 The body and land of experiment 25, with one thing more: **each kind of moment has an air of its own**, 12 substances drawn at random. At each step the air is blurred: each substance is up to 1 above or below its level, itself between 0 and 1. One step says little.
 
-A body that **finds situations** keeps what the air smells of lately (about the last 14 steps), and memories of airs. The nearest memory is called up, if it is near enough, and follows the air a little. When the air stays unlike all memories for 60 steps, it becomes a new one, up to 12.
+A body that **finds situations** keeps what the air smells of lately (about the last 14 steps), and memories of airs. The nearest memory is called up. If it is near enough, it follows the air a little. When the air stays unlike all memories for 60 steps, it becomes a new one, up to 12.
 Each cell then learns whom to listen to for each memory, as it did for each kind of moment. All cells of a body share the memories.
 
 A life has 120,000 steps with 4 kinds of moments, then 80,000 with 6: **two kinds never met** come among the others, each with a food that never fed. They use the tongues of two of the first four.
@@ -2980,24 +2980,25 @@ Written after a rehearsal on other seeds (873000 to 873031) that showed much the
 | **Finds situations** | 7.0 ±1.3 | 24.4 ±2.6 | 23.4 ±1.8 | 26.8 ±1.5 | -0.5 ±2.3 | 28.1 ±1.4 | 98.5% | 98.3% | 4.0 | 6.0 |
 | 3 memories at most | 4.7 ±1.0 | 18.3 ±1.6 | 13.6 ±1.1 | 13.4 ±1.0 | -8.3 ±1.5 | 17.0 ±1.3 | 76.3% | 53.9% | 3.0 | 3.0 |
 | 24 memories drawn at random | 4.9 ±1.0 | 17.8 ±1.3 | 16.3 ±0.9 | 17.6 ±1.1 | -7.1 ±1.5 | 19.1 ±1.3 | 57.0% | 53.2% | 10.1 | 12.0 |
-| Judges step by step | 2.7 ±0.5 | 6.1 ±1.1 | 5.4 ±0.9 | 5.6 ±0.9 | -15.9 ±1.2 | 5.8 ±1.0 | 33.3% | 29.8% | 6.8 | 7.8 |
+| Judges step by step | 3.6 ±0.8 | 14.8 ±1.8 | 13.1 ±1.2 | 13.8 ±1.3 | -9.9 ±1.7 | 14.3 ±1.3 | 71.3% | 61.9% | 4.0 | 6.0 |
+| Makes its memories so too | 2.7 ±0.5 | 6.1 ±1.1 | 5.4 ±0.9 | 5.6 ±0.9 | -15.9 ±1.2 | 5.8 ±1.0 | 33.3% | 29.8% | 6.8 | 7.8 |
 | One memory for all | 2.9 ±0.7 | 5.6 ±0.5 | 5.8 ±0.5 | 5.9 ±0.3 | -15.8 ±1.2 | 5.9 ±0.4 | 31.1% | 22.8% | 1.0 | 1.0 |
 | Finds, air not blurred | 6.7 ±1.5 | 25.9 ±1.5 | 23.5 ±1.3 | 27.7 ±1.3 | -0.0 ±1.8 | 29.0 ±1.2 | 98.6% | 98.0% | 4.0 | 6.0 |
 | Finds, air twice as blurred | 3.8 ±1.0 | 12.6 ±2.0 | 11.0 ±1.6 | 11.3 ±1.8 | -11.4 ±1.9 | 12.6 ±2.2 | 38.8% | 35.8% | 11.5 | 11.7 |
 
-**All five predictions hold.**
+**All five predictions hold.** In a review, they held on other seeds too (875000 to 875031). The row "judges step by step" was added after that review: the first run only had the one below it, where memories are made of single steps as well, which is a weaker rival.
 
 What this shows:
 
 - **A body can find which situation it is in, without being told how many there are.** It makes four memories, then two more when new kinds come, and calls up the right one 98% of the time. The rest is mostly the few steps it needs to recognise a change.
-- **It lives about as well as a body that is told**: 0.5 ±2.3 less over the whole life, and 1.8 less at the end.
-- **New situations do not wipe out old ones**: it gets 28.1 in the old kinds at the end, against 24.4 before the new ones came.
-- **Memories must be made from what is met.** Twice as many as it makes at most, but drawn at random, bring 17.6. Several kinds of moments then call up the same one.
-- **It must take its time.** Judging step by step is worth no more than having one memory for all.
+- **It lives about as well as a body that is told**: 0.5 ±2.3 less over the whole life. At the end a small cost shows: 1.8 ±1.3 less here, 0.6 ±1.2 and 1.1 ±1.0 on the reviewer's seeds (64 lives each, from 430000, 875000 and 960000).
+- **New situations do not wipe out old ones**: it gets 28.1 in the old kinds at the end, against 24.4 before the new ones came. A body that is told goes from 25.5 to 29.4 meanwhile: both go on learning.
+- **Memories must be made from what is met.** Twice as many as it makes at most, but drawn at random, bring 17.6. Several kinds of moments then call up the same one, or one kind calls up several, each to be learned apart.
+- **It must take its time.** Judging by the air of each step, with memories just as good, brings half as much. If memories are made of single steps too, it is worth no more than one memory for all.
 
 What does not go as hoped:
 
-- **An air twice as blurred defeats it.** Its settings suit one blur: with more, it makes all the memories it can, and none is the right one for long.
+- **An air twice as blurred defeats it.** Its settings suit one blur: with more, it makes nearly all the memories it can, and knows the moment a third of the time. The best of 8 other settings the reviewer tried gets 14.9 there, against 10.2 with these on the same seeds.
 
 ### What this does not show
 

@@ -63,21 +63,21 @@ th { font-weight: 500; color: var(--soft); } td.group { font-weight: 600; paddin
 </main>
 <script>
 const D = /* data */ null;
-const COLORS = ["--soft", "--both", "--genes", "--food", "--learning", "--attention"];
+const COLORS = ["--soft", "--both", "--genes", "--food", "--learning", "--ink", "--attention"];
 const T = {
   en: { other: "Français", title: "A body that finds which situation it is in",
     about: "What feeds, and how to hold it, depends on the kind of moment. Each kind has an air of its own, blurred at each step. A body that finds situations is not told how many there are, nor when one ends: it makes a memory when the air stays unlike all those it knows. After 120,000 steps, two kinds of moments never met come among the four others.",
     foods: "Foods held well", axis: "Per 1,000 steps, by thousands of steps of life. Dashed line: two new kinds of moments.",
     oneLife: "What one body made of it", oneAbout: "The first life, in its last 40,000 steps. Share of each kind of moment, in %, that calls up each memory. Memories have no name: they are numbered in the order they were made.",
     moment: "Kind of moment", memory: "Memory", fresh: "new", numbers: "In numbers",
-    rows: ["Told which moment it is", "Finds situations", "Finds, 3 memories at most", "24 memories drawn at random", "Finds, judging step by step", "One memory for all", "Finds, air not blurred", "Finds, air twice as blurred"],
+    rows: ["Told which moment it is", "Finds situations", "Finds, 3 memories at most", "24 memories drawn at random", "Finds, judging step by step", "Also makes memories step by step", "One memory for all", "Finds, air not blurred", "Finds, air twice as blurred"],
     head: ["Per 1,000 steps", "Steps 1 to 40,000", "80,001 to 120,000", "After the new ones", "Last 40,000", "Moments known, before", "Moments known, last"], step: "Thousands of steps" },
   fr: { other: "English", title: "Un corps qui découvre dans quelle situation il est",
     about: "Ce qui nourrit, et comment le tenir, dépend du type de moment. Chaque type a un air à lui, brouillé à chaque pas. Un corps qui découvre les situations ne sait ni combien il y en a, ni quand l'une finit : il crée un souvenir quand l'air reste différent de tous ceux qu'il connaît. Après 120 000 pas, deux types de moments jamais rencontrés s'ajoutent aux quatre autres.",
     foods: "Nourritures bien tenues", axis: "Pour 1 000 pas, par milliers de pas de vie. Trait pointillé : deux nouveaux types de moments.",
     oneLife: "Ce qu'un corps en a fait", oneAbout: "La première vie, dans ses 40 000 derniers pas. Part de chaque type de moment, en %, qui rappelle chaque souvenir. Les souvenirs n'ont pas de nom : ils sont numérotés dans l'ordre où ils sont nés.",
     moment: "Type de moment", memory: "Souvenir", fresh: "nouveau", numbers: "En chiffres",
-    rows: ["On lui dit le moment", "Découvre les situations", "Découvre, 3 souvenirs au plus", "24 souvenirs tirés au hasard", "Découvre, en jugeant pas à pas", "Un seul souvenir pour tout", "Découvre, air non brouillé", "Découvre, air deux fois plus brouillé"],
+    rows: ["On lui dit le moment", "Découvre les situations", "Découvre, 3 souvenirs au plus", "24 souvenirs tirés au hasard", "Découvre, en jugeant pas à pas", "Crée aussi ses souvenirs pas à pas", "Un seul souvenir pour tout", "Découvre, air non brouillé", "Découvre, air deux fois plus brouillé"],
     head: ["Pour 1 000 pas", "Pas 1 à 40 000", "80 001 à 120 000", "Après les nouveaux", "40 000 derniers", "Moments reconnus, avant", "Moments reconnus, à la fin"], step: "Milliers de pas" },
 };
 const $ = id => document.getElementById(id), css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();

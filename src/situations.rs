@@ -50,6 +50,8 @@ pub struct Finds {
     pub most: usize,
     /// All memories are there from birth, drawn at random, and never change.
     pub drawn: bool,
+    /// Calls up the memory nearest to the air of this very step. Memories are still made of what lasts.
+    pub hasty: bool,
 }
 
 /// The best of those tried on practice seeds.
@@ -61,6 +63,7 @@ pub const FINDS: Finds = Finds {
     follows: 0.02,
     most: 12,
     drawn: false,
+    hasty: false,
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -87,13 +90,25 @@ impl Situations {
         }
     }
 
-    /// Which memory this air calls up. The first one if there is none yet.
+    /// Which memory this air calls up: the nearest, even if it is far. The first one if there is none yet.
     pub fn feels(&mut self, air: &Smell) -> usize {
+        let one = self.follows(air);
+        if self.p.hasty {
+            return self.nearest(air).map_or(0, |(one, _)| one);
+        }
+        one
+    }
+
+    fn nearest(&self, air: &Smell) -> Option<(usize, f32)> {
+        let far = self.known.iter().map(|known| apart(known, air));
+        far.enumerate().min_by(|a, b| a.1.total_cmp(&b.1))
+    }
+
+    fn follows(&mut self, air: &Smell) -> usize {
         for (lately, now) in self.lately.iter_mut().zip(air) {
             *lately += self.p.lately * (now - *lately);
         }
-        let far = self.known.iter().map(|known| apart(known, &self.lately));
-        let nearest = far.enumerate().min_by(|a, b| a.1.total_cmp(&b.1));
+        let nearest = self.nearest(&self.lately);
         if self.p.drawn {
             return nearest.map_or(0, |(one, _)| one);
         }
@@ -199,5 +214,36 @@ mod tests {
         }
         assert_eq!(one.known.len(), 1);
         assert!((one.known[0][3] - air.kinds[0][3]).abs() < 0.1);
+    }
+
+    #[test]
+    fn what_is_far_from_all_memories_calls_up_the_nearest() {
+        let mut one = born(FINDS);
+        one.known = vec![[0.0; SIZE], [0.6; SIZE], [2.0; SIZE]];
+        one.lately = [1.0; SIZE];
+        assert_eq!(one.feels(&[1.0; SIZE]), 1);
+        assert_eq!(one.strange, 1);
+        // Judging by this very step gives another answer, and changes nothing else.
+        let mut hasty = one.clone();
+        hasty.p.hasty = true;
+        assert_eq!(one.feels(&[3.0; SIZE]), 1);
+        assert_eq!(hasty.feels(&[3.0; SIZE]), 2);
+        assert_eq!((hasty.known, hasty.strange), (one.known, one.strange));
+    }
+
+    #[test]
+    fn patience_goes_on_once_saved() {
+        let mut one = born(FINDS);
+        for _ in 0..40 {
+            one.feels(&[0.9; SIZE]);
+        }
+        let saved = serde_json::to_string(&one).unwrap();
+        let mut woken: Situations = serde_json::from_str(&saved).unwrap();
+        for _ in 0..20 {
+            one.feels(&[0.9; SIZE]);
+            woken.feels(&[0.9; SIZE]);
+        }
+        assert_eq!(one.known.len(), 1);
+        assert_eq!(woken, one);
     }
 }

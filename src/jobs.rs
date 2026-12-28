@@ -450,6 +450,7 @@ impl Body {
     }
 
     pub fn born(&self, land: &Shore, seed: u64) -> Living {
+        assert!(self.finds.is_none() || self.hears != Hears::ByRote);
         let mut world = Dice::seed_from_u64(seed);
         let mut dice = Dice::seed_from_u64(world.random());
         let calendar = Dice::seed_from_u64(world.random());
@@ -604,8 +605,9 @@ impl Living {
         which
     }
 
-    /// Forgets whom to listen to in these moments.
+    /// Forgets whom to listen to in these moments. Only for a body that is told which one it is.
     pub fn forget(&mut self, moments: &[usize]) {
+        assert!(self.situations.is_none(), "it knows memories, not moments");
         for one in &mut self.attentions {
             for links in [&mut one.loud, &mut one.swayed] {
                 for &moment in moments {
@@ -622,6 +624,7 @@ impl Living {
             *acts = self.body.newborn(mouth, &mut self.dice);
         }
         self.attentions = self.body.attentions();
+        self.situations = (self.body.finds).map(|p| Situations::new(p, &mut self.dice));
         self.usual = 0.0;
     }
 
@@ -629,10 +632,13 @@ impl Living {
         match event {
             Event::Nothing => return,
             Event::Change => {
+                assert!(self.kinds == MOMENTS, "no foods left");
                 self.changed = true;
                 return;
             }
             Event::Arrivals => {
+                assert!(!self.changed, "no foods left");
+                assert!(self.body.hears != Hears::ByRote, "no links for them");
                 self.kinds = MORE_MOMENTS;
                 return;
             }
@@ -660,6 +666,9 @@ impl Living {
         assert_eq!(self.mouths, self.body.born(land, seed).mouths, "same jobs");
         let mut settled = self.body.born(land, seed);
         settled.age = self.age;
+        if keeps.meanings {
+            settled.kinds = self.kinds;
+        }
         if !self.age.is_multiple_of(LASTS as u64) {
             settled.moment = settled.calendar.random_range(0..settled.kinds);
         }
@@ -675,7 +684,6 @@ impl Living {
             settled.foods = self.foods;
             settled.signs = self.signs;
             settled.changed = self.changed;
-            settled.kinds = self.kinds;
             if let (Some(air), Some(old)) = (&mut settled.air, self.air) {
                 air.kinds = old.kinds;
             }
@@ -1525,12 +1533,14 @@ mod tests {
     fn moments_never_met_come_with_foods_of_their_own() {
         let mut living = body().born(&shore(), 3);
         let mut foods = [None; MORE_MOMENTS];
+        let signs = living.signs.clone();
         for (kinds, event) in [(MOMENTS, Event::Nothing), (MORE_MOMENTS, Event::Arrivals)] {
             living.happens(event);
             living.live((1, 30_000), None, |scene| {
                 assert!(scene.moment < kinds && scene.taken == scene.moment);
                 let food = foods[scene.moment].get_or_insert(scene.feeds);
                 assert_eq!(*food, scene.feeds);
+                assert_eq!(scene.tells, signs[scene.moment % TONGUES]);
             });
             let met: std::collections::HashSet<_> = foods.iter().flatten().collect();
             assert_eq!(met.len(), kinds);
@@ -1565,5 +1575,90 @@ mod tests {
         let one = Finds { most: 1, ..FINDS };
         let life = (1, 60_000);
         assert!(held(finder(FINDS), life, 0) > 2 * held(finder(one), life, 0));
+    }
+
+    #[test]
+    fn nothing_of_the_calendar_reaches_a_body_that_finds_situations() {
+        // Where all moments are alike, only the calendar tells them apart.
+        let alike = |body: Body, doubt, calendar: u64, kinds| {
+            let hears = Hears::Own(Heed { doubt, ..HEEDS });
+            let mut living = Body { hears, ..body }.born(&shore(), 3);
+            living.foods = vec![living.foods[0]; NOSES];
+            living.signs = vec![living.signs[0]; TONGUES];
+            if let Some(air) = &mut living.air {
+                air.kinds = vec![air.kinds[0]; MORE_MOMENTS];
+            }
+            living.calendar = Dice::seed_from_u64(calendar);
+            living.kinds = kinds;
+            let mut path = Vec::new();
+            living.live((1, 12_000), None, |scene| {
+                path.push((scene.at, scene.grip, scene.held, scene.taken));
+            });
+            path
+        };
+        for doubt in [SURE, DOUBTS, DOUBTS_ALL] {
+            let path = alike(finder(FINDS), doubt, 1, MOMENTS);
+            assert_eq!(path, alike(finder(FINDS), doubt, 2, MOMENTS));
+            assert_eq!(path, alike(finder(FINDS), doubt, 1, MORE_MOMENTS));
+            // One that is told does not live the same.
+            assert_ne!(
+                alike(body(), doubt, 1, MOMENTS),
+                alike(body(), doubt, 2, MOMENTS)
+            );
+        }
+    }
+
+    #[test]
+    fn a_body_that_settles_among_more_moments_may_wake_up_in_any() {
+        let mut old = body().born(&shore(), 3);
+        old.live((1, LASTS / 2), None, |_| {});
+        old.happens(Event::Arrivals);
+        let keeps = Keeps {
+            acts: true,
+            choices: true,
+            meanings: true,
+        };
+        let met: std::collections::HashSet<usize> = (0..80)
+            .map(|seed| old.clone().settles(&shore(), seed, keeps).moment)
+            .collect();
+        assert_eq!(met.len(), MORE_MOMENTS);
+    }
+
+    #[test]
+    #[should_panic(expected = "no foods left")]
+    fn foods_cannot_change_once_more_moments_came() {
+        let mut living = body().born(&shore(), 3);
+        living.happens(Event::Arrivals);
+        living.happens(Event::Change);
+    }
+
+    #[test]
+    #[should_panic(expected = "memories, not moments")]
+    fn a_body_that_finds_situations_cannot_be_told_which_moment_to_forget() {
+        finder(FINDS).born(&shore(), 3).forget(&[1]);
+    }
+
+    #[test]
+    fn starting_over_forgets_situations_too() {
+        let mut living = finder(FINDS).born(&shore(), 3);
+        living.live((1, 5_000), None, |_| {});
+        assert!(!living.situations.as_ref().unwrap().known.is_empty());
+        living.starts_over();
+        assert!(living.situations.as_ref().unwrap().known.is_empty());
+        assert_eq!(living.attentions[0].loud.links.len(), 1);
+    }
+
+    #[test]
+    fn doubting_all_reaches_all_memories() {
+        let heed = Heed {
+            doubt: DOUBTS_ALL,
+            ..HEEDS
+        };
+        let mut one = Attention::new(heed);
+        one.grows(9);
+        one.loud.links = vec![[4.0; SENSES]; 9];
+        one.often[0] = 0.1;
+        one.doubt(2, 0.0);
+        assert!(one.loud.links.iter().flatten().all(|link| *link < 4.0));
     }
 }

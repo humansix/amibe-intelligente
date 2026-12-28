@@ -123,7 +123,14 @@ fn main() {
             }),
         ),
         (
-            "finds, step by step",
+            "judges step by step",
+            finds(Finds {
+                hasty: true,
+                ..FINDS
+            }),
+        ),
+        (
+            "makes them so too",
             finds(Finds {
                 lately: 1.0,
                 near: 0.66,
