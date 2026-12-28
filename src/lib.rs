@@ -24,6 +24,7 @@ pub mod organism;
 pub mod persistence;
 pub mod phrase;
 pub mod physics;
+pub mod reading;
 pub mod signals;
 pub mod situations;
 pub mod soup;
