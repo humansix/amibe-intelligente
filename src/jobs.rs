@@ -3,8 +3,8 @@
 //! cells, but nothing tells them so: they learn it, all by the same rule. How fast each job learns its acts is
 //! given.
 //!
-//! What a cell heard louder than usual just before a meal is listened to more. So is, after a good surprise,
-//! what pushed the cell to do what it did. After a bad surprise, it is listened to less.
+//! What a cell heard louder than usual just before a good outcome is listened to more. So is, after a good
+//! surprise, what pushed the cell to do what it did. After a bad surprise, both are listened to less.
 
 use std::f32::consts::TAU;
 
@@ -35,12 +35,13 @@ const USUAL: f32 = 0.05;
 /// How a cell learns whom to listen to.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Heed {
-    /// How much a meal changes the links to those that were louder than usual.
+    /// How much a reward changes the links to those that were louder than usual. A reward is a meal, plus how
+    /// surprising it is: it is below 0 when food is spilled.
     pub loud: f32,
     /// How much a surprise changes the links to those that swayed the cell.
     pub swayed: f32,
-    /// If so, those that swayed it are strengthened by meals, expected or not, instead of surprises.
-    pub meals: bool,
+    /// If so, those that swayed it learn from rewards, as the others do, instead of surprises alone.
+    pub rewards: bool,
     /// Share of the memory of who was loud, and of who swayed, kept at each step.
     pub traces: [f32; 2],
     /// Share of the links to the loud, and to those that swayed, lost at each step by a starving body.
@@ -75,6 +76,10 @@ pub enum Event {
     Retrained,
     /// The same, but newborn cells take the place of that half of the legs.
     Newborns,
+    /// They keep whom they listen to, but not what they learned to do.
+    NewActs,
+    /// The reverse.
+    NewChoice,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -90,7 +95,7 @@ pub struct Body {
 pub const HEEDS: Heed = Heed {
     loud: 0.3,
     swayed: 0.8,
-    meals: false,
+    rewards: false,
     traces: [0.8, 0.5],
     forgetting: [0.001, 0.0003],
     least: 0.1,
@@ -227,8 +232,9 @@ impl Attention {
     }
 
     fn reward(&mut self, meal: f32, surprise: f32) {
+        let reward = meal + surprise;
         self.satiety *= PLASTICITY.satiety;
-        if meal > 0.0 {
+        if reward > 0.0 {
             self.satiety = 1.0;
         }
         let kept = self
@@ -236,8 +242,8 @@ impl Attention {
             .forgetting
             .map(|lost| 1.0 - lost * (1.0 - self.satiety));
         self.loud
-            .learn(self.p.loud * meal, kept[0], self.p.traces[0]);
-        let taught = if self.p.meals { meal } else { surprise };
+            .learn(self.p.loud * reward, kept[0], self.p.traces[0]);
+        let taught = if self.p.rewards { reward } else { surprise };
         self.swayed
             .learn(self.p.swayed * taught, kept[1], self.p.traces[1]);
     }
@@ -300,18 +306,19 @@ impl Body {
             if step % LASTS == 0 {
                 moment = calendar.random_range(0..MOMENTS);
             }
-            if 2 * step == periods * period
-                && matches!(self.event, Event::Retrained | Event::Newborns)
+            if 2 * step == periods * period && !matches!(self.event, Event::Nothing | Event::Change)
             {
                 alive[self.legs..].fill(false);
                 for cell in self.legs / 2..self.legs {
                     mouths[cell] = true;
                     acts[cell].learns_as(self.acts[1]);
-                    if self.event == Event::Newborns {
+                    if matches!(self.event, Event::Newborns | Event::NewActs) {
                         acts[cell] = Nerves::new(self.acts[1], rows, &mut rng);
-                        if let (Hears::Own(p), Some(one)) = (self.hears, attentions.get_mut(cell)) {
-                            *one = Attention::new(p);
-                        }
+                    }
+                    if matches!(self.event, Event::Newborns | Event::NewChoice)
+                        && let (Hears::Own(p), Some(one)) = (self.hears, attentions.get_mut(cell))
+                    {
+                        *one = Attention::new(p);
                     }
                 }
             }
@@ -345,7 +352,7 @@ impl Body {
             acts.iter_mut()
                 .for_each(|acts| acts.reward(meal + surprise));
             let learners = attentions.iter_mut();
-            learners.for_each(|one| one.reward(meal + surprise, surprise));
+            learners.for_each(|one| one.reward(meal, surprise));
 
             let mut said: Vec<[f32; SIZE]> = things
                 .iter()
@@ -585,10 +592,17 @@ mod tests {
             pairs.dedup();
             assert_eq!(pairs.len(), MOMENTS);
         }
-        for (food, tongue) in &pairs[0] {
+        for (food, _) in &pairs[0] {
             assert!(pairs[1].iter().all(|(other, _)| other != food));
-            assert!(pairs[1].iter().any(|(_, other)| other == tongue));
         }
+        // Moments follow the same calendar without the change: each one had another tongue.
+        let mut before = Vec::new();
+        body().live(&shore(), 1, (2, 20_000), |scene| before.push(scene.tells));
+        let mut step = 0;
+        changes.live(&shore(), 1, (2, 20_000), |scene| {
+            assert_eq!(scene.tells == before[step], step < 20_000);
+            step += 1;
+        });
     }
 
     #[test]
@@ -657,5 +671,130 @@ mod tests {
         assert_eq!(one.open(2)[3], 1.0);
         assert!(one.open(2)[4] < 1.0);
         assert_eq!(one.open(1), [1.0; SENSES]);
+    }
+
+    /// Steps just after half-life at which the body is not where it is after the other event.
+    fn differs(a: Body, b: Body) -> bool {
+        let path = |body: Body| {
+            let mut path = Vec::new();
+            body.live(&shore(), 1, (2, 8_000), |scene| {
+                path.push((scene.at, scene.grip))
+            });
+            path
+        };
+        let (a, b) = (path(a), path(b));
+        assert_eq!(a[..8_000], b[..8_000]);
+        a != b
+    }
+
+    #[test]
+    fn what_a_new_mouth_keeps_is_what_the_event_says() {
+        let of = |event| Body { event, ..body() };
+        // Newborns forget both, the others one of them.
+        for event in [Event::NewActs, Event::NewChoice, Event::Newborns] {
+            assert!(differs(of(Event::Retrained), of(event)));
+        }
+        assert!(differs(of(Event::Newborns), of(Event::NewChoice)));
+        let mut open = Vec::new();
+        for event in [Event::Retrained, Event::NewActs, Event::NewChoice] {
+            let mut step = 0;
+            of(event).live(&shore(), 1, (2, 8_000), |scene| {
+                if step == 8_000 {
+                    open.push(scene.open[2].clone());
+                }
+                step += 1;
+            });
+        }
+        assert_eq!(open[0], open[1]);
+        assert_eq!(open[2], [1.0; SENSES]);
+        // When told whom to listen to, only acts can be forgotten.
+        let told = |event| Body {
+            hears: Hears::Told(0.1),
+            ..of(event)
+        };
+        assert!(differs(told(Event::Retrained), told(Event::NewActs)));
+        assert!(!differs(told(Event::Retrained), told(Event::NewChoice)));
+    }
+
+    #[test]
+    fn a_leg_that_becomes_a_mouth_learns_as_fast_as_a_mouth() {
+        // Mouths that never change what they do cannot learn to hold.
+        let still = Plasticity {
+            rate: 0.0,
+            newborn: 0.0,
+            ..MOUTHS
+        };
+        for event in [Event::Retrained, Event::NewActs] {
+            let told = Body {
+                event,
+                ..hearing(Hears::Told(0.1))
+            };
+            let slow = Body {
+                acts: [LEGS, still],
+                ..told
+            };
+            let last = |body| held(body, (6, 16_000), 5);
+            assert!(4 * last(told) > 5 * last(slow));
+        }
+    }
+
+    #[test]
+    fn what_was_loud_before_spilling_is_listened_to_less() {
+        let mut one = Attention::new(HEEDS);
+        let mut said = [[0.0; SIZE]; SENSES];
+        said[3] = [1.0; SIZE];
+        one.remember(2, &said, &[0.0; SENSES]);
+        one.reward(0.0, -0.5);
+        assert!(one.loud.links[2][3] < 0.0);
+    }
+
+    #[test]
+    fn by_rote_each_moment_has_its_own_links() {
+        let rote = |forgetting: f32| {
+            let lasts = |p: Plasticity, rate: f32| Plasticity {
+                rate,
+                memory: Memory {
+                    forgetting,
+                    ..p.memory
+                },
+                ..p
+            };
+            Body {
+                acts: [lasts(LEGS, 2.0), lasts(MOUTHS, 12.0)],
+                ..hearing(Hears::ByRote)
+            }
+        };
+        assert!(held(rote(0.00001), LIFE, 3) > 3 * held(hearing(Hears::All), LIFE, 3));
+    }
+
+    #[test]
+    fn influence_may_learn_from_rewards_or_from_surprises_alone() {
+        let mut sway = [0.0; SENSES];
+        sway[3] = 1.0;
+        for (rewards, learns) in [(true, true), (false, false)] {
+            let mut one = Attention::new(Heed { rewards, ..HEEDS });
+            one.remember(2, &[[0.0; SIZE]; SENSES], &sway);
+            one.reward(1.0, 0.0);
+            assert_eq!(one.swayed.links[2][3] > 0.0, learns);
+        }
+    }
+
+    #[test]
+    fn mouths_also_teach_the_shared_choice() {
+        // Legs that go anywhere are swayed by nothing: without loudness, only mouths can teach.
+        let lost = Plasticity {
+            rate: 0.0,
+            newborn: 0.0,
+            ..LEGS
+        };
+        let shared = Body {
+            acts: [lost, MOUTHS],
+            ..hearing(Hears::Shared(Heed { loud: 0.0, ..HEEDS }))
+        };
+        let mut taught = false;
+        shared.live(&shore(), 1, (2, 5_000), |scene| {
+            taught |= scene.open[0].iter().any(|open| *open < 1.0);
+        });
+        assert!(taught);
     }
 }

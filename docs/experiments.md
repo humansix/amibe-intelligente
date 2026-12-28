@@ -2603,8 +2603,9 @@ So legs need the nose of what feeds now, and mouths need the tongue that tells h
 
 Each cell has a gate, from moments to senses. Two things change it, by the same rule for all cells:
 
-- **Loudness**: a sense louder than usual just before a meal is listened to more (as in experiments 23 and 24).
+- **Loudness**: a sense louder than usual just before a reward is listened to more, as in experiments 23 and 24. Here a reward is a meal, plus the surprise below: spilling food makes it negative, and what was loud is then listened to less.
 - **Influence**: after a good surprise, a sense that pushed this cell to do what it did is listened to more; after a bad surprise, less. A surprise is an outcome better or worse than the usual one.
+  This counts a sense hardly listened to as if it were heard in full: it is how much opening to it would have helped.
 
 Loudness is the same for all cells. Influence is not: it depends on what each cell does and on its own links.
 
@@ -2671,8 +2672,10 @@ What counts, with 4 + 4 cells that each make their own choice:
 |---|---|---|---|---|---|---|---|---|
 | Loudness only | 12.6 ±0.9 | 13.0 ±1.5 | 14.6 ±1.2 | 15.5 ±0.5 | 50% | 100% | 0% | 1,920 |
 | Influence only | 3.1 ±0.4 | 2.9 ±0.6 | 3.5 ±0.8 | 3.8 ±0.5 | 66% | 38% | 82% | 1,920 |
-| Influence learned from any meal, not from surprises | 12.9 ±1.2 | 12.1 ±2.3 | 16.4 ±1.9 | 19.4 ±1.7 | 83% | 96% | 58% | 1,920 |
+| Influence learned from rewards (meal plus surprise), not from surprises alone | 12.9 ±1.2 | 12.1 ±2.3 | 16.4 ±1.9 | 19.4 ±1.7 | 83% | 96% | 58% | 1,920 |
 | Legs and mouths learn their acts at the same speed | 18.3 ±1.1 | 18.3 ±1.9 | 22.3 ±1.6 | 26.6 ±0.9 | 92% | 99% | 45% | 1,920 |
+
+The third row keeps the strength of influence that was tuned for surprises alone: see the controls below.
 
 What happens at half-life:
 
@@ -2692,18 +2695,40 @@ What happens at half-life:
 **Seven of the eight predictions hold, and the fifth only in part.** By rote, the body that forgets little ends at 3.3 after a change, but the one that forgets more ends at 9.2, over half of the 14.6 it got before.
 The rehearsal showed it already: I worded it badly. The eighth, never tried, holds.
 
+### Controls added after a review
+
+No prediction. Same seeds. The review suggested them after trying them on these seeds and on others (from 840000).
+
+| Body | Whole life | Before (4 and 5) | After (6) | End (9 and 10) |
+|---|---|---|---|---|
+| Influence learned from rewards, four times weaker | 18.7 ±1.1 | 17.5 ±1.7 | 22.6 ±1.7 | 27.5 ±0.9 |
+| Mouths die: 2 legs become mouths with new acts and their old choice | 16.2 ±1.6 | 23.8 ±2.4 | 6.7 ±1.8 | 23.9 ±2.6 |
+| With a new choice and their old acts | 14.8 ±1.6 | 23.8 ±2.4 | 8.2 ±1.7 | 19.1 ±2.9 |
+| Told whom to listen to, 2 newborn mouths instead | 28.6 ±0.5 | 32.4 ±0.5 | 23.2 ±2.1 | 31.2 ±0.6 |
+
+Lives twice as long, where the event comes after period 10:
+
+| | 9 and 10 | 11 and 12 | 13 and 14 | 15 and 16 | 17 and 18 | 19 and 20 |
+|---|---|---|---|---|---|---|
+| Foods and tongues change, each its own choice | 27.6 ±0.9 | 11.0 ±1.0 | 24.3 ±1.3 | 26.8 ±1.8 | 27.3 ±1.0 | 28.3 ±0.7 |
+| By rote, forgets more | 21.8 ±0.5 | 2.1 ±0.2 | 5.2 ±0.5 | 12.3 ±0.9 | 17.0 ±0.9 | 20.1 ±0.7 |
+| Mouths die, legs become mouths with what they learned | 27.6 ±0.9 | 10.7 ±1.4 | 16.2 ±2.0 | 22.4 ±2.0 | 26.5 ±1.2 | 27.6 ±0.6 |
+| Newborn mouths instead | 27.6 ±0.9 | 14.9 ±2.0 | 23.2 ±2.2 | 26.0 ±1.5 | 27.4 ±1.0 | 28.1 ±0.7 |
+
 What this shows:
 
-- **Different groups appear, though nobody is told its group nor whose fault a failure was.** All legs listen more to the nose, and mouths turn to the tongue. With one choice for the whole body, all follow the nose,
+- **Different groups appear, though nobody is told its group nor whose fault a failure was.** All legs listen more to the nose, and just over half of the mouths listen more to the tongue. With one choice for the whole body, all follow the nose,
   and foods are held by chance.
 - **To have a choice of one's own is what counts here**: 27.6 at the end, against 15.8 with one choice for all. It even ends higher than a body told the two right senses, but the same for all (24.8): each job gains by not hearing what serves the other.
-- **It takes both rules.** Loudness finds what is good for the body, and cannot tell a leg from a mouth. Influence can, but alone it hardly starts: a body that never eats has no good surprise.
-- **It learns again when all changes**, from 5.5 to 25.3. Learning by rote does nearly as well as long as nothing changes (23.8), with 29 times more links, and does not recover.
-- **A cell can change job.** After all mouths die, legs that become mouths bring the body from 7.7 back to 18.9.
+- **It takes both rules.** Loudness finds what is good for the body, and cannot tell a leg from a mouth. Influence can, but alone it hardly starts, probably because a body that seldom eats has few good surprises.
+- **It learns again when all changes**, from 5.5 to 25.3. Learning by rote stays about 4 lower as long as nothing changes (23.8), with 29 times more links, and
+  recovers much more slowly: 100,000 steps or more, if it forgets enough, against about 50,000.
+- **A cell can change job.** After all mouths die, legs that become mouths bring the body from 7.7 back to 18.9, and to 27.6 if it lives longer: all that it had.
 
 What does not go as hoped:
 
-- **What a cell has learned gets in the way of its new job.** Newborns do better: 24.5 against 18.9, and 27.0 against 20.9 with 8 + 8. I did not look for which links are to blame, those of the gate or those of the acts.
+- **What a cell has learned slows it down in its new job.** Newborns learn faster: 24.5 against 18.9 after 80,000 steps, and 27.0 against 20.9 with 8 + 8. After 160,000 steps they are alike. What it had learned to do
+  seems to blame more than whom it listened to: new acts are enough to do about as well as newborns (23.9), a new choice is not (19.1). If told whom to listen to, old acts cost nothing.
 - **Mouths choose badly**: only 58% listen more to the tongue than to the nose. Once foods are held well there are few surprises left, which may be why they stop there. The body stays 6 below one that is told.
 - **It is slow**: about 100,000 steps to reach its best, against about 30,000 for a body that is told.
 - **More than 4 + 4 cells bring nothing**, and at the end 2 + 2 do as well.
@@ -2712,13 +2737,14 @@ What does not go as hoped:
 ### What this does not show
 
 - That a body beats a single cell: a cell that can push and hold at once does not exist here, by construction.
+- That influence must be learned from surprises alone: learned from rewards, and four times weaker, it ends as high, only more slowly.
 - That cells find their job: which are legs and which are mouths is given, and so is the change of job.
 - That it would work if cells also had to learn what to say, as in experiment 24: here senses are passed on as they are.
 - That bodies would survive this: nobody starves here.
 
 ### Run it again
 
-About 2 minutes and a half on 18 cores. It writes `target/jobs.html` at once, where a body whose cells each choose and one with a single choice live side by side; the results fill in there as they come.
+About 4 minutes on 18 cores. It writes `target/jobs.html` at once, where a body whose cells each choose and one with a single choice live side by side; the results fill in there as they come.
 
 ```sh
 cargo run --release --example jobs

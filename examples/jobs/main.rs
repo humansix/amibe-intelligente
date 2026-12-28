@@ -8,7 +8,7 @@ use std::ops::Range;
 
 use amibe_intelligente::gestures::shore;
 use amibe_intelligente::jobs::{
-    Body, Event, HEEDS, Hears, Heed, LEGS, MOUTHS, NOSES, SENSES, Scene, Told, body,
+    Body, Event, HEEDS, Hears, Heed, LEGS, MOUTHS, NOSES, Scene, Told, body,
 };
 use amibe_intelligente::lab::in_parallel;
 use amibe_intelligente::nerves::{Memory, Plasticity};
@@ -148,9 +148,9 @@ fn main() {
                 ),
                 ("influence only", heeds(Heed { loud: 0.0, ..HEEDS })),
                 (
-                    "influence and meals",
+                    "influence by rewards",
                     heeds(Heed {
-                        meals: true,
+                        rewards: true,
                         ..HEEDS
                     }),
                 ),
@@ -201,6 +201,23 @@ fn main() {
             ],
         ),
         ("By rote", vec![("nothing happens", rote(0.00001))]),
+        // No prediction for these.
+        (
+            "Added after a review",
+            vec![
+                (
+                    "by rewards, slower",
+                    heeds(Heed {
+                        rewards: true,
+                        swayed: 0.2,
+                        ..HEEDS
+                    }),
+                ),
+                ("new acts, old choice", happens(four, Event::NewActs)),
+                ("new choice, old acts", happens(four, Event::NewChoice)),
+                ("told, newborns", happens(told(four), Event::Newborns)),
+            ],
+        ),
     ];
     std::fs::create_dir_all("target").expect("target");
     let films = [four, shared(four)].map(|body| film(happens(body, Event::Retrained), first));
@@ -252,7 +269,7 @@ fn main() {
                 "  held {:>3.0}%",
                 100.0 * sum(|t| &t.held) / sum(|t| &t.reached)
             );
-            let changes = matches!(body.event, Event::Retrained | Event::Newborns);
+            let changes = !matches!(body.event, Event::Nothing | Event::Change);
             let legs = if changes { body.legs / 2 } else { body.legs };
             let cells = if changes {
                 body.legs
@@ -289,5 +306,31 @@ fn main() {
             ));
         }
     }
-    println!("\n{SENSES} senses: {NOSES} noses, then the tongues.");
+    println!("\nAdded after a review: lives twice as long, events after period 10.");
+    println!("Periods 9 and 10, then two by two.");
+    let long: [(&str, Body); 4] = [
+        ("foods change, own choice", happens(four, Event::Change)),
+        (
+            "foods change, by rote",
+            happens(rote(0.0001), Event::Change),
+        ),
+        ("mouths with old links", happens(four, Event::Retrained)),
+        ("newborn mouths", happens(four, Event::Newborns)),
+    ];
+    for (name, body) in long {
+        let seeds: Vec<u64> = (first..first + lives).collect();
+        let live = |&seed: &u64| body.live(&shore(), seed, (2 * PERIODS, PERIOD), |_| {});
+        let told: Vec<Told> = in_parallel(&seeds, live);
+        print!("   {name:<24}");
+        let halves = (PERIODS..2 * PERIODS).step_by(2).map(|p| p..p + 2);
+        for periods in std::iter::once(8..10).chain(halves) {
+            let each: Vec<f32> = told
+                .iter()
+                .map(|t| rate(&t.held, periods.clone()))
+                .collect();
+            let (mean, margin) = margin(&each);
+            print!("{mean:>6.1} ±{margin:<4.1}");
+        }
+        println!();
+    }
 }

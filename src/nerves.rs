@@ -224,8 +224,9 @@ impl Nerves {
         released
     }
 
-    /// How much each of these voices, heard as one, pushed this cell to do what it did rather than what it
-    /// usually does. To ask before its links change.
+    /// How much each of these voices, heard as one, pushed this cell towards what it did, compared with what
+    /// was to be expected from all it heard. A voice hardly let through counts as if it were heard in full: it
+    /// is how much opening to it would have helped. To ask before links change.
     pub fn swayed(
         &self,
         voices: &[[f32; SIZE]],
