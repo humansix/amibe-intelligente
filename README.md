@@ -45,6 +45,7 @@ cargo run --release --example lineages         # genes, learning, or both? (13 m
 cargo run --release --example varied           # can lineages face what none has met? (30 min, live in target/varied.html)
 cargo run --release --example attention        # can a body learn which sense to listen to? (80 s, then see target/attention.html)
 cargo run --release --example listening        # can cells learn to talk, and whom to listen to? (2 min, then see target/listening.html)
+cargo run --release --example jobs             # can cells with different jobs each learn whom to listen to? (2 min 30, then see target/jobs.html)
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test
@@ -126,6 +127,9 @@ cargo test
   cells can exchange their voices at no loss, but those of another body are not understood (26 to 4). The body recovers when half of 16 cells die or
   fall sick. But a single cell that smells everything does better (26.9, or 28.2 with better settings) with 14 times fewer links: on this land,
   learning to talk costs more (about 9 meals) than several cells that push bring (about 6).
+- **Jobs**: legs push a body and mouths hold what it reaches; each needs to listen to other cells, and nothing tells them so. Each cell learns it by the same
+  rule: it listens more to what was loud before a meal, and to what pushed it to act before a good surprise. At the end they get 27.6 foods, against 15.8 if the whole body shares one
+  choice and 33.5 if each is told. Learning by rote gets 23.8 with 29 times more links, and does not recover when all changes. When all mouths die, legs can become mouths, but newborns do it better: what was learned gets in the way.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments

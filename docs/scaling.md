@@ -92,7 +92,8 @@ short list of numbers, and scoring it is a separate function.
 - Write the sketch of links with far fewer genes than links: one gene per link does not scale.
 - Let selection find how much a body should doubt its instinct, on lands where famines and new changes both happen. In [experiment 22](experiments.md) it is set by hand, or evolves where nothing measurable depends on it.
 - Attention that copes with late rewards without being set for them, and that compares things with each other rather than learning a table from moments to senses ([experiment 23](experiments.md)).
-- Give the cells of a body different jobs, and a land where one cell cannot do all: in [experiment 24](experiments.md) they all learn to listen to the same ones, and a single cell with all the senses does better.
+- Done in [experiment 25](experiments.md): cells with different jobs each learn whom to listen to. Still to do: jobs that cells find by themselves, and cells that also learn what to say.
+- Save what bodies learn: links, gates and voices of experiments 17 and later live in memory only, unlike those of the first amibe.
 - Skip the senses that a gate has closed: so far all are smelled, then most are ignored.
 - Keep several memories, so that a world that comes back is not learned again.
 
