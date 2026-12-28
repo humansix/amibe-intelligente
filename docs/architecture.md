@@ -104,7 +104,17 @@ then meets other chances than if it had not stopped: 300 steps then 300 more is 
 Databases from version 1 still open: the `organisms` table is added to them. Compounds saved there are kept but
 `cargo run` no longer reads them.
 
-## 12. The soup between actors
+## 12. Learned bodies and lineages
+
+`Store::keep` saves anything that implements `Keep` under a kind and a name, as JSON in the `kept` table; `Store::wake` gives it back. Two things do: `jobs::Living` (a body of experiment 25 with its land) and
+`lineage::Population` (the genes of a lineage and its settings). Their chance is a `Dice`: the same draws as the usual generator, but it says how many were drawn, so it can go on from there. They can thus be saved at any
+step without changing the life, unlike the organism above.
+
+A state that cannot be read, or an earlier save that failed, gives an error, never a newborn. There is no upgrade between versions of these states: a field added later makes old ones unreadable.
+
+Databases from versions 1 and 2 still open: the missing tables are added. The program of an earlier version refuses a database of version 3.
+
+## 13. The soup between actors
 
 Organisms join a `Tank`, one per colony and per machine. After each burst (32 steps in a tank instead of 256), an
 organism hands its lessons to the tank, which passes them to the other local organisms and to the other machines.

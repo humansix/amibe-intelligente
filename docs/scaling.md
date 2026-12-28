@@ -93,7 +93,8 @@ short list of numbers, and scoring it is a separate function.
 - Let selection find how much a body should doubt its instinct, on lands where famines and new changes both happen. In [experiment 22](experiments.md) it is set by hand, or evolves where nothing measurable depends on it.
 - Attention that copes with late rewards without being set for them, and that compares things with each other rather than learning a table from moments to senses ([experiment 23](experiments.md)).
 - Done in [experiment 25](experiments.md): cells with different jobs each learn whom to listen to. Still to do: jobs that cells find by themselves, and cells that also learn what to say.
-- Save what bodies learn: links, gates and voices of experiments 17 and later live in memory only, unlike those of the first amibe.
+- Save the bodies that talk (experiments 18, 19 and 24) as those of [experiment 26](experiments.md) are. Lineages can be saved too.
+- Let a body notice by itself that all has changed, and forget whom it listened to but not what it can do: in experiment 26 this is done by hand, and helps.
 - Skip the senses that a gate has closed: so far all are smelled, then most are ignored.
 - Keep several memories, so that a world that comes back is not learned again.
 
