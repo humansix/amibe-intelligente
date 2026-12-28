@@ -27,6 +27,7 @@ pub mod physics;
 pub mod signals;
 pub mod situations;
 pub mod soup;
+pub mod species;
 pub mod talk;
 pub mod tank;
 pub mod trust;
