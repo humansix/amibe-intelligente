@@ -110,7 +110,7 @@ Databases from version 1 still open: the `organisms` table is added to them. Com
 `lineage::Population` (the genes of a lineage and its settings). Their chance is a `Dice`: the same draws as the usual generator, but it says how many were drawn, so it can go on from there. They can thus be saved at any
 step without changing the life, unlike the organism above.
 
-A state that cannot be read gives an error, never a newborn. So does one whose last save failed, until a later one succeeds, in the program where it failed. A state that could not be read again is refused before it replaces a good one. A lineage does not save its land: it must be given the same one. There is no upgrade between versions of these states: a field added later makes old ones unreadable.
+A state that cannot be read gives an error, never a newborn. So does one whose last save failed, until a later one succeeds, as long as that store stays open. A state that could not be read again is refused before it replaces a good one. A lineage does not save its land: it must be given the same one. There is no upgrade between versions of these states: a field added later makes old ones unreadable.
 
 Databases from versions 1 and 2 still open: the missing tables are added. The program of an earlier version refuses a database of version 3.
 
