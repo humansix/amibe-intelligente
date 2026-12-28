@@ -2913,7 +2913,7 @@ What does not go as hoped:
 
 - **Doubt has a cost when nothing changes**: 0.9 ±0.8.
 - **It is slower than being told.** Forgetting by hand at the right step and in the right moments stays 0.7 to 1.7 better: doubt first has to see several failures.
-- **When all moments change, it does not get back in 40,000 steps all it had.**
+- **When all moments change, 40,000 steps are not quite enough to recover**: in the last 10,000 before the next change it gets 23.3, against 27.6 at the same age in a world that does not change.
 - **It may slow the first learning**: it was lower in both runs, each time within the margins.
 
 ### What this does not show
