@@ -3047,3 +3047,55 @@ Written after a rehearsal on other seeds (882000 to 882031) that showed much the
 3. When all moments turn, it does better with each return: more after the fourth turn than after the second. The one that wipes out gains at most 1 between the two.
 4. It stays behind the body that is told all: later, when all moments turn, by at least 3.
 5. When nothing turns, versions cost little: later, within 1 of the one that wipes out, though it opens at least 2 sets of choices that it does not need.
+
+### Results
+
+32 lives per row, seeds 440000 to 440031. Foods held well per 1,000 steps, with 95% margins, in the 40,000 steps after each turn. "Later" is the difference with the body that wipes out, on the same lives, in all steps after the second turn.
+
+| | First turn: new meaning | Second: the old one is back | Third: the new one is back | Fourth: the old one is back | Later, than wiping out | Sets of choices |
+|---|---|---|---|---|---|---|
+| **All moments turn** | | | | | | |
+| Never doubts | 10.3 ±1.1 | 12.9 ±0.8 | 12.6 ±0.9 | 13.2 ±1.0 | -4.1 ±0.9 | 4.0 |
+| Wipes out | 16.6 ±1.4 | 16.7 ±1.2 | 17.1 ±1.2 | 17.1 ±1.1 | – | 4.0 |
+| **Keeps versions** | 15.8 ±1.2 | 20.3 ±1.3 | 20.0 ±1.1 | 22.5 ±0.9 | +4.0 ±1.3 | 9.9 |
+| Told all | 17.4 ±1.6 | 23.2 ±1.8 | 25.9 ±1.1 | 26.6 ±1.7 | +8.3 ±1.7 | 10.0 |
+| **Two moments of four turn** | | | | | | |
+| Never doubts | 16.1 ±1.1 | 19.9 ±1.6 | 18.3 ±1.0 | 20.7 ±1.2 | -2.7 ±1.1 | 4.0 |
+| Wipes out | 22.3 ±1.2 | 22.0 ±0.8 | 22.0 ±1.1 | 22.8 ±1.0 | – | 4.0 |
+| **Keeps versions** | 21.2 ±1.2 | 24.3 ±1.0 | 24.3 ±1.0 | 26.1 ±0.9 | +2.6 ±0.9 | 9.1 |
+| Told all | 23.0 ±1.4 | 27.2 ±1.0 | 27.2 ±0.7 | 27.6 ±0.7 | +5.1 ±1.0 | 9.4 |
+| **Nothing turns** | | | | | | |
+| Never doubts | 26.3 ±1.5 | 27.7 ±0.5 | 27.6 ±0.7 | 28.2 ±0.6 | +0.2 ±0.9 | 4.0 |
+| Wipes out | 26.4 ±1.1 | 27.2 ±0.8 | 27.4 ±1.0 | 28.3 ±0.8 | – | 4.0 |
+| **Keeps versions** | 27.0 ±0.6 | 27.0 ±0.8 | 27.1 ±0.5 | 27.6 ±0.7 | -0.4 ±0.8 | 8.0 |
+| Told all | 26.6 ±1.2 | 27.5 ±0.6 | 27.8 ±0.7 | 28.2 ±0.5 | +0.3 ±0.8 | 4.0 |
+
+**All five predictions hold.**
+
+What this shows:
+
+- **A body can take up again what it knew, instead of learning it once more.** When all moments turn, it gets 4.0 ±1.3 more than one that wipes out once known meanings come back. In the first 10,000 steps after each of the last three turns, it gets 12.9 ±0.9 against 8.4 ±0.6.
+- **It gets better from return to return**, while the one that wipes out stays where it was: 20.3 then 22.5 for the old meaning, against 16.7 then 17.1.
+- **What did not turn is left alone.** When two moments of four turn, it gets 27.0 ±0.9 in the two others in the 10,000 steps after each turn, as much as a body that is told all (27.1 ±0.9).
+
+What does not go as hoped:
+
+- **Coming back is not immediate.** A body told all gets 20.5 ±1.6 in the first 10,000 steps after a return, against 12.9. It takes hundreds of steps of failure to be sure, in each situation, then a trial of each version.
+- **A new meaning is not learned faster**: 15.8 against 16.6 for the one that wipes out. In the rehearsal it was even slower, 14.5 against 17.0.
+- **It opens versions for nothing**: 8 sets of choices where 4 are enough when nothing turns. Here they cost no more than can be measured in foods, but they do cost memory.
+
+### What this does not show
+
+- That it could cope with many meanings: there are two for each situation, and room for three versions.
+- That it could tell the versions apart by a sign. It only finds out by failing.
+- That what one meaning taught helps to learn the next: each version starts from nothing in whom to listen to.
+- That it learns languages. This is a small case of the same question: learn a second thing, then find the first one intact.
+- That keeping several models and calling up the one that works is new. It is an old idea, and the rule here is a simple form of it.
+
+### Run it again
+
+About 70 seconds on 18 cores. It writes `target/meanings.html`.
+
+```sh
+cargo run --release --example meanings
+```
