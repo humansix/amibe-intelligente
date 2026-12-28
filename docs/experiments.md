@@ -3152,29 +3152,37 @@ To foresee further, it imagines: it takes what it expects for what it smells, an
 | Given | Not given |
 |---|---|
 | The rule that makes memories and corrects links, and its settings | That there is a ball, where it is, how fast it goes |
-| That what comes next depends on what is smelled, what just changed, and its last pushes | The laws, what a push does, that a shock exists |
-| Random pushes, held for a while | That the laws change, when, and how |
+| That what comes next depends on what is smelled, what just changed, its pushes and its last ones; how much each of these is felt at first, and how fast last pushes fade | The laws, what a push does, that a shock exists |
+| Random pushes, held for a while; when it foresees, those that will come. That a smell stays between 0 and 1 | That the laws change, when, and how |
 
 **Lives** last 300,000 steps in three parts of 100,000: it learns, then the laws change, then the first ones are back. Three changes are tried apart: the ground turns to **mud** and the ball gets 8 times heavier; it turns to **ice**; or the body's **pushes lead a quarter turn aside**.
 
-**The measure.** Every 50 steps, the body foresees 1, 5 and 15 steps, knowing which pushes will come. The score is the share of the change foreseen: 0% if it does no better than expecting nothing to change, 100% if all is right, below 0 if it does worse. For the **effect of a push**, the same moment is lived twice with opposite pushes held for 5 steps, and the score is about the difference between the two only.
+**The measure.** Every 50 steps, the body foresees 1, 5 and 15 steps, knowing which pushes will come. The score is the share of the change foreseen: 0% if it does no better than expecting nothing to change, 100% if all is right, below 0 if it does worse. Two more scores, 5 steps ahead:
+
+- **with a shock**: only the moments when the body runs into the ball meanwhile. They are few, and a good score overall says little about them;
+- **effect of a push**: the same moment is lived twice, with opposite pushes held for 5 steps, and the score is about the difference between the two only.
 
 Compared with a body that:
 
-- expects **nothing to change**, or all to **go on as lately**;
-- has **one rule for all**, the same without memories;
-- **ignores its own pushes**;
+- expects all to **go on as lately**;
+- has **one rule for all**, without memories, that also weighs the smell itself and its products with all the rest;
+- **recalls** its last 5,000 moments and what followed each, and expects what followed the 5 most alike. It has no links;
+- **ignores its own pushes**, but is the same otherwise. It cannot foresee what a push changes: its 0% there is no result;
 - **stops learning** after 100,000 steps, and goes on using what it knows;
-- is **told all**: the laws, and where things are and how fast they go. Only gusts surprise it.
+- is **told all but that shocks exist**: the laws, where things are and how fast they go, but for it the ball goes through the body;
+- is **told all**. Only gusts surprise it.
 
-Settings were chosen on practice seeds (890000 to 893015): 24 for the body, 6 for one rule for all, 5 for the one that ignores its pushes. A first change of laws, where only the ball got heavier and slower, was given up on practice seeds: it changed what is smelled so little that a body that stopped learning lost nothing.
+**A review came before the official run.** It found that the smell of the ball jumped from one side of the body to the other when the ball crossed the seam of the land, which nobody could foresee: 41% of the body's error 5 steps ahead came from there. It also found the first "one rule for all" too weak, since it did not weigh the smell itself. It proposed the two rivals above and the score with a shock. All was changed before any official seed was used.
+
+Settings were chosen on practice seeds (890000 to 902015, but for those of the rehearsal): 27 for the body, 9 to 10 for each of the three rivals that learn. A first change of laws, where only the ball got heavier and slower, was given up: it changed what is smelled so little that a body that stopped learning lost almost nothing.
 
 ### Predictions
 
-Written after a rehearsal on other seeds (892000 to 892031). "At first" is steps 80,001 to 100,000. Shares are for 5 steps ahead unless said otherwise.
+Written after a rehearsal on seeds 901000 to 901031. "At first" is steps 80,001 to 100,000. All are about means over the lives, 5 steps ahead unless said otherwise, and differences are taken life by life.
 
-1. At first, the body foresees at least 78% of the change, at least 55% at 15 steps, and at least 72% of the effect of a push.
-2. One rule for all foresees at most 40%, and a body that ignores its pushes at most 65%.
-3. In mud and with turned pushes, a body that goes on learning is back to at least 75% at the end of the second part, and one that stopped learning is under 50%.
-4. On ice it learns badly: between 28% and 55% at the end of the second part, though still at least 10 more than the one that stopped.
-5. Learning new laws wears the old ones away: in the first 10,000 steps after they are back, the body that went on learning foresees less than the one that stopped, by at least 15 with turned pushes. In the last 20,000 steps it is within 5 of it.
+1. At first, the body foresees at least 87% of the change, at least 75% at 15 steps, and at least 85% of the effect of a push.
+2. That is at least 12 more than one rule for all, one that recalls and one that ignores its pushes, and at least 3 more than one that is told all but shocks.
+3. With a shock it foresees between 55% and 80%: more than any other but the one told all, by at least 10.
+4. In mud and with turned pushes, a body that goes on learning ends the second part above 85%, at least 45 more than one that stopped.
+5. On ice it ends the second part between 35% and 55%: at least 20 more than one that stopped, but behind one that is told all but shocks by at least 10.
+6. New laws wear the old ones away: in the first 10,000 steps after these are back, it foresees less than the one that stopped, by 1 to 15 after mud and ice, and by 18 to 38 after turned pushes. In the last 20,000 steps it is within 3 of it.

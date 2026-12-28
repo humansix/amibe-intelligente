@@ -30,6 +30,8 @@ pub struct Laws {
     pub bounces: f32,
     /// Random pushes on the ball: nobody can predict them.
     pub gusts: f32,
+    /// If not, the ball goes through the body.
+    pub solid: bool,
 }
 
 /// A light ball on a smooth ground.
@@ -41,6 +43,7 @@ pub const LAWS: Laws = Laws {
     weight: 0.5,
     bounces: 0.5,
     gusts: 0.01,
+    solid: true,
 };
 
 /// Mud: all slows down at once, and the ball is heavy.
@@ -60,6 +63,12 @@ pub const ICE: Laws = Laws {
 
 /// Its pushes lead a quarter turn aside, as if the body had been put together otherwise.
 pub const TURNED: Laws = Laws { turned: 3, ..LAWS };
+
+impl Laws {
+    fn wrap(&self, d: f32) -> f32 {
+        (d + self.side / 2.0).rem_euclid(self.side) - self.side / 2.0
+    }
+}
 
 /// Speed a push gives.
 const FORCE: f32 = 0.2;
@@ -107,16 +116,27 @@ impl World {
     pub fn smells(&self) -> Ring {
         std::array::from_fn(|place| {
             let (x, y) = direction(place);
-            let (dx, dy) = (self.apart.0 - 3.0 * x, self.apart.1 - 3.0 * y);
+            // Each smells the ball by the shortest way.
+            let dx = self.laws.wrap(self.apart.0 - 3.0 * x);
+            let dy = self.laws.wrap(self.apart.1 - 3.0 * y);
             (-dx.hypot(dy) / RANGE).exp()
         })
     }
 
+    /// The same world under other laws.
+    pub fn under(&self, laws: Laws) -> Self {
+        Self {
+            laws,
+            ..self.clone()
+        }
+    }
+
     /// Without the gusts that nobody can foresee.
     pub fn calm(&self) -> Self {
-        let mut calm = self.clone();
-        calm.laws.gusts = 0.0;
-        calm
+        self.under(Laws {
+            gusts: 0.0,
+            ..self.laws
+        })
     }
 
     pub fn step(&mut self, pushes: &Ring) {
@@ -127,7 +147,6 @@ impl World {
             push = (push.0 + x * strength, push.1 + y * strength);
         }
         let Laws {
-            side,
             rolls,
             weight,
             bounces,
@@ -144,7 +163,7 @@ impl World {
         let far = self.apart.0.hypot(self.apart.1).max(1e-3);
         let out = (self.apart.0 / far, self.apart.1 / far);
         let closing = (self.body.0 - self.ball.0) * out.0 + (self.body.1 - self.ball.1) * out.1;
-        if far - closing < TOUCH && closing > 0.0 {
+        if laws.solid && far - closing < TOUCH && closing > 0.0 {
             self.shocks += 1;
             let given = (1.0 + bounces) * closing / (1.0 + weight);
             self.body = (
@@ -153,10 +172,9 @@ impl World {
             );
             self.ball = (self.ball.0 + given * out.0, self.ball.1 + given * out.1);
         }
-        let wrap = |d: f32| (d + side / 2.0).rem_euclid(side) - side / 2.0;
         self.apart = (
-            wrap(self.apart.0 + self.ball.0 - self.body.0),
-            wrap(self.apart.1 + self.ball.1 - self.body.1),
+            laws.wrap(self.apart.0 + self.ball.0 - self.body.0),
+            laws.wrap(self.apart.1 + self.ball.1 - self.body.1),
         );
     }
 }
@@ -178,8 +196,8 @@ pub struct Foresight {
 
 /// The best of those tried on practice seeds.
 pub const FORESIGHT: Foresight = Foresight {
-    rate: 0.3,
-    near: 0.1,
+    rate: 0.5,
+    near: 0.15,
     most: 1_000,
     feels: 0.8,
     asks: 5,
@@ -203,6 +221,31 @@ pub struct Now {
     pub felt: Ring,
 }
 
+impl Now {
+    pub fn new(smell: Ring) -> Self {
+        Self {
+            smell,
+            change: [0.0; SIZE],
+            felt: [0.0; SIZE],
+        }
+    }
+
+    /// It pushed so, then smelled this. `feels` is the share of its last pushes still felt.
+    pub fn then(&self, pushes: &Ring, smell: Ring, feels: f32) -> Self {
+        Self {
+            smell,
+            change: std::array::from_fn(|i| smell[i] - self.smell[i]),
+            felt: std::array::from_fn(|i| feels * self.felt[i] + (1.0 - feels) * pushes[i]),
+        }
+    }
+
+    /// It pushes so, and expects this change.
+    pub fn imagines(&self, pushes: &Ring, change: &Ring, feels: f32) -> Self {
+        let smell = std::array::from_fn(|i| (self.smell[i] + change[i]).clamp(0.0, 1.0));
+        self.then(pushes, smell, feels)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Foresees {
     p: Foresight,
@@ -215,11 +258,7 @@ impl Foresees {
         Self {
             p,
             memories: Vec::new(),
-            now: Now {
-                smell,
-                change: [0.0; SIZE],
-                felt: [0.0; SIZE],
-            },
+            now: Now::new(smell),
         }
     }
 
@@ -271,26 +310,12 @@ impl Foresees {
     /// What it expects next if it pushes so.
     pub fn expects(&self, now: &Now, pushes: &Ring) -> Now {
         let change = self.change(&self.nearest(now), &self.inputs(now, pushes));
-        self.then(
-            now,
-            pushes,
-            std::array::from_fn(|i| (now.smell[i] + change[i]).clamp(0.0, 1.0)),
-        )
-    }
-
-    fn then(&self, now: &Now, pushes: &Ring, smell: Ring) -> Now {
-        Now {
-            smell,
-            change: std::array::from_fn(|i| smell[i] - now.smell[i]),
-            felt: std::array::from_fn(|i| {
-                self.p.feels * now.felt[i] + (1.0 - self.p.feels) * pushes[i]
-            }),
-        }
+        now.imagines(pushes, &change, self.p.feels)
     }
 
     /// It pushed so, and then smelled this. It learns nothing from it.
     pub fn feels(&mut self, pushes: &Ring, smell: Ring) {
-        self.now = self.then(&self.now, pushes, smell);
+        self.now = self.now.then(pushes, smell, self.p.feels);
     }
 
     /// It pushed so, and then smelled this. Each receptor corrects its links by its own error.
@@ -479,9 +504,9 @@ mod tests {
 
     #[test]
     fn it_foresees_much_better_than_expecting_no_change() {
-        for ahead in [1, 5] {
+        for (ahead, most) in [(1, 0.15), (5, 0.15), (15, 0.35)] {
             let (error, still) = errors(FORESIGHT, ahead);
-            assert!(error < 0.45 * still, "{ahead}: {error} {still}");
+            assert!(error < most * still, "{ahead}: {error} {still}");
         }
     }
 
@@ -504,11 +529,7 @@ mod tests {
         let (mut world, _, mind) = lives(FORESIGHT, 5, 60_000);
         // The ball is still, on the side of the first receptor.
         world.apart = (9.0, 0.0);
-        let mut now = Now {
-            smell: world.smells(),
-            change: [0.0; SIZE],
-            felt: [0.0; SIZE],
-        };
+        let mut now = Now::new(world.smells());
         let mut away = now;
         for _ in 0..4 {
             now = mind.expects(&now, &one(0));
@@ -532,14 +553,109 @@ mod tests {
 
     #[test]
     fn only_smells_and_pushes_reach_it() {
-        // Two worlds that smell the same, though the ball rolls in one only.
-        let (mut world, _, mind) = lives(FORESIGHT, 5, 3_000);
+        // Worlds that smell the same now, though all goes otherwise there.
+        let (world, _, mind) = lives(FORESIGHT, 5, 3_000);
         let expected = mind.expects(&mind.now, &one(2));
-        world.ball = (1.0, -1.0);
-        world.laws = TURNED;
-        let mut other = mind.clone();
-        other.now.smell = world.smells();
-        assert_eq!(other.expects(&other.now, &one(2)), expected);
+        for laws in [LAWS, MUD, ICE, TURNED] {
+            let mut other = world.under(laws);
+            other.ball = (1.0, -1.0);
+            other.body = (-1.0, 0.5);
+            assert_eq!(other.smells(), world.smells());
+            let mut mind = mind.clone();
+            mind.now.smell = other.smells();
+            assert_eq!(mind.expects(&mind.now, &one(2)), expected);
+        }
+    }
+
+    #[test]
+    fn smells_have_no_seam() {
+        for along in 0..240 {
+            let along = along as f32 / 10.0 - 12.0;
+            let at = |x: f32| {
+                let mut world = World::new(LAWS, 1);
+                world.apart = (LAWS.wrap(x), along);
+                world.smells()
+            };
+            assert!(gap(&at(11.99), &at(12.01)).sqrt() < 0.01);
+        }
+    }
+
+    #[test]
+    fn a_ball_rolls_less_far_in_mud_and_further_on_ice() {
+        let far = |laws: Laws| {
+            let mut world = World::new(laws, 1).calm();
+            world.apart = (5.0, 0.0);
+            world.ball = (0.2, 0.0);
+            (0..20).for_each(|_| world.step(&[0.0; SIZE]));
+            world.apart.0
+        };
+        assert!(far(MUD) < far(LAWS) && far(LAWS) < far(ICE));
+    }
+
+    #[test]
+    fn a_body_that_goes_away_gives_no_shock_nor_does_a_ball_that_is_not_solid() {
+        let shocks = |laws: Laws, speed: f32| {
+            let mut world = World::new(laws, 1).calm();
+            world.apart = (3.9, 0.0);
+            world.body = (speed, 0.0);
+            world.step(&[0.0; SIZE]);
+            world.shocks
+        };
+        let ghost = Laws {
+            solid: false,
+            ..LAWS
+        };
+        assert_eq!(
+            (shocks(LAWS, 0.05), shocks(LAWS, -0.05), shocks(ghost, 0.05)),
+            (1, 0, 0)
+        );
+    }
+
+    #[test]
+    fn it_imagines_from_what_it_imagined() {
+        let (_, _, mind) = lives(FORESIGHT, 5, 20_000);
+        let next = mind.expects(&mind.now, &one(1));
+        let change: Ring = std::array::from_fn(|i| next.smell[i] - mind.now.smell[i]);
+        assert_eq!(next.change, change);
+        let felt = FORESIGHT.feels * mind.now.felt[1] + 1.0 - FORESIGHT.feels;
+        assert!((next.felt[1] - felt).abs() < 1e-6);
+        let as_before = Now {
+            change: mind.now.change,
+            ..next
+        };
+        assert_ne!(
+            mind.expects(&next, &one(1)),
+            mind.expects(&as_before, &one(1))
+        );
+    }
+
+    #[test]
+    fn a_new_memory_starts_from_what_the_nearest_knows_and_all_those_asked_learn() {
+        let (_, _, mut mind) = lives(FORESIGHT, 5, 20_000);
+        mind.p.rate = 0.0;
+        let nearest = mind.nearest(&Now::new([0.9; SIZE]))[0].0;
+        mind.now = Now::new([0.9; SIZE]);
+        let before = mind.memories();
+        mind.learns(&one(0), [0.9; SIZE]);
+        assert_eq!(mind.memories(), before + 1);
+        assert_eq!(mind.memories[before].links, mind.memories[nearest].links);
+        mind.p.rate = 0.3;
+        let old = mind.clone();
+        mind.learns(&one(0), [0.8; SIZE]);
+        let learned = (old.memories.iter().zip(&mind.memories)).filter(|(a, b)| a != b);
+        assert_eq!(learned.count(), FORESIGHT.asks);
+    }
+
+    #[test]
+    fn pushes_last_a_while_and_rest_at_times() {
+        let mut babble = Babble::new(1);
+        let all: Vec<Ring> = (0..10_000).map(|_| babble.pushes()).collect();
+        let rests = all
+            .iter()
+            .filter(|one| one.iter().all(|push| *push == 0.0))
+            .count();
+        let turns = all.windows(2).filter(|two| two[0] != two[1]).count();
+        assert!((1_500..2_500).contains(&rests) && (900..1_400).contains(&turns));
     }
 
     #[test]

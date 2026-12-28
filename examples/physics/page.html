@@ -64,26 +64,27 @@ th { white-space: normal; vertical-align: bottom; } td:first-child { min-width: 
     <div><h2 id="filmed"></h2><p id="explained" style="margin: 6px 0 12px"></p><div class="row"><button id="play"></button><input type="range" id="at" min="0" value="0"></div><div class="legend" id="rings"></div></div>
   </div></section>
   <div class="legend" id="legend"></div>
+  <section class="card" style="margin-top: 12px"><h2 id="early"></h2><div class="scroll"><table id="first"></table></div></section>
   <div id="cards"></div>
 </main>
 <script>
 const D = /* data */ null;
-const COLORS = ["--poison", "--learning", "--attention", "--food", "--genes", "--both", "--soft"];
+const COLORS = ["--learning", "--attention", "--food", "--poison", "--genes", "--both", "--ink", "--soft"];
 const T = {
   en: { other: "Français", title: "Learning to foresee a small physical world",
     about: "A ball rolls, slows down, and is pushed when the body runs into it. The body only smells the ball and feels its own pushes. It pushes at random, and learns to foresee what it will smell. After 100,000 steps the laws change, and nothing tells it. After 200,000, the first ones are back.",
     filmed: "A body after 100,000 steps of learning", explained: "The large circle is the body, the small one the ball. Each spoke is a receptor: the longer, the more it smells. The body does not see the ball: this picture is for you.",
     rings: ["Really smelled", "Foreseen 5 steps before", "Its push"], play: "Play", pause: "Pause",
     worlds: ["The ground turns to mud, and the ball gets heavy", "The ground turns to ice", "Its pushes lead a quarter turn aside"], axis: "Share of the change foreseen 5 steps ahead, in %, by thousands of steps of life. 0: no better than expecting nothing to change. 100: all foreseen. Dashed lines: the laws change, then come back.",
-    rows: ["Expects nothing to change", "Expects it to go on as lately", "One rule for all", "Ignores its own pushes", "Stops learning after 100,000 steps", "Goes on learning", "Told the laws and where all is"],
-    head: ["In %, steps ahead", "1", "5", "15", "Effect of a push", "Laws just changed", "20,000 last steps with them", "First laws just back", "End"], step: "Thousands of steps" },
+    rows: ["Expects it to go on as lately", "One rule for all", "Recalls its last 5,000 moments", "Ignores its own pushes", "Stops learning after 100,000 steps", "Goes on learning", "Told all but that shocks exist", "Told all"],
+    early: "Before the laws change: share of the change foreseen", earlyHead: ["In %, steps 80,001 to 100,000", "1 step ahead", "5 steps ahead", "15 steps ahead", "5 ahead, with a shock", "Effect of a push"], cut: "Curves are cut below -40.", head: ["In %, 5 steps ahead", "Laws just changed", "20,000 last steps with them", "First laws just back", "End of life"], step: "Thousands of steps" },
   fr: { other: "English", title: "Apprendre à prévoir un petit monde physique",
     about: "Une balle roule, ralentit, et part quand le corps la heurte. Le corps sent seulement l'odeur de la balle et ses propres poussées. Il pousse au hasard, et apprend à prévoir ce qu'il va sentir. Après 100 000 pas, les lois changent, sans que rien ne le prévienne. Après 200 000, les premières reviennent.",
     filmed: "Un corps après 100 000 pas d'apprentissage", explained: "Le grand cercle est le corps, le petit la balle. Chaque rayon est un récepteur : plus il est long, plus il sent. Le corps ne voit pas la balle : ce dessin est pour toi.",
     rings: ["Vraiment senti", "Prévu 5 pas avant", "Sa poussée"], play: "Lire", pause: "Pause",
     worlds: ["Le sol devient boueux et la balle lourde", "Le sol devient de la glace", "Ses poussées partent un quart de tour à côté"], axis: "Part du changement prévue 5 pas à l'avance, en %, par milliers de pas de vie. 0 : pas mieux que « rien ne change ». 100 : tout est prévu. Traits pointillés : les lois changent, puis reviennent.",
-    rows: ["Croit que rien ne change", "Croit que ça continue pareil", "Une seule règle pour tout", "Ignore ses propres poussées", "Arrête d'apprendre après 100 000 pas", "Continue d'apprendre", "On lui dit les lois et où tout se trouve"],
-    head: ["En %, pas à l'avance", "1", "5", "15", "Effet d'une poussée", "Les lois viennent de changer", "20 000 derniers pas avec elles", "Les premières reviennent", "Fin"], step: "Milliers de pas" },
+    rows: ["Croit que ça continue pareil", "Une seule règle pour tout", "Se rappelle ses 5 000 derniers moments", "Ignore ses propres poussées", "Arrête d'apprendre après 100 000 pas", "Continue d'apprendre", "On lui dit tout, sauf que les chocs existent", "On lui dit tout"],
+    early: "Avant que les lois changent : part du changement prévue", earlyHead: ["En %, pas 80 001 à 100 000", "1 pas à l'avance", "5 pas à l'avance", "15 pas à l'avance", "5 pas, avec un choc", "Effet d'une poussée"], cut: "Les courbes sont coupées sous -40.", head: ["En %, 5 pas à l'avance", "Les lois viennent de changer", "20 000 derniers pas avec elles", "Les premières reviennent", "Fin de vie"], step: "Milliers de pas" },
 };
 const $ = id => document.getElementById(id), css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 let lang = navigator.language.startsWith("fr") ? "fr" : "en", playing = !matchMedia("(prefers-reduced-motion: reduce)").matches, frame = 0;
@@ -91,11 +92,13 @@ const dot = i => `<span class="dot" style="background:var(${COLORS[i]})"></span>
 function texts() {
   const t = T[lang];
   document.documentElement.lang = lang;
-  for (const id of ["title", "about", "filmed", "explained"]) $(id).textContent = t[id];
+  for (const id of ["title", "about", "filmed", "explained", "early"]) $(id).textContent = t[id];
   $("language").textContent = t.other; document.title = t.title; $("play").textContent = playing ? t.pause : t.play; $("at").ariaLabel = t.step;
   $("rings").innerHTML = ["--genes", "--learning", "--soft"].map((c, i) => `<span><span class="dot" style="background:var(${c})"></span>${t.rings[i]}</span>`).join("");
   $("legend").innerHTML = t.rows.map((r, i) => `<span>${dot(i)}${r}</span>`).join("");
-  $("cards").innerHTML = D.worlds.map((rows, w) => `<section class="card" style="margin-top: 12px"><h2>${t.worlds[w]}</h2><div class="soft">${t.axis}</div><canvas class="curve"></canvas><div class="tip" hidden></div><div class="scroll"><table><thead><tr>${t.head.map(h => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r, i) => `<tr><td>${dot(i)}${t.rows[i]}</td>${r.numbers.slice(0, 8).map(([m, e]) => `<td>${m.toFixed(1)} ±${e.toFixed(1)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>`).join("");
+  const table = (head, all) => `<thead><tr>${head.map(h => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${all.map((numbers, i) => `<tr><td>${dot(i)}${t.rows[i]}</td>${numbers.map(([m, e]) => `<td>${m.toFixed(1)} ±${e.toFixed(1)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+  $("first").innerHTML = table(t.earlyHead, D.early);
+  $("cards").innerHTML = D.worlds.map((rows, w) => `<section class="card" style="margin-top: 12px"><h2>${t.worlds[w]}</h2><div class="soft">${t.axis} ${t.cut}</div><canvas class="curve"></canvas><div class="tip" hidden></div><div class="scroll"><table>${table(t.head, rows.map(r => r.numbers.slice(0, 4)))}</table></div></section>`).join("");
   document.querySelectorAll(".curve").forEach((canvas, w) => {
     canvas.onpointermove = e => curve(canvas, w, Math.max(0, Math.min(29, Math.round((e.offsetX - 34) / (canvas.clientWidth - 50) * 29))));
     canvas.onpointerleave = () => curve(canvas, w, null);
