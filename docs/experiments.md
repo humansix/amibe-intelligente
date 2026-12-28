@@ -2383,3 +2383,201 @@ About 80 seconds on 18 cores. It writes `target/attention.html`, where a body wi
 ```sh
 cargo run --release --example attention
 ```
+
+## 24. Can the cells of a body learn to talk, and whom to listen to?
+
+*Run on 28 December 2026.*
+
+### Question
+
+In experiment 18 two cells learned to talk, one to the other. In experiment 23 one cell learned which of its senses to listen to. Can the
+cells of a larger body learn both at once: what to say, and whom to listen to? Do they come to speak alike? What is left when cells die or fall sick?
+
+### Setup
+
+The land and the moments of experiment 23: 8 kinds of things, 4 of each, 4 kinds of moments of 500 steps, and **one kind only feeds in each moment**.
+Lives last 120,000 steps and nobody starves.
+
+A body has 4, 8 or 16 cells. With 8, each smells one kind only. With 4, each smells two; with 16, each kind is smelled by two cells. At each step a cell:
+
+1. **speaks**: which of its 12 compounds release a packet depends on what it smells, through links that it learns. It speaks louder when the smell is
+   stronger (given);
+2. **listens** to all cells, itself included, more or less: the gate of experiment 23, from moments to cells instead of senses. It never closes under a tenth;
+3. **pushes** the body, through links that it learns too. It hears all cells through the same links, its **ears**, as if they were one.
+
+| Given | Learned |
+|---|---|
+| Who smells what, and which moment it is | What to say |
+| That a voice is as loud as the smell | Whom to listen to in each moment |
+| That a cell louder than usual just before a meal is one to listen to | What a packet means: where to push |
+| **The echo**: a cell learns to speak only as much as it is listened to | |
+| One reward for all cells, when the body eats | |
+
+All cells hear the same and receive the same reward, so **all learn to listen to the same ones**: a body of 8 cells has 8 identical gates, not 8 opinions. I expected
+otherwise when I proposed this experiment.
+
+Compared with: cells that **hear all** alike; cells that are **told** whom to listen to (the others at a tenth); each hears only itself; voices that stay as they were born;
+no echo; smells passed on as they are, with nothing to learn to say; **ears apart** (each cell has other links for each cell it hears); and the single cell of
+experiment 23, with all the senses.
+
+At half-life, one of these may happen:
+
+- **foods change**: each moment gets another food, that never fed before;
+- **voices are exchanged** among the four cells that smell what feeds, or replaced by those of **strangers**: the cells with the same role in another body, as old;
+- in a body of 16, one cell of each pair **dies** (it says nothing and does not push) or **falls sick** (it says anything, as loud as it can).
+
+To know what repairs a body, some stop learning at half-life whom to listen to, or everything.
+
+Settings were chosen on practice seeds from 790000 to 797015. Cells that hear all have rates of their own, the best of about 20 settings. With ears apart and all heard, voices keep the usual rate.
+
+### Predictions
+
+Written before the official seeds, after practices that showed much the same, except the last one, never tried. Meals per 1,000 steps. "Before" is
+periods 4 and 5, "after" is period 6, "at the end" periods 9 and 10.
+
+1. With 4, 8 and 16 cells, the body that learns whom to listen to gets at least twice what the one that hears all gets, and is less than 3 below the one that is told, over a whole life.
+2. More cells do not help much: 16 cells get less than 3 more than 8. One cell with all the senses does at least as well as 8 cells, before half-life.
+3. Without the echo a body loses at least 3. With voices as born, or if each hears itself, it gets less than 6.
+4. When foods change, it falls under 10, then ends less than 3 below what it got before. If it no longer learns whom to listen to, it ends under 6.
+5. **A common language.** Voices exchanged and nothing learned any more: with shared ears, it keeps at least 85% of what it gets if nothing happens (after and at the end). With ears
+   apart, less than 35%.
+6. **A dialect.** With the voices of strangers and nothing learned any more, it keeps less than 30%.
+7. When half of 16 cells die, it falls by at least 5, then ends less than 3 below what it got before. It is not by listening to others: if it stops learning whom to listen to, it ends as well,
+   within 3. If it stops learning everything, it ends at least 8 lower.
+8. When half fall sick, whom to listen to matters: if it stops learning it, it ends at least 2 lower.
+9. Never tried: with 16 cells, voices exchanged and nothing learned any more, it keeps at least 85% too.
+
+### Results
+
+32 lives per row, seeds 370000 to 370031. Meals per 1,000 steps, with 95% margins.
+
+| Body | Whole life | Before (4 and 5) | After (6) | End (9 and 10) | Links |
+|---|---|---|---|---|---|
+| **4 cells, learned** | 20.4 ±0.8 | 21.5 ±1.5 | 23.7 ±1.2 | 24.8 ±1.3 | 1,792 |
+| 4 cells, hear all | 9.3 ±0.3 | 9.5 ±0.6 | 10.7 ±0.7 | 11.6 ±0.5 | 1,728 |
+| 4 cells, told | 21.7 ±0.5 | 23.4 ±0.8 | 24.5 ±0.7 | 24.5 ±0.6 | 1,728 |
+| **8 cells, learned** | 23.7 ±0.6 | 26.0 ±0.9 | 26.9 ±0.9 | 28.2 ±0.7 | 2,560 |
+| 8 cells, hear all | 8.5 ±0.5 | 8.6 ±0.7 | 9.5 ±0.8 | 10.9 ±0.6 | 2,304 |
+| 8 cells, told | 24.0 ±0.5 | 26.2 ±0.9 | 26.6 ±0.7 | 26.6 ±0.7 | 2,304 |
+| **16 cells, learned** | 22.8 ±0.5 | 25.0 ±0.9 | 26.3 ±1.1 | 27.1 ±0.8 | 5,632 |
+| 16 cells, hear all | 8.7 ±0.4 | 9.0 ±0.6 | 9.8 ±0.7 | 10.7 ±0.7 | 4,608 |
+| 16 cells, told | 24.3 ±0.6 | 25.9 ±1.3 | 27.4 ±1.3 | 27.1 ±0.9 | 4,608 |
+| One cell, all senses, attention | – | 27.3 ±0.7 | – | – | 176 |
+
+Nothing happens at half-life in these rows, except for the single cell, whose foods change: only what comes before can be compared. See the controls for a whole life.
+
+What counts, with 8 cells, over a whole life (23.7 with everything):
+
+| | |
+|---|---|
+| Each hears itself | 3.1 ±0.1 |
+| Voices as born | 4.2 ±0.5 |
+| Hear all, ears apart | 11.6 ±0.3 |
+| No echo | 18.9 ±0.9 |
+| Smells passed on, nothing to learn to say | 32.9 ±0.5 |
+
+What happens at half-life:
+
+| | Before | After | End |
+|---|---|---|---|
+| **8 cells, foods change** | 26.0 ±0.9 | 6.1 ±0.7 | 25.5 ±1.4 |
+| Hear all | 8.6 ±0.7 | 5.3 ±0.6 | 9.5 ±0.8 |
+| Told whom to listen to | 26.2 ±0.9 | 13.8 ±1.6 | 27.2 ±0.9 |
+| No longer learns whom to listen to | 26.0 ±0.9 | 4.7 ±0.2 | 3.9 ±0.2 |
+| **16 cells, half of them die** | 25.0 ±0.9 | 17.3 ±2.2 | 25.0 ±1.3 |
+| Hear all | 9.0 ±0.6 | 6.5 ±0.7 | 9.8 ±0.6 |
+| No longer learns whom to listen to | 25.0 ±0.9 | 16.6 ±2.3 | 24.8 ±1.3 |
+| No longer learns anything | 25.0 ±0.9 | 12.6 ±2.2 | 11.9 ±2.2 |
+| **16 cells, half of them fall sick** | 25.0 ±0.9 | 19.5 ±1.6 | 25.4 ±0.7 |
+| Hear all | 9.0 ±0.6 | 6.7 ±0.5 | 7.7 ±0.5 |
+| No longer learns whom to listen to | 25.0 ±0.9 | 16.8 ±1.4 | 20.9 ±0.8 |
+| No longer learns anything | 25.0 ±0.9 | 14.2 ±1.6 | 14.3 ±1.7 |
+
+Do cells speak the same language? Nothing is learned any more after half-life, unless said:
+
+| | Before | After | End |
+|---|---|---|---|
+| 8 cells, nothing happens | 26.0 ±0.9 | 26.9 ±1.2 | 27.0 ±1.2 |
+| **Voices exchanged in the body** | 26.0 ±0.9 | 26.4 ±1.5 | 27.0 ±1.4 |
+| **Voices of strangers** | 26.0 ±0.9 | 4.1 ±1.3 | 3.8 ±1.2 |
+| Voices of strangers, still learns | 26.0 ±0.9 | 8.1 ±2.3 | 24.7 ±1.3 |
+| Ears apart, nothing happens | 27.1 ±0.7 | 27.2 ±0.8 | 27.5 ±0.8 |
+| Ears apart, voices exchanged | 27.1 ±0.7 | 3.3 ±1.0 | 3.4 ±0.8 |
+| Ears apart, voices exchanged, still learns | 27.1 ±0.7 | 6.8 ±1.7 | 25.7 ±1.0 |
+| 16 cells, nothing happens | 25.0 ±0.9 | 25.4 ±1.4 | 25.6 ±1.6 |
+| 16 cells, voices exchanged | 25.0 ±0.9 | 23.5 ±1.7 | 24.0 ±1.5 |
+
+**All nine predictions hold.** Eight were written after practices that had shown much the same; the ninth had never been tried. In the ninth, one cell only of each pair
+exchanges its voice (see below).
+
+### Controls added after a review
+
+No prediction. Same seeds, with settings chosen on other ones (from 921000). Meals per 1,000 steps:
+
+| | Whole life | Before | After | End | Links |
+|---|---|---|---|---|---|
+| 8 cells, learned (as above) | 23.7 ±0.6 | 26.0 ±0.9 | 26.9 ±0.9 | 28.2 ±0.7 | 2,560 |
+| By rote, voices at rate 9 | 17.2 ±0.4 | 18.8 ±0.7 | 19.9 ±0.7 | 21.0 ±0.6 | 41,472 |
+| By rote, voices at rate 6 | 16.1 ±0.3 | 16.2 ±0.6 | 19.0 ±0.7 | 21.5 ±0.5 | 41,472 |
+| One cell, all senses, attention | 26.9 ±0.5 | 27.3 ±0.7 | 28.2 ±1.1 | 28.3 ±0.8 | 176 |
+| The same, better settings | 28.2 ±0.6 | 30.4 ±0.8 | 31.0 ±1.0 | 30.3 ±0.6 | 176 |
+| Smells passed on, 1 cell pushes | 27.2 ±0.5 | 29.2 ±0.8 | 29.1 ±0.9 | 29.1 ±0.8 | 1,408 |
+| Smells passed on, 2 push | 30.3 ±0.6 | 31.7 ±0.9 | 31.8 ±0.9 | 31.9 ±0.8 | 1,408 |
+| Smells passed on, 4 push | 32.4 ±0.4 | 33.8 ±0.6 | 34.2 ±0.9 | 34.4 ±0.7 | 1,408 |
+| Smells passed on, all 8 push (as above) | 32.9 ±0.5 | 34.5 ±0.6 | 34.9 ±1.0 | 34.5 ±0.7 | 1,408 |
+
+- **By rote**: no gate, but the body feels the moment. Each cell speaks, and hears each other cell, through links of their own for each moment. Cells that hear all alike
+  do not feel the moment, so they could not know what feeds, whatever their settings.
+
+Nothing is learned any more after half-life:
+
+| | Before | After | End |
+|---|---|---|---|
+| 8 cells, voices and ears of strangers | 26.0 ±0.9 | 25.8 ±1.2 | 26.2 ±1.0 |
+| 16 cells, both cells of each pair exchange their voices | 25.0 ±0.9 | 25.2 ±1.7 | 25.8 ±1.3 |
+
+How alike are the four voices that matter, at the end, from -1 to 1? **As said** compares packets. **As heard** compares which way the body is pushed for a thing on a given side.
+
+| | As said | As heard |
+|---|---|---|
+| 8 cells | 0.22 | 0.82 |
+| 16 cells | 0.11 | 0.51 |
+
+What this shows:
+
+- **Cells can learn what to say and whom to listen to at the same time**, from nothing but shared meals. With 8 cells they do about as well as if told whom to listen to (23.7 against 24.0; with 4 and 16,
+  a little less). They do more than twice as well as cells that hear all alike, but these do not feel the moment. Against the best rival without a gate that does, by rote, the lead is
+  about 1.4 times, with 16 times fewer links.
+- **In a body of 8, cells come to speak one language, and each body has its own.** Any of the four cells can speak in the place of another at no loss. The same cells of another body are not understood, unless
+  they come with their ears.
+- **With 8 cells, the words differ, not what they mean**: the packets are little alike, but the same ears make them mean the same.
+- **It is because they share ears.** If each cell is heard through other links, each has a private code, the body does as well or slightly better, with four times more links, and an exchange ruins it.
+  The common language is thus imposed by how the body is built, not agreed on.
+- **With 16 cells, the two of a pair speak together.** If one of each pair exchanges its voice, the body loses a little: about 2 on these seeds, 2.6 to 2.8 on the 64 lives of the review. If both do, it loses nothing.
+- **The echo helps**: without it, the body loses 4.8.
+- **After a change of food, listening again to the right cells is what counts**: cells that no longer learn it never recover. The new ones must also learn to speak: even told whom to listen to,
+  the body first falls by half.
+- **When half the cells die, the body heals, but not by listening to others**: the gate makes no difference. If nothing is learned, it does not heal. In the review (32 lives), silence alone and no longer
+  pushing alone each explained about half of the fall. When half fall sick, whom to listen to matters: learning it brings 4.5 meals out of 25.
+
+What does not go as hoped:
+
+- **A single cell that smells everything does better**, by 3 to 4.5 meals over a whole life, with 14 times fewer links and four times as many steps per second.
+- **Several cells that push do help**, by about 6 meals, when smells are passed on as they are. **But learning to talk costs more than that**: about 9. It must be worth it: here one cell can smell everything,
+  so there is no need to talk.
+- **Going from 8 to 16 cells brings nothing.** Going from 4 to 8 brings 3.
+
+### What this does not show
+
+- That each cell chooses for itself: all hear and receive the same, so all choose the same.
+- A language as we mean it. Each voice says one thing, where to go, and packets are not combined.
+- That cells find who smells what, that a voice should be loud when the smell is strong, or the echo: these are given.
+- That bodies would survive this: nobody starves here, and learning takes about 30,000 steps.
+
+### Run it again
+
+About 2 minutes on 18 cores. It writes `target/listening.html`, where a body that learns whom to listen to and one that hears all live side by side.
+
+```sh
+cargo run --release --example listening
+```

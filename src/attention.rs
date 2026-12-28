@@ -141,7 +141,7 @@ pub struct Told {
 const STRONGEST: f32 = 8.0;
 
 /// Links from moments to senses. Senses compete: what counts is how strong a link is beside the others.
-struct Choice {
+pub(crate) struct Choice {
     p: Gate,
     links: Vec<Vec<f32>>,
     traces: Vec<Vec<f32>>,
@@ -153,7 +153,7 @@ struct Choice {
 }
 
 impl Choice {
-    fn new(p: Gate, moments: usize, senses: usize) -> Self {
+    pub(crate) fn new(p: Gate, moments: usize, senses: usize) -> Self {
         Self {
             p,
             links: vec![vec![0.0; senses]; moments],
@@ -167,7 +167,12 @@ impl Choice {
     }
 
     /// How much each sense is let through.
-    fn choose(&mut self, moment: usize, smells: &[[f32; SIZE]], rng: &mut StdRng) -> &[f32] {
+    pub(crate) fn choose(
+        &mut self,
+        moment: usize,
+        smells: &[[f32; SIZE]],
+        rng: &mut StdRng,
+    ) -> &[f32] {
         let moment = if self.p.knows { moment } else { 0 };
         for trace in self.traces.iter_mut().flatten() {
             *trace *= self.p.trace;
@@ -220,7 +225,7 @@ impl Choice {
         &self.open
     }
 
-    fn reward(&mut self, reward: f32, satiety: f32) {
+    pub(crate) fn reward(&mut self, reward: f32, satiety: f32) {
         self.satiety *= satiety;
         if reward > 0.0 {
             self.satiety = 1.0;
@@ -233,7 +238,7 @@ impl Choice {
     }
 }
 
-fn mixed(felt: &[[f32; SIZE]]) -> [f32; SIZE] {
+pub(crate) fn mixed(felt: &[[f32; SIZE]]) -> [f32; SIZE] {
     std::array::from_fn(|i| felt.iter().map(|felt| felt[i]).sum())
 }
 
