@@ -157,15 +157,18 @@ impl Store {
     }
 
     /// Requests a save without waiting, like [`Store::save`]. It replaces what had the same kind and name.
+    /// Fails at once, and replaces nothing, if it could not be read again: JSON has no infinite numbers.
     pub fn keep<T: Keep>(&self, name: &str, one: &T) -> Result<(), Error> {
+        let state = serde_json::to_string(one)?;
+        serde_json::from_str::<T>(&state)?;
         self.send(Command::Keep {
             key: (T::KIND, name.into()),
             age: one.age(),
-            state: serde_json::to_string(one)?,
+            state,
         })
     }
 
-    /// Fails if an earlier save did, like [`Store::load_life`].
+    /// Fails as long as the last save of this one did, in this program: what is on disk is older.
     pub async fn wake<T: Keep>(&self, name: &str) -> Result<Option<T>, Error> {
         let key = (T::KIND, name.into());
         let state = self.ask(|reply| Command::Wake { key, reply }).await?;
@@ -206,6 +209,7 @@ struct Pending {
 
 fn run(mut conn: Connection, rx: mpsc::Receiver<Command>) {
     let mut failure: Option<Error> = None;
+    let mut not_kept: HashMap<Key, String> = HashMap::new();
     while let Ok(first) = rx.recv() {
         // Takes everything already waiting; only the latest state of each compound matters.
         let mut pending = Pending::default();
@@ -225,14 +229,17 @@ fn run(mut conn: Connection, rx: mpsc::Receiver<Command>) {
                     continue;
                 }
                 // Any other command must see the saves requested before it.
-                _ => write(&mut conn, &mut pending, &mut failure),
+                _ => write(&mut conn, &mut pending, &mut failure, &mut not_kept),
             }
             match command {
                 Command::Save { .. } | Command::SaveLife { .. } | Command::Keep { .. } => {
                     unreachable!()
                 }
                 Command::Wake { key, reply } => {
-                    let state = failure.take().map_or_else(|| wake(&conn, &key), Err);
+                    let state = match not_kept.get(&key) {
+                        Some(error) => Err(error.clone().into()),
+                        None => wake(&conn, &key),
+                    };
                     drop(reply.send(state));
                 }
                 Command::Load { amibe, reply } => drop(reply.send(load(&conn, &amibe))),
@@ -244,17 +251,27 @@ fn run(mut conn: Connection, rx: mpsc::Receiver<Command>) {
                 Command::Flush { reply } => drop(reply.send(failure.take().map_or(Ok(()), Err))),
             }
         }
-        write(&mut conn, &mut pending, &mut failure);
+        write(&mut conn, &mut pending, &mut failure, &mut not_kept);
     }
 }
 
-fn write(conn: &mut Connection, pending: &mut Pending, failure: &mut Option<Error>) {
+fn write(
+    conn: &mut Connection,
+    pending: &mut Pending,
+    failure: &mut Option<Error>,
+    not_kept: &mut HashMap<Key, String>,
+) {
     if pending.bodies.is_empty() && pending.lives.is_empty() && pending.kept.is_empty() {
         return;
     }
     if let Err(error) = try_write(conn, pending) {
         eprintln!("save failed: {error}");
+        for key in pending.kept.keys() {
+            not_kept.insert(key.clone(), format!("last save failed: {error}"));
+        }
         *failure = Some(error);
+    } else {
+        not_kept.retain(|key, _| !pending.kept.contains_key(key));
     }
     *pending = Pending::default();
 }

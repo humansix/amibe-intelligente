@@ -534,6 +534,7 @@ impl Living {
             *acts = self.body.newborn(mouth, &mut self.dice);
         }
         self.attentions = self.body.attentions();
+        self.usual = 0.0;
     }
 
     pub fn happens(&mut self, event: Event) {
@@ -562,16 +563,17 @@ impl Living {
     }
 
     /// Another land, the one where a body born from this seed would live. What it does not keep is as in a newborn.
+    /// What it expects of a food goes with its acts. Panics if its cells no longer have the jobs they were born with.
     pub fn settles(self, land: &Shore, seed: u64, keeps: Keeps) -> Self {
         assert_eq!(self.mouths, self.body.born(land, seed).mouths, "same jobs");
         let mut settled = self.body.born(land, seed);
         settled.age = self.age;
-        settled.usual = self.usual;
         if !self.age.is_multiple_of(LASTS as u64) {
             settled.moment = settled.calendar.random_range(0..MOMENTS);
         }
         if keeps.acts {
             settled.acts = self.acts;
+            settled.usual = self.usual;
         }
         if keeps.choices {
             settled.attentions = self.attentions;
@@ -1135,6 +1137,7 @@ mod tests {
     fn on_another_land_a_body_keeps_what_it_is_told_to() {
         let mut old = body().born(&shore(), 3);
         old.live((1, 6_200), None, |_| {});
+        old.happens(Event::Change);
         let newborn = body().born(&shore(), 4);
         for (acts, choices, meanings) in [
             (true, true, true),
@@ -1155,6 +1158,10 @@ mod tests {
             assert_eq!(moved.signs, from(meanings).signs);
             assert_eq!(moved.things, newborn.things);
             assert_ne!(old.foods, newborn.foods);
+            assert_eq!(moved.usual, from(acts).usual);
+            assert_ne!(old.usual, newborn.usual);
+            assert_eq!(moved.changed, meanings);
+            assert_eq!(moved.age, 6_200);
         }
     }
 
@@ -1230,6 +1237,8 @@ mod tests {
         assert_eq!(living.acts, old.acts);
         living.starts_over();
         assert_eq!(living.attentions, body().attentions());
+        assert_eq!(living.usual, body().born(&shore(), 3).usual);
+        assert_ne!(old.usual, living.usual);
         assert!(
             living
                 .acts
@@ -1253,5 +1262,20 @@ mod tests {
             held.iter().sum::<u32>()
         };
         assert!(after(DOUBTS) > after(SURE));
+    }
+
+    #[test]
+    fn a_body_that_settles_in_the_middle_of_a_moment_may_meet_any() {
+        let mut old = body().born(&shore(), 3);
+        old.live((1, LASTS / 2), None, |_| {});
+        let keeps = Keeps {
+            acts: true,
+            choices: true,
+            meanings: true,
+        };
+        let met: std::collections::HashSet<usize> = (0..60)
+            .map(|seed| old.clone().settles(&shore(), seed, keeps).moment)
+            .collect();
+        assert_eq!(met.len(), MOMENTS);
     }
 }

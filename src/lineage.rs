@@ -309,7 +309,7 @@ impl Lineage {
     }
 }
 
-/// A lineage on its way. As saved, it is all it takes to go on evolving as if it had never stopped.
+/// A lineage on its way. As saved, it goes on evolving as if it had never stopped, if given the same land.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Population {
     pub lineage: Lineage,
