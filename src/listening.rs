@@ -232,7 +232,7 @@ fn understood(voices: &[Nerves], movers: &[Nerves]) -> f32 {
 }
 
 /// Nothing for the moments that are not now.
-fn by_moment(felt: &[[f32; SIZE]], moment: usize) -> Vec<[f32; SIZE]> {
+pub(crate) fn by_moment(felt: &[[f32; SIZE]], moment: usize) -> Vec<[f32; SIZE]> {
     (0..MOMENTS)
         .flat_map(|one| {
             let now = f32::from(one == moment);

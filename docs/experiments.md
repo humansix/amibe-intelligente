@@ -2581,3 +2581,62 @@ About 2 minutes on 18 cores. It writes `target/listening.html`, where a body tha
 ```sh
 cargo run --release --example listening
 ```
+
+## 25. Can cells with different jobs each learn whom to listen to?
+
+*Run on 28 December 2026.*
+
+### Question
+
+In experiment 24 all cells ended up listening to the same ones, because all did the same job, heard the same and got the same reward. Here cells have different jobs, and
+the body needs both. Does each learn to listen to what its own job needs? Can a cell change job when others die?
+
+### Setup
+
+The land and moments of experiments 23 and 24: 8 kinds of things, 4 of each, 4 kinds of moments of 500 steps, and one kind only feeds in each moment. Lives last 160,000 steps and nobody starves.
+
+- 12 cells **sense**: 8 **noses**, each for one kind of thing, and 4 **tongues**, each for one thing about whatever is the nearest. They pass on what they sense as it is: nobody learns to talk here.
+- **Legs** push the body.
+- **Mouths** hold what comes, in one of two ways, by vote. In each kind of moment one tongue only tells the right way. A food held badly is lost and does not feed.
+
+So legs need the nose of what feeds now, and mouths need the tongue that tells how to hold it. The other 10 senses are noise, and so is the sense of the other job, or nearly: a tongue tells a leg nothing about where to go.
+
+Each cell has a gate, from moments to senses. Two things change it, by the same rule for all cells:
+
+- **Loudness**: a sense louder than usual just before a meal is listened to more (as in experiments 23 and 24).
+- **Influence**: after a good surprise, a sense that pushed this cell to do what it did is listened to more; after a bad surprise, less. A surprise is an outcome better or worse than the usual one.
+
+Loudness is the same for all cells. Influence is not: it depends on what each cell does and on its own links.
+
+| Given | Learned |
+|---|---|
+| Who smells or tastes what, and which moment it is | Whom to listen to in each moment, by each cell |
+| Which cells are legs and which are mouths | Where to push, how to hold |
+| The two rules above, and that a reward is worth more when it is a surprise | |
+| That legs and mouths do not learn their acts at the same speed | |
+| One outcome for all cells: nobody is told whose fault it was | |
+
+Compared with: **one choice for all** (a single gate for the body, which all cells teach); cells that are **told** what their job needs, or are all told the same two senses; cells that **hear all** alike; and
+cells that learn **by rote**, with no gate but links of their own for each sense in each moment. A single cell cannot live here, by construction: the same 12 compounds cannot both push and hold. The nearest to it is one leg and one mouth that share one choice.
+
+At half-life, one of these may happen:
+
+- **foods and tongues change**: each moment gets a food that never fed before, and another tongue;
+- **all mouths die, and half the legs become mouths**. Either they keep all they have learned, or newborn cells take their place.
+
+Settings were chosen on practice seeds from 800000 to 820023, those of the rivals too. The first ones, chosen on 9 lives, did worse on others: the last ones were chosen on 24 lives in three situations, for the cells that choose for themselves only.
+
+### Predictions
+
+Written before the official seeds, after a rehearsal on other seeds (830000 to 830031) that showed much the same, except the last one, never tried. Foods held well per 1,000 steps. "Before" is
+periods 4 and 5, "after" is period 6, "at the end" periods 9 and 10.
+
+1. **Different groups appear.** At the end, at least 95% of legs listen more to the nose than to the tongue. Mouths do less well: between 50% and 75% listen more to the tongue than to the nose. With one choice for all, under 5% of mouths do.
+2. Cells that choose for themselves end at least 1.5 times higher than with one choice for all, but 3 to 8 below those that are told.
+3. With one choice for all, foods are held no better than by chance: 45% to 55%. With a choice of their own, at least 88%.
+4. Both rules are needed: with loudness only, or influence only, the body ends under 60% of what it gets with both.
+5. By rote, a body ends 2 to 8 lower, with 29 times more links. When foods and tongues change, it ends under half of what it got before; cells that choose for themselves end at least as high as before.
+6. More cells make a life better up to 4 + 4, not beyond: over a whole life 1 + 1 gets at least 4 less than 4 + 4, and 8 + 8 gets no more than 2 more.
+7. **A cell can change job, but what it has learned gets in the way**: legs that become mouths end lower than newborns do, by at least 2, and less than 8 below what the body got before.
+8. Never tried: with 8 + 8 cells too, legs that become mouths end lower than newborns do.
+

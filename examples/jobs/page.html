@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amibe jobs</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f5f5f3; --surface: #ffffff; --ink: #191919; --soft: #666666; --line: #dddddb;
+  --genes: #257de0; --learning: #f47230; --both: #00b894; --attention: #ee7fac; --food: #6a4ce2; --poison: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #101010; --surface: #191919; --ink: #efefef; --soft: #9c9c9c; --line: #333333;
+    --genes: #338ced; --learning: #e76624; --both: #00a888; --attention: #e24d8b; --food: #9887ef; --poison: #eb6263;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 14px; margin: 0; }
+p { margin: 0; max-width: 80ch; }
+.soft { color: var(--soft); font-size: 13px; }
+header, .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+header { margin-bottom: 8px; }
+button { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; min-height: 36px; cursor: pointer; }
+button[aria-pressed=true] { background: var(--ink); color: var(--surface); }
+:focus-visible { outline: 2px solid var(--genes); outline-offset: 2px; }
+.two, .three { display: grid; gap: 12px; margin-top: 12px; }
+.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.card { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; min-width: 0; }
+canvas { display: block; width: 100%; margin-top: 8px; }
+.curve { height: 260px; }
+.land, .cells { aspect-ratio: 1; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; font-size: 13px; color: var(--soft); }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 860px) { .two, .three { grid-template-columns: minmax(0, 1fr); } }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 8px; }
+.pair canvas { margin-top: 0; }
+input[type=range] { flex: 1 1 240px; accent-color: var(--ink); }
+@media (max-width: 520px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; margin-top: 8px; }
+th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; white-space: normal; }
+th { font-weight: 500; color: var(--soft); } td.group { font-weight: 600; padding-top: 12px; }
+.scroll { overflow-x: auto; }
+</style>
+</head>
+<body>
+<main>
+  <header><h1 id="title"></h1><button id="language"></button></header>
+  <p id="about"></p>
+  <div class="row" style="margin-top: 14px"><button id="play"></button><div class="row" id="parts" role="group"></div><input type="range" id="time" min="0" value="0"><span class="soft" id="state" role="status"></span></div>
+  <div class="two" id="bodies"></div>
+  <div class="legend" id="marks"></div>
+  <p class="soft" id="how" style="margin-top: 6px"></p>
+  <section class="card" style="margin-top: 12px"><h2 id="curvesTitle"></h2><div class="soft" id="axis"></div><canvas class="curve" id="curve"></canvas><div class="tip" id="tip" hidden></div><div class="legend" id="legend"></div></section>
+  <section class="card" style="margin-top: 12px"><div class="row"><h2 id="tableTitle"></h2><span class="soft" id="progress" role="status"></span></div><div class="scroll"><table id="table"></table></div></section>
+</main>
+<script>
+const FILMS = /* films */ null;
+const FR = {
+  "4 legs and 4 mouths": "4 jambes et 4 bouches", "each its own choice": "chacune son choix", "told, each its own": "on dit à chacune qui écouter", "one choice for all": "un seul choix pour toutes", "told, the same for all": "on dit la même chose à toutes", "hear all": "entendent tout",
+  "What counts": "Ce qui compte", "loudness only": "le fort seulement", "influence only": "l'influence seulement", "influence and meals": "l'influence, par les repas au lieu des surprises", "jobs learn alike": "les métiers apprennent aussi vite",
+  "Sizes": "Tailles", "1 + 1, its own": "1 + 1, chacune son choix", "1 + 1, told": "1 + 1, on leur dit", "1 + 1, one choice": "1 + 1, un seul choix", "2 + 2, its own": "2 + 2, chacune son choix", "2 + 2, told": "2 + 2, on leur dit", "2 + 2, one choice": "2 + 2, un seul choix", "8 + 8, its own": "8 + 8, chacune son choix", "8 + 8, told": "8 + 8, on leur dit", "8 + 8, one choice": "8 + 8, un seul choix",
+  "The mouths die, half the legs become mouths": "Les bouches meurent, la moitié des jambes deviennent des bouches", "8 + 8, what they learned": "8 + 8, avec ce qu'elles ont appris", "8 + 8, newborns": "8 + 8, des nouveau-nées à la place", "with what they learned": "avec ce qu'elles ont appris", "newborns instead": "des nouveau-nées à la place", "told": "on leur dit qui écouter",
+  "Foods and tongues change": "Nourritures et langues changent", "by rote": "par cœur", "by rote, forgets more": "par cœur, oublie plus", "By rote": "Par cœur", "nothing happens": "rien ne se passe",
+};
+const T = {
+  en: {
+    other: "Français", title: "Cells with different jobs learn whom to listen to", play: "Play", pause: "Pause", time: "Moment of the life",
+    about: "Legs push this body, mouths hold what it reaches. Eight noses each smell one kind of thing, and four tongues each taste one thing about the nearest. At any moment one kind only feeds, and one tongue only tells how to hold it. Legs need the nose, mouths need the tongue: nothing tells them so. At half-life all mouths die and two legs become mouths.",
+    names: ["Each cell learns its own choice", "One choice for the whole body"], parts: ["Birth", "Learned", "Mouths die", "Later"],
+    state: (s, late) => `step ${s.toLocaleString("en")}${late ? ", the mouths are dead" : ""}`, meals: (r, h) => `${h} held well of ${r} reached`,
+    marks: ["the body", "what feeds now, and its nose", "the tongue that tells how to hold it", "of no use now"],
+    how: "On the right, senses on the left and cells on the right. The thicker the line, the more the cell listens.",
+    leg: "leg", mouth: "mouth", dead: "dead", nose: "nose", tongue: "tongue",
+    curves: "Foods held well along a life", axis: "Per 1,000 steps. Foods and tongues change after the fifth period.", waiting: "Being measured…", period: "Period",
+    table: "All results", heads: ["Foods held well per 1,000 steps", "Whole life", "Before half-life", "Just after", "At the end", "Links"], progress: (n, all) => n < all ? `${n} of ${all} measured` : "All measured", land: "The land", cells: "The cells",
+  },
+  fr: {
+    other: "English", title: "Des cellules aux métiers différents apprennent qui écouter", play: "Lire", pause: "Pause", time: "Moment de la vie",
+    about: "Les jambes poussent ce corps, les bouches tiennent ce qu'il atteint. Huit nez sentent chacun une sorte de chose, et quatre langues goûtent chacune un aspect de la plus proche. À chaque moment, une seule sorte nourrit, et une seule langue dit comment la tenir. Les jambes ont besoin du nez, les bouches de la langue : rien ne le leur dit. À mi-vie, toutes les bouches meurent et deux jambes deviennent des bouches.",
+    names: ["Chaque cellule apprend son propre choix", "Un seul choix pour tout le corps"], parts: ["Naissance", "A appris", "Les bouches meurent", "Plus tard"],
+    state: (s, late) => `pas ${s.toLocaleString("fr")}${late ? ", les bouches sont mortes" : ""}`, meals: (r, h) => `${h} bien tenues sur ${r} atteintes`,
+    marks: ["le corps", "ce qui nourrit maintenant, et son nez", "la langue qui dit comment la tenir", "ne sert pas maintenant"],
+    how: "À droite, les sens à gauche et les cellules à droite. Plus le trait est épais, plus la cellule écoute.",
+    leg: "jambe", mouth: "bouche", dead: "morte", nose: "nez", tongue: "langue",
+    curves: "Nourritures bien tenues au fil d'une vie", axis: "Pour 1 000 pas. Nourritures et langues changent après la cinquième période.", waiting: "Mesure en cours…", period: "Période",
+    table: "Tous les résultats", heads: ["Nourritures bien tenues pour 1 000 pas", "Vie entière", "Avant la mi-vie", "Juste après", "À la fin", "Liens"], progress: (n, all) => n < all ? `${n} mesures sur ${all}` : "Tout est mesuré", land: "Le terrain", cells: "Les cellules",
+  },
+};
+const SHOWN = ["each its own choice", "told, each its own", "one choice for all", "by rote"], COLORS = ["--both", "--soft", "--learning", "--genes"];
+const $ = id => document.getElementById(id), css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const frames = FILMS[0].frames, SIDE = 80, HALF = 80000, SENSES = 12, NOSES = 8, starts = [0, 77000, HALF, 157000].map(s => frames.findIndex(f => f[0] >= s));
+let lang = navigator.language.startsWith("fr") ? "fr" : "en", at = 0, playing = !matchMedia("(prefers-reduced-motion: reduce)").matches, over = null, R = { all: 1, rows: [] };
+const world = FILMS.map(f => ({ next: 0, shown: -1, things: f.start.map(p => p.slice()) }));
+const named = text => lang === "fr" ? FR[text] ?? text : text;
+const curvesShown = () => SHOWN.map(name => R.rows.find(r => r[0] === "Foods and tongues change" && r[1] === name)?.[3]);
+
+function things(b, n) {
+  const w = world[b], f = FILMS[b];
+  if (n < w.shown) { w.next = 0; w.things = f.start.map(p => p.slice()); }
+  while (w.next < f.moves.length && f.moves[w.next][0] <= n) { const [, i, x, y] = f.moves[w.next++]; w.things[i] = [x, y]; }
+  w.shown = n;
+  return w.things;
+}
+const dot = (c, l, r) => `<span><span class="dot" style="background:${r ? "transparent" : `var(${c})`};${r ? `border:2px solid var(${c})` : ""}"></span>${l}</span>`;
+function texts() {
+  const t = T[lang];
+  document.documentElement.lang = lang;
+  $("language").textContent = t.other; $("title").textContent = document.title = t.title; $("about").textContent = t.about;
+  $("time").setAttribute("aria-label", t.time); $("play").textContent = playing ? t.pause : t.play;
+  $("parts").innerHTML = t.parts.map((p, i) => `<button data-p="${i}">${p}</button>`).join("");
+  document.querySelectorAll("#parts button").forEach(b => b.onclick = () => { at = starts[b.dataset.p]; draw(); });
+  $("bodies").innerHTML = t.names.map(n => `<section class="card"><div class="row"><h2>${n}</h2><span class="soft" data-m></span></div><div class="pair"><canvas class="land" role="img" aria-label="${t.land}"></canvas><canvas class="cells" role="img" aria-label="${t.cells}"></canvas></div></section>`).join("");
+  $("marks").innerHTML = dot("--ink", t.marks[0], true) + dot("--food", t.marks[1]) + dot("--attention", t.marks[2]) + dot("--line", t.marks[3]);
+  $("how").textContent = t.how; $("curvesTitle").textContent = t.curves; $("axis").textContent = t.axis; $("tableTitle").textContent = t.table;
+  draw(); measured();
+}
+function measured() {
+  const t = T[lang], cell = ([m, e]) => `${m.toFixed(1)} ±${e.toFixed(1)}`;
+  $("progress").textContent = t.progress(R.rows.length, R.all);
+  let group = "";
+  $("table").innerHTML = `<thead><tr>${t.heads.map(h => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>` + R.rows.map(r => {
+    const head = r[0] === group ? "" : `<tr><td class="group" colspan="6">${named(r[0])}</td></tr>`; group = r[0];
+    return head + `<tr><td>${named(r[1])}</td>${r[2].map(v => `<td>${cell(v)}</td>`).join("")}<td>${r[4].toLocaleString(lang)}</td></tr>`;
+  }).join("") + "</tbody>";
+  $("legend").innerHTML = curvesShown().map((row, i) => row ? dot(COLORS[i], named(SHOWN[i])) : "").join("") || t.waiting;
+  curves();
+}
+function sized(canvas) {
+  const d = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * d) || canvas.height !== Math.round(h * d)) { canvas.width = Math.round(w * d); canvas.height = Math.round(h * d); }
+  const c = canvas.getContext("2d"); c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h);
+  return [c, w, h];
+}
+function draw() {
+  const t = T[lang], n = Math.min(Math.floor(at), frames.length - 1);
+  $("time").max = frames.length - 1; $("time").value = n;
+  $("state").textContent = t.state(frames[n][0], frames[n][0] >= HALF);
+  document.querySelectorAll("#bodies section").forEach((card, b) => {
+    const film = FILMS[b].frames, f = film[n], [, x, y, feeds, , reached, held] = f, all = things(b, n), each = all.length / NOSES;
+    card.querySelector("[data-m]").textContent = t.meals(reached, held);
+    const [c, w] = sized(card.querySelector(".land")), k = w / SIDE;
+    all.forEach((p, i) => { const on = Math.floor(i / each) === feeds; c.fillStyle = css(on ? "--food" : "--line"); c.beginPath(); c.arc(p[0] * k, p[1] * k, on ? 6 : 4, 0, 7); c.fill(); });
+    c.strokeStyle = css("--soft"); c.lineWidth = 1.5; c.beginPath();
+    for (let i = Math.max(1, n - 40); i <= n; i++) {
+      const p = film[i], q = film[i - 1];
+      if (i === Math.max(1, n - 40) || Math.hypot(p[1] - q[1], p[2] - q[2]) > 10) c.moveTo(p[1] * k, p[2] * k); else c.lineTo(p[1] * k, p[2] * k);
+    }
+    c.stroke();
+    c.strokeStyle = css("--ink"); c.lineWidth = 2.5; c.beginPath(); c.arc(x * k, y * k, 3 * k, 0, 7); c.stroke();
+    cells(card.querySelector(".cells"), f);
+  });
+}
+// Senses on the left, legs and mouths on the right.
+function cells(canvas, f) {
+  const t = T[lang], [c, w, h] = sized(canvas), size = Math.max(4, w * 0.02), left = 70, right = w - 62;
+  const sense = i => [left, h * (i + 0.7 + (i >= NOSES ? 0.7 : 0)) / 13.1], cell = i => [right, h * (i + 0.8 + (i > 3 ? 0.5 : 0)) / 9.1];
+  const color = i => i === f[3] ? "--food" : i === f[4] ? "--attention" : "--line";
+  const order = [...Array(SENSES).keys()].sort((a, b) => (color(a) !== "--line") - (color(b) !== "--line"));
+  for (const s of order) for (let i = 0; i < 8; i++) {
+    const base = 7 + i * (SENSES + 1); if (f[base] === 2) continue;
+    const open = f[base + 1 + s] / 100; c.strokeStyle = css(color(s)); c.globalAlpha = 0.15 + 0.85 * open; c.lineWidth = 0.4 + 4 * open;
+    c.beginPath(); c.moveTo(...sense(s)); c.lineTo(...cell(i)); c.stroke();
+  }
+  c.globalAlpha = 1; c.font = "12px system-ui"; c.textBaseline = "middle";
+  for (let s = 0; s < SENSES; s++) {
+    const [x, y] = sense(s); c.fillStyle = css(color(s)); c.beginPath(); c.arc(x, y, size, 0, 7); c.fill();
+    c.fillStyle = css(color(s) === "--line" ? "--soft" : "--ink"); c.textAlign = "right"; c.fillText(s < NOSES ? `${t.nose} ${s + 1}` : `${t.tongue} ${s - NOSES + 1}`, x - size - 5, y);
+  }
+  for (let i = 0; i < 8; i++) {
+    const [x, y] = cell(i), job = f[7 + i * (SENSES + 1)]; c.beginPath(); c.arc(x, y, size, 0, 7);
+    if (job === 2) { c.strokeStyle = css("--soft"); c.lineWidth = 1; c.stroke(); } else { c.fillStyle = css("--ink"); c.fill(); }
+    c.fillStyle = css(job === 2 ? "--soft" : "--ink"); c.textAlign = "left"; c.fillText([t.leg, t.mouth, t.dead][job], x + size + 5, y);
+  }
+}
+function curves() {
+  const rows = curvesShown(), known = rows.filter(Boolean).flat();
+  const [c, w, h] = sized($("curve")), left = 28, bottom = h - 22, top = 8, max = Math.ceil(Math.max(5, ...known) / 5) * 5;
+  const X = p => left + (w - left - 12) * p / 9, Y = v => bottom - (bottom - top) * v / max;
+  c.font = "12px system-ui"; c.textBaseline = "alphabetic"; c.fillStyle = css("--soft"); c.strokeStyle = css("--line"); c.lineWidth = 1;
+  for (let v = 0; v <= max; v += 5) { c.beginPath(); c.moveTo(left, Y(v)); c.lineTo(w - 12, Y(v)); c.stroke(); c.textAlign = "right"; c.fillText(v, left - 6, Y(v) + 4); }
+  c.textAlign = "center"; for (let p = 0; p < 10; p++) c.fillText(p + 1, X(p), h - 5);
+  c.setLineDash([4, 4]); c.strokeStyle = css("--soft"); c.beginPath(); c.moveTo(X(4.5), top); c.lineTo(X(4.5), bottom); c.stroke();
+  rows.forEach((row, i) => { if (!row) return; c.setLineDash(i === 1 ? [6, 4] : []); c.strokeStyle = css(COLORS[i]); c.lineWidth = 2; c.beginPath(); row.forEach((v, p) => p ? c.lineTo(X(p), Y(v)) : c.moveTo(X(p), Y(v))); c.stroke(); });
+  c.setLineDash([]);
+  const tip = $("tip"); tip.hidden = over === null || !known.length;
+  if (!tip.hidden) {
+    c.strokeStyle = css("--soft"); c.lineWidth = 1; c.beginPath(); c.moveTo(X(over), top); c.lineTo(X(over), bottom); c.stroke();
+    tip.innerHTML = `${T[lang].period} ${over + 1}<br>` + rows.map((r, i) => r && `<span class="dot" style="background:var(${COLORS[i]})"></span>${named(SHOWN[i])} ${r[over].toFixed(1)}`).filter(Boolean).join("<br>");
+    tip.style.top = "60px"; tip.style.left = Math.min(X(over) + 20, w - tip.offsetWidth) + "px";
+  }
+}
+// Results come in a file of their own, read again until all are there.
+function results(r) { R = r; measured(); }
+function read() {
+  const script = document.createElement("script"); script.src = `jobs.js?${Date.now()}`;
+  script.onload = script.onerror = () => { script.remove(); if (R.rows.length < R.all) setTimeout(read, 2000); };
+  document.head.append(script);
+}
+$("curve").onpointermove = e => { const w = $("curve").clientWidth; over = Math.max(0, Math.min(9, Math.round((e.offsetX - 28) / (w - 40) * 9))); curves(); };
+$("curve").onpointerleave = () => { over = null; curves(); };
+$("language").onclick = () => { lang = lang === "en" ? "fr" : "en"; texts(); };
+$("play").onclick = () => { playing = !playing; $("play").textContent = playing ? T[lang].pause : T[lang].play; };
+$("time").oninput = e => { at = +e.target.value; draw(); };
+addEventListener("resize", () => { draw(); curves(); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { draw(); curves(); });
+let last = 0;
+requestAnimationFrame(function tick(now) {
+  if (playing) { at = (at + Math.min(now - last, 100) * 0.03) % frames.length; draw(); }
+  last = now; requestAnimationFrame(tick);
+});
+texts(); read();
+</script>
+</body>
+</html>

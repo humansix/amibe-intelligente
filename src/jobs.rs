@@ -1,0 +1,661 @@
+//! A body whose cells have different jobs. Legs push it, mouths hold what it reaches, and other cells sense:
+//! noses smell where things are, tongues taste how to hold them. A leg and a mouth need to listen to different
+//! cells, but nothing tells them so: they learn it, all by the same rule. How fast each job learns its acts is
+//! given.
+//!
+//! What a cell heard louder than usual just before a meal is listened to more. So is, after a good surprise,
+//! what pushed the cell to do what it did. After a bad surprise, it is listened to less.
+
+use std::f32::consts::TAU;
+
+use rand::{RngExt, SeedableRng, rngs::StdRng, seq::SliceRandom};
+
+use crate::attention::mixed;
+use crate::engine::SIZE;
+use crate::gestures::{INERTIA, REACH, SPEED, Shore};
+use crate::listening::by_moment;
+use crate::nerves::{FADING, Memory, Nerves, PLASTICITY, Plasticity};
+
+/// Each smells one kind of thing. One kind only feeds at a time.
+pub const NOSES: usize = 8;
+/// Each tastes one thing about whatever is the nearest. One only tells at a time how to hold it.
+pub const TONGUES: usize = 4;
+/// Cells that sense, noses first.
+pub const SENSES: usize = NOSES + TONGUES;
+pub const MOMENTS: usize = 4;
+const THINGS: usize = 4;
+/// How long a moment lasts.
+const LASTS: usize = 500;
+/// How loud a tongue is when it touches, and how far it tastes.
+const TASTE: f32 = 0.2;
+const TASTES_AT: f32 = 3.0;
+/// Weight of the last outcome in the usual one.
+const USUAL: f32 = 0.05;
+
+/// How a cell learns whom to listen to.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Heed {
+    /// How much a meal changes the links to those that were louder than usual.
+    pub loud: f32,
+    /// How much a surprise changes the links to those that swayed the cell.
+    pub swayed: f32,
+    /// If so, those that swayed it are strengthened by meals, expected or not, instead of surprises.
+    pub meals: bool,
+    /// Share of the memory of who was loud, and of who swayed, kept at each step.
+    pub traces: [f32; 2],
+    /// Share of the links to the loud, and to those that swayed, lost at each step by a starving body.
+    pub forgetting: [f32; 2],
+    /// What is let through at least of each cell.
+    pub least: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Hears {
+    All,
+    /// Each cell learns whom to listen to, moment by moment.
+    Own(Heed),
+    /// The same, but one choice for the whole body, which all cells teach.
+    Shared(Heed),
+    /// Those that its job needs, given by hand. The others are let through this much.
+    Told(f32),
+    /// Those that the body needs, whatever the job.
+    ToldAll(f32),
+    /// All, each through links of its own for each moment.
+    ByRote,
+}
+
+/// What happens at half-life.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Event {
+    Nothing,
+    /// Each moment gets another food, that never fed, and another tongue.
+    Change,
+    /// All mouths die, and the second half of the legs become mouths. They keep all they have learned, but
+    /// learn as fast as mouths do from now on.
+    Retrained,
+    /// The same, but newborn cells take the place of that half of the legs.
+    Newborns,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Body {
+    pub legs: usize,
+    pub mouths: usize,
+    pub hears: Hears,
+    pub acts: [Plasticity; 2],
+    pub event: Event,
+}
+
+/// The best of those tried on practice seeds.
+pub const HEEDS: Heed = Heed {
+    loud: 0.3,
+    swayed: 0.8,
+    meals: false,
+    traces: [0.8, 0.5],
+    forgetting: [0.001, 0.0003],
+    least: 0.1,
+};
+
+const LASTING: Memory = Memory {
+    forgetting: 0.0001,
+    ..FADING
+};
+pub const LEGS: Plasticity = Plasticity {
+    rate: 3.0,
+    trace: 0.8,
+    memory: LASTING,
+    ..PLASTICITY
+};
+/// What was done just before a meal matters more to a mouth than to a leg.
+pub const MOUTHS: Plasticity = Plasticity {
+    rate: 1.0,
+    trace: 0.5,
+    ..LEGS
+};
+
+pub fn body() -> Body {
+    Body {
+        legs: 4,
+        mouths: 4,
+        hears: Hears::Own(HEEDS),
+        acts: [LEGS, MOUTHS],
+        event: Event::Nothing,
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Told {
+    /// For each period, foods reached, then those held well.
+    pub reached: Vec<u32>,
+    pub held: Vec<u32>,
+    /// For each period and each cell, legs first, how much of what it lets through comes from the nose of what
+    /// feeds, then from the tongue that tells how to hold it.
+    pub heeded: Vec<Vec<[f32; 2]>>,
+    pub links: usize,
+}
+
+/// What can be seen at one step.
+pub struct Scene<'a> {
+    pub at: (f32, f32),
+    /// By kind, with the ways to hold them that the tongues tell.
+    pub things: &'a [Vec<Thing>],
+    pub feeds: usize,
+    pub tells: usize,
+    /// `[cell][sense]`, from 0 to 1, legs first.
+    pub open: &'a [Vec<f32>],
+    pub mouths: &'a [bool],
+    pub alive: &'a [bool],
+    /// How the mouths hold what comes. Nothing at a tie.
+    pub grip: Option<bool>,
+    pub reached: u32,
+    pub held: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Thing {
+    pub at: (f32, f32),
+    pub tastes: [bool; TONGUES],
+}
+
+/// Links from moments to senses, and what they remember.
+struct Attention {
+    p: Heed,
+    loud: Links,
+    swayed: Links,
+    usual: [f32; SENSES],
+    /// How much voices usually sway this cell.
+    size: f32,
+    satiety: f32,
+}
+
+struct Links {
+    links: [[f32; SENSES]; MOMENTS],
+    traces: [[f32; SENSES]; MOMENTS],
+}
+
+const STRONGEST: f32 = 8.0;
+
+impl Links {
+    fn new() -> Self {
+        Self {
+            links: [[0.0; SENSES]; MOMENTS],
+            traces: [[0.0; SENSES]; MOMENTS],
+        }
+    }
+
+    fn learn(&mut self, taught: f32, kept: f32, trace: f32) {
+        let traces = self.traces.iter_mut().flatten();
+        for (link, remembered) in self.links.iter_mut().flatten().zip(traces) {
+            *link = (*link * kept + taught * *remembered).clamp(-STRONGEST, STRONGEST);
+            *remembered *= trace;
+        }
+    }
+}
+
+impl Attention {
+    fn new(p: Heed) -> Self {
+        Self {
+            p,
+            loud: Links::new(),
+            swayed: Links::new(),
+            usual: [0.0; SENSES],
+            size: 0.1,
+            satiety: 0.0,
+        }
+    }
+
+    fn open(&self, moment: usize) -> Vec<f32> {
+        let links = self.loud.links[moment]
+            .iter()
+            .zip(&self.swayed.links[moment]);
+        let links: Vec<f32> = links.map(|(a, b)| a + b).collect();
+        let most = links.iter().copied().fold(f32::MIN, f32::max);
+        let open = |link: &f32| (link - most).exp().max(self.p.least);
+        links.iter().map(open).collect()
+    }
+
+    fn remember(&mut self, moment: usize, said: &[[f32; SIZE]], sway: &[f32]) {
+        let size = sway.iter().map(|sway| sway.abs()).sum::<f32>() / SENSES as f32;
+        self.size += 0.001 * (size - self.size);
+        for sense in 0..SENSES {
+            let loud = said[sense].iter().sum::<f32>() / SIZE as f32;
+            self.loud.traces[moment][sense] += loud - self.usual[sense];
+            self.usual[sense] += 0.01 * (loud - self.usual[sense]);
+            // About as strong for all cells, whatever the strength of their links.
+            self.swayed.traces[moment][sense] += 0.1 * sway[sense] / self.size.max(1e-3);
+        }
+    }
+
+    fn reward(&mut self, meal: f32, surprise: f32) {
+        self.satiety *= PLASTICITY.satiety;
+        if meal > 0.0 {
+            self.satiety = 1.0;
+        }
+        let kept = self
+            .p
+            .forgetting
+            .map(|lost| 1.0 - lost * (1.0 - self.satiety));
+        self.loud
+            .learn(self.p.loud * meal, kept[0], self.p.traces[0]);
+        let taught = if self.p.meals { meal } else { surprise };
+        self.swayed
+            .learn(self.p.swayed * taught, kept[1], self.p.traces[1]);
+    }
+}
+
+impl Body {
+    pub fn live(
+        &self,
+        land: &Shore,
+        seed: u64,
+        (periods, period): (usize, usize),
+        mut watch: impl FnMut(Scene),
+    ) -> Told {
+        assert!((periods * period).is_multiple_of(2));
+        let mut world = StdRng::seed_from_u64(seed);
+        let mut rng = StdRng::seed_from_u64(world.random());
+        let mut calendar = StdRng::seed_from_u64(world.random());
+        let mut foods: Vec<usize> = (0..NOSES).collect();
+        foods.shuffle(&mut world);
+        let mut signs: Vec<usize> = (0..TONGUES).collect();
+        signs.shuffle(&mut world);
+        let new = |world: &mut StdRng| Thing {
+            at: land.somewhere(world),
+            tastes: world.random(),
+        };
+        let mut things: Vec<Vec<Thing>> = (0..NOSES)
+            .map(|_| (0..THINGS).map(|_| new(&mut world)).collect())
+            .collect();
+        let cells = self.legs + self.mouths;
+        let mut mouths: Vec<bool> = (0..cells).map(|cell| cell >= self.legs).collect();
+        let mut alive = vec![true; cells];
+        let rows = match self.hears {
+            Hears::ByRote => SENSES * MOMENTS,
+            _ => 1,
+        };
+        let mut acts: Vec<Nerves> = mouths
+            .iter()
+            .map(|&mouth| Nerves::new(self.acts[usize::from(mouth)], rows, &mut rng))
+            .collect();
+        let mut attentions: Vec<Attention> = match self.hears {
+            Hears::Own(p) => (0..cells).map(|_| Attention::new(p)).collect(),
+            Hears::Shared(p) => vec![Attention::new(p)],
+            _ => Vec::new(),
+        };
+        let mut told = Told {
+            reached: vec![0; periods],
+            held: vec![0; periods],
+            heeded: vec![vec![[0.0; 2]; cells]; periods],
+            links: cells * rows * SIZE * SIZE + attentions.len() * 2 * MOMENTS * SENSES,
+        };
+        let mut open = vec![vec![1.0; SENSES]; cells];
+        let mut at = (land.side / 2.0, land.side / 2.0);
+        let mut moving = (0.0f32, 0.0f32);
+        let mut grip = None;
+        let mut usual = 0.0;
+        let mut moment = 0;
+        for step in 0..periods * period {
+            let now = step / period;
+            let late = 2 * step >= periods * period;
+            if step % LASTS == 0 {
+                moment = calendar.random_range(0..MOMENTS);
+            }
+            if 2 * step == periods * period
+                && matches!(self.event, Event::Retrained | Event::Newborns)
+            {
+                alive[self.legs..].fill(false);
+                for cell in self.legs / 2..self.legs {
+                    mouths[cell] = true;
+                    acts[cell].learns_as(self.acts[1]);
+                    if self.event == Event::Newborns {
+                        acts[cell] = Nerves::new(self.acts[1], rows, &mut rng);
+                        if let (Hears::Own(p), Some(one)) = (self.hears, attentions.get_mut(cell)) {
+                            *one = Attention::new(p);
+                        }
+                    }
+                }
+            }
+            let (feeds, tells) = match late && self.event == Event::Change {
+                true => (foods[MOMENTS + moment], signs[(moment + 1) % TONGUES]),
+                false => (foods[moment], signs[moment]),
+            };
+            let (mut reached, mut held) = (0, 0);
+            for (kind, things) in things.iter_mut().enumerate() {
+                for thing in things {
+                    let (x, y) = land.toward(at, thing.at);
+                    if x.hypot(y) > REACH {
+                        continue;
+                    }
+                    if kind == feeds {
+                        reached += 1;
+                        held += u32::from(grip == Some(thing.tastes[tells]));
+                    }
+                    *thing = new(&mut world);
+                }
+            }
+            told.reached[now] += reached;
+            told.held[now] += held;
+            // All cells know what the body eats, and that it spilled what it held badly.
+            let meal = held as f32;
+            let mut surprise = 0.0;
+            if reached > 0 {
+                surprise = meal - usual;
+                usual += USUAL * surprise;
+            }
+            acts.iter_mut()
+                .for_each(|acts| acts.reward(meal + surprise));
+            let learners = attentions.iter_mut();
+            learners.for_each(|one| one.reward(meal + surprise, surprise));
+
+            let mut said: Vec<[f32; SIZE]> = things
+                .iter()
+                .map(|things| {
+                    let places: Vec<(f32, f32)> = things.iter().map(|thing| thing.at).collect();
+                    land.smell(at, &places)
+                })
+                .collect();
+            let far = |thing: &Thing| {
+                let (x, y) = land.toward(at, thing.at);
+                x.hypot(y)
+            };
+            let near = things
+                .iter()
+                .flatten()
+                .min_by(|a, b| far(a).total_cmp(&far(b)));
+            let near = near.expect("things");
+            let strong = TASTE * (-(far(near) - REACH).max(0.0) / TASTES_AT).exp();
+            // One half of the tongue tastes one way to hold, the other half the other.
+            said.extend(near.tastes.map(|taste| {
+                std::array::from_fn(|place| {
+                    if (place < SIZE / 2) == taste {
+                        strong
+                    } else {
+                        0.0
+                    }
+                })
+            }));
+
+            let (mut push, mut votes) = ((0.0, 0.0), 0);
+            let mut all_sway = vec![0.0; SENSES];
+            for cell in (0..cells).filter(|&cell| alive[cell]) {
+                let mouth = mouths[cell];
+                open[cell] = match self.hears {
+                    Hears::All | Hears::ByRote => vec![1.0; SENSES],
+                    Hears::Own(_) => attentions[cell].open(moment),
+                    Hears::Shared(_) => attentions[0].open(moment),
+                    Hears::Told(others) | Hears::ToldAll(others) => {
+                        let all = matches!(self.hears, Hears::ToldAll(_));
+                        let needs = |sense| match sense {
+                            _ if sense == feeds => all || !mouth,
+                            _ if sense == NOSES + tells => all || mouth,
+                            _ => false,
+                        };
+                        (0..SENSES)
+                            .map(|sense| if needs(sense) { 1.0 } else { others })
+                            .collect()
+                    }
+                };
+                let open = &open[cell];
+                let share = 1.0 / (open.iter().sum::<f32>() * period as f32);
+                let heeded = &mut told.heeded[now][cell];
+                heeded[0] += open[feeds] * share;
+                heeded[1] += open[NOSES + tells] * share;
+                let heard: Vec<[f32; SIZE]> = said
+                    .iter()
+                    .zip(open)
+                    .map(|(said, open)| said.map(|said| open * said))
+                    .collect();
+                let heard = match self.hears {
+                    Hears::ByRote => by_moment(&heard, moment),
+                    _ => vec![mixed(&heard)],
+                };
+                let released = acts[cell].act(&heard, &mut rng);
+                match self.hears {
+                    Hears::Own(_) => {
+                        let sway = acts[cell].swayed(&said, open, &released);
+                        attentions[cell].remember(moment, &said, &sway);
+                    }
+                    Hears::Shared(_) => {
+                        let sway = acts[cell].swayed(&said, open, &released);
+                        all_sway
+                            .iter_mut()
+                            .zip(sway)
+                            .for_each(|(all, one)| *all += one);
+                    }
+                    _ => {}
+                }
+                for place in (0..SIZE).filter(|&place| released[place]) {
+                    if mouth {
+                        votes += if place < SIZE / 2 { 1 } else { -1 };
+                    } else {
+                        let (sin, cos) = (TAU * place as f32 / SIZE as f32).sin_cos();
+                        push = (push.0 + cos, push.1 + sin);
+                    }
+                }
+            }
+            if let Hears::Shared(_) = self.hears {
+                attentions[0].remember(moment, &said, &all_sway);
+            }
+            watch(Scene {
+                at,
+                things: &things,
+                feeds,
+                tells,
+                open: &open,
+                mouths: &mouths,
+                alive: &alive,
+                grip,
+                reached,
+                held,
+            });
+            grip = (votes != 0).then_some(votes > 0);
+            let kept = |old: f32, new: f32| INERTIA * old + (1.0 - INERTIA) * new;
+            moving = (kept(moving.0, push.0), kept(moving.1, push.1));
+            let slowed = SPEED / moving.0.hypot(moving.1).max(SPEED);
+            at.0 = (at.0 + slowed * moving.0).rem_euclid(land.side);
+            at.1 = (at.1 + slowed * moving.1).rem_euclid(land.side);
+        }
+        told
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::gestures::shore;
+    use crate::lab::in_parallel;
+
+    const LIFE: (usize, usize) = (4, 24_000);
+
+    fn lives(body: Body, life: (usize, usize)) -> Vec<Told> {
+        let seeds: Vec<u64> = (807_000..807_006).collect();
+        in_parallel(&seeds, |&seed| body.live(&shore(), seed, life, |_| {}))
+    }
+
+    fn held(body: Body, life: (usize, usize), period: usize) -> u32 {
+        lives(body, life).iter().map(|told| told.held[period]).sum()
+    }
+
+    fn hearing(hears: Hears) -> Body {
+        Body { hears, ..body() }
+    }
+
+    #[test]
+    fn each_job_learns_to_listen_to_its_own_cells() {
+        let last = |told: &Told| told.heeded[3].clone();
+        let (mut legs, mut mouths) = ([0.0; 2], [0.0; 2]);
+        for heeded in lives(body(), LIFE).iter().map(last) {
+            for (cell, [nose, tongue]) in heeded.into_iter().enumerate() {
+                let job = if cell < 4 { &mut legs } else { &mut mouths };
+                job[0] += nose;
+                job[1] += tongue;
+            }
+        }
+        assert!(legs[0] > 3.0 * legs[1]);
+        assert!(mouths[1] > legs[1] * 2.0 && mouths[0] < legs[0]);
+    }
+
+    #[test]
+    fn a_choice_of_ones_own_is_better_than_a_shared_one() {
+        let life = (6, 24_000);
+        let own = held(body(), life, 5);
+        let shared = Heed {
+            swayed: 0.05,
+            ..HEEDS
+        };
+        assert!(2 * own > 3 * held(hearing(Hears::Shared(shared)), life, 5));
+        assert!(own > 4 * held(hearing(Hears::All), life, 5));
+    }
+
+    #[test]
+    fn a_shared_choice_is_the_same_for_all() {
+        let mut heeds = false;
+        hearing(Hears::Shared(HEEDS)).live(&shore(), 1, (2, 5_000), |scene| {
+            assert!(scene.open.iter().all(|open| *open == scene.open[0]));
+            heeds |= scene.open[0].iter().any(|open| *open < 1.0);
+        });
+        assert!(heeds);
+        let mut differ = false;
+        body().live(&shore(), 1, (2, 5_000), |scene| {
+            differ |= scene.open.iter().any(|open| *open != scene.open[0]);
+        });
+        assert!(differ);
+    }
+
+    #[test]
+    fn those_told_listen_to_what_their_job_needs() {
+        for (hears, all) in [(Hears::Told(0.1), false), (Hears::ToldAll(0.1), true)] {
+            hearing(hears).live(&shore(), 1, (2, 1_000), |scene| {
+                for (cell, open) in scene.open.iter().enumerate() {
+                    let mouth = cell >= 4;
+                    for (sense, open) in open.iter().enumerate() {
+                        let nose = sense == scene.feeds && (all || !mouth);
+                        let tongue = sense == NOSES + scene.tells && (all || mouth);
+                        assert_eq!(*open, if nose || tongue { 1.0 } else { 0.1 });
+                    }
+                }
+            });
+        }
+    }
+
+    #[test]
+    fn only_what_is_held_well_feeds() {
+        // Without mouths nothing is held, whatever is reached.
+        let still = Body {
+            mouths: 0,
+            ..hearing(Hears::Told(0.1))
+        };
+        let told = still.live(&shore(), 1, (2, 5_000), |scene| {
+            assert_eq!(scene.grip, None)
+        });
+        assert!(told.reached.iter().sum::<u32>() > 0);
+        assert_eq!(told.held, [0, 0]);
+        let body = hearing(Hears::Told(0.1));
+        let (mut well, mut badly) = (0, 0);
+        body.live(&shore(), 1, (2, 5_000), |scene| {
+            assert!(scene.held <= scene.reached);
+            well += scene.held;
+            badly += scene.reached - scene.held;
+        });
+        assert!(well > 0 && badly > 0);
+    }
+
+    #[test]
+    fn without_legs_a_body_stays_still() {
+        let start = shore().side / 2.0;
+        Body { legs: 0, ..body() }.live(&shore(), 1, (2, 100), |scene| {
+            assert_eq!(scene.at, (start, start));
+        });
+    }
+
+    #[test]
+    fn foods_that_change_never_fed_and_have_another_tongue() {
+        let changes = Body {
+            event: Event::Change,
+            ..body()
+        };
+        let mut pairs = [Vec::new(), Vec::new()];
+        let mut step = 0;
+        changes.live(&shore(), 1, (2, 20_000), |scene| {
+            pairs[step / 20_000].push((scene.feeds, scene.tells));
+            step += 1;
+        });
+        for pairs in &mut pairs {
+            pairs.sort();
+            pairs.dedup();
+            assert_eq!(pairs.len(), MOMENTS);
+        }
+        for (food, tongue) in &pairs[0] {
+            assert!(pairs[1].iter().all(|(other, _)| other != food));
+            assert!(pairs[1].iter().any(|(_, other)| other == tongue));
+        }
+    }
+
+    #[test]
+    fn half_the_legs_replace_dead_mouths() {
+        for event in [Event::Retrained, Event::Newborns] {
+            let changes = Body { event, ..body() };
+            let mut before = Vec::new();
+            let mut step = 0;
+            changes.live(&shore(), 1, (2, 8_000), |scene| {
+                let late = step >= 8_000;
+                for cell in 0..8 {
+                    let mouth = if late { cell >= 2 } else { cell >= 4 };
+                    assert_eq!(scene.mouths[cell], mouth);
+                    assert_eq!(scene.alive[cell], !late || cell < 4);
+                }
+                if step == 7_999 {
+                    before = scene.open.to_vec();
+                }
+                // The moment is the same just after half-life.
+                if step == 8_000 {
+                    let new = event == Event::Newborns;
+                    assert_eq!(scene.open[2].iter().all(|open| *open == 1.0), new);
+                    assert!(before[2].iter().any(|open| *open < 1.0));
+                }
+                step += 1;
+            });
+        }
+    }
+
+    #[test]
+    fn a_leg_can_become_a_mouth() {
+        let retrained = Body {
+            event: Event::Retrained,
+            ..body()
+        };
+        let life = (6, 24_000);
+        let lives = lives(retrained, life);
+        let of = |period: usize| lives.iter().map(|told| told.held[period]).sum::<u32>();
+        assert!(of(3) < of(2) && 3 * of(5) > 2 * of(2));
+    }
+
+    #[test]
+    fn links_are_counted() {
+        let links = |hears| hearing(hears).live(&shore(), 1, (2, 10), |_| {}).links;
+        let acts = 8 * SIZE * SIZE;
+        let choice = 2 * MOMENTS * SENSES;
+        assert_eq!(links(Hears::All), acts);
+        assert_eq!(links(Hears::Own(HEEDS)), acts + 8 * choice);
+        assert_eq!(links(Hears::Shared(HEEDS)), acts + choice);
+        assert_eq!(links(Hears::ByRote), acts * SENSES * MOMENTS);
+    }
+
+    #[test]
+    fn what_swayed_a_cell_is_strengthened_by_good_surprises_and_weakened_by_bad_ones() {
+        let mut one = Attention::new(HEEDS);
+        let mut sway = [0.0; SENSES];
+        sway[3] = 1.0;
+        for surprise in [1.0, -1.0] {
+            one.remember(2, &[[0.0; SIZE]; SENSES], &sway);
+            one.reward(0.0, surprise);
+            assert!(one.swayed.links[2][3] * surprise > 0.0);
+            one = Attention::new(HEEDS);
+        }
+        one.remember(2, &[[0.0; SIZE]; SENSES], &sway);
+        one.reward(1.0, 1.0);
+        assert_eq!(one.open(2)[3], 1.0);
+        assert!(one.open(2)[4] < 1.0);
+        assert_eq!(one.open(1), [1.0; SENSES]);
+    }
+}
