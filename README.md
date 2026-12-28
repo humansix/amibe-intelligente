@@ -44,6 +44,7 @@ cargo run --release --example synapses         # can links keep what matters, an
 cargo run --release --example lineages         # genes, learning, or both? (13 min, live in target/lineages.html)
 cargo run --release --example varied           # can lineages face what none has met? (30 min, live in target/varied.html)
 cargo run --release --example attention        # can a body learn which sense to listen to? (80 s, then see target/attention.html)
+cargo run --release --example listening        # can cells learn to talk, and whom to listen to? (100 s, then see target/listening.html)
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test
@@ -120,6 +121,10 @@ cargo test
   well as a body given only the right sense (19.8 against 20.5). One that hears all at once gets 10 to 12, and one that learns each case by rote 11.5, with 26 times
   more links. With 32 senses the gap is wider. When all changes, it learns again. That what smells strong before a reward is what matters is given,
   not learned. With late rewards it does worse than the others unless its gate is set to be patient.
+- **Listening**: the 8 cells of a body, each smelling one thing only, learn at once what to say and whom to listen to in each kind of moment
+  (23.7 meals, 24.0 if told whom to listen to, 8.5 if they hear all alike). As they are all heard through the same ears, they come to speak one language:
+  cells can exchange their voices at no loss, but those of another body are not understood (26 to 4). The body recovers when half of 16 cells die or
+  fall sick. More cells bring nothing here: a single cell with all the senses does as well.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments

@@ -2446,3 +2446,100 @@ periods 4 and 5, "after" is period 6, "at the end" periods 9 and 10.
    within 3. If it stops learning everything, it ends at least 8 lower.
 8. When half fall sick, whom to listen to matters: if it stops learning it, it ends at least 2 lower.
 9. Never tried: with 16 cells, voices exchanged and nothing learned any more, it keeps at least 85% too.
+
+### Results
+
+32 lives per row, seeds 370000 to 370031. Meals per 1,000 steps, with 95% margins.
+
+| Body | Whole life | Before (4 and 5) | After (6) | End (9 and 10) | Links |
+|---|---|---|---|---|---|
+| **4 cells, learned** | 20.4 ±0.8 | 21.5 ±1.5 | 23.7 ±1.2 | 24.8 ±1.3 | 1,792 |
+| 4 cells, hear all | 9.3 ±0.3 | 9.5 ±0.6 | 10.7 ±0.7 | 11.6 ±0.5 | 1,728 |
+| 4 cells, told | 21.7 ±0.5 | 23.4 ±0.8 | 24.5 ±0.7 | 24.5 ±0.6 | 1,728 |
+| **8 cells, learned** | 23.7 ±0.6 | 26.0 ±0.9 | 26.9 ±0.9 | 28.2 ±0.7 | 2,560 |
+| 8 cells, hear all | 8.5 ±0.5 | 8.6 ±0.7 | 9.5 ±0.8 | 10.9 ±0.6 | 2,304 |
+| 8 cells, told | 24.0 ±0.5 | 26.2 ±0.9 | 26.6 ±0.7 | 26.6 ±0.7 | 2,304 |
+| **16 cells, learned** | 22.8 ±0.5 | 25.0 ±0.9 | 26.3 ±1.1 | 27.1 ±0.8 | 5,632 |
+| 16 cells, hear all | 8.7 ±0.4 | 9.0 ±0.6 | 9.8 ±0.7 | 10.7 ±0.7 | 4,608 |
+| 16 cells, told | 24.3 ±0.6 | 25.9 ±1.3 | 27.4 ±1.3 | 27.1 ±0.9 | 4,608 |
+| One cell, all senses, attention | – | 27.3 ±0.7 | – | – | 176 |
+
+Nothing happens at half-life in these rows, except for the single cell, whose foods change: only what comes before can be compared.
+
+What counts, with 8 cells, over a whole life (23.7 with everything):
+
+| | |
+|---|---|
+| Each hears itself | 3.1 ±0.1 |
+| Voices as born | 4.2 ±0.5 |
+| Hear all, ears apart | 11.6 ±0.3 |
+| No echo | 18.9 ±0.9 |
+| Smells passed on, nothing to learn to say | 32.9 ±0.5 |
+
+What happens at half-life:
+
+| | Before | After | End |
+|---|---|---|---|
+| **8 cells, foods change** | 26.0 ±0.9 | 6.1 ±0.7 | 25.5 ±1.4 |
+| Hear all | 8.6 ±0.7 | 5.3 ±0.6 | 9.5 ±0.8 |
+| Told whom to listen to | 26.2 ±0.9 | 13.8 ±1.6 | 27.2 ±0.9 |
+| No longer learns whom to listen to | 26.0 ±0.9 | 4.7 ±0.2 | 3.9 ±0.2 |
+| **16 cells, half of them die** | 25.0 ±0.9 | 17.3 ±2.2 | 25.0 ±1.3 |
+| Hear all | 9.0 ±0.6 | 6.5 ±0.7 | 9.8 ±0.6 |
+| No longer learns whom to listen to | 25.0 ±0.9 | 16.6 ±2.3 | 24.8 ±1.3 |
+| No longer learns anything | 25.0 ±0.9 | 12.6 ±2.2 | 11.9 ±2.2 |
+| **16 cells, half of them fall sick** | 25.0 ±0.9 | 19.5 ±1.6 | 25.4 ±0.7 |
+| Hear all | 9.0 ±0.6 | 6.7 ±0.5 | 7.7 ±0.5 |
+| No longer learns whom to listen to | 25.0 ±0.9 | 16.8 ±1.4 | 20.9 ±0.8 |
+| No longer learns anything | 25.0 ±0.9 | 14.2 ±1.6 | 14.3 ±1.7 |
+
+Do cells speak the same language? Nothing is learned any more after half-life, unless said:
+
+| | Before | After | End |
+|---|---|---|---|
+| 8 cells, nothing happens | 26.0 ±0.9 | 26.9 ±1.2 | 27.0 ±1.2 |
+| **Voices exchanged in the body** | 26.0 ±0.9 | 26.4 ±1.5 | 27.0 ±1.4 |
+| **Voices of strangers** | 26.0 ±0.9 | 4.1 ±1.3 | 3.8 ±1.2 |
+| Voices of strangers, still learns | 26.0 ±0.9 | 8.1 ±2.3 | 24.7 ±1.3 |
+| Ears apart, nothing happens | 27.1 ±0.7 | 27.2 ±0.8 | 27.5 ±0.8 |
+| Ears apart, voices exchanged | 27.1 ±0.7 | 3.3 ±1.0 | 3.4 ±0.8 |
+| Ears apart, voices exchanged, still learns | 27.1 ±0.7 | 6.8 ±1.7 | 25.7 ±1.0 |
+| 16 cells, nothing happens | 25.0 ±0.9 | 25.4 ±1.4 | 25.6 ±1.6 |
+| 16 cells, voices exchanged | 25.0 ±0.9 | 23.5 ±1.7 | 24.0 ±1.5 |
+
+**All nine predictions hold.** Eight were written after practices that had shown much the same; the ninth had never been tried.
+
+What this shows:
+
+- **Cells can learn what to say and whom to listen to at the same time**, from nothing but shared meals. They do about as well as if told whom to listen to, and more than
+  twice as well as cells that hear all alike, whatever the size of the body.
+- **They come to speak the same language, and each body has its own.** Any of the four cells can speak in the place of another and be understood. The same cells of another body are not.
+- **It is because they share ears.** A cell whose code differs from the others is not understood, so codes that work are alike. If each cell is heard through other links, each has a private code,
+  the body does as well or slightly better, with four times more links, and an exchange ruins it. The common language is thus imposed by how the body is built, not agreed on.
+- **The echo helps.** Without it, cells also learn to speak from meals that others found, and the body loses 4.8.
+- **After a change of food, listening again to the right cells is what counts**: cells that no longer learn it never recover. The new ones must also learn to speak: even told whom to listen to,
+  the body first falls by half.
+- **When half the cells die, the body heals, but not by listening to others**: the gate makes no difference. The cells left learn to speak and push again. When half fall sick, it does: the gate
+  brings 4.5 meals out of 25.
+
+What does not go as hoped:
+
+- **More cells bring nothing here.** 16 do no better than 8, and a single cell with all the senses does as well with 176 links rather than 2,560, and four times as many steps per second. On this
+  land, one that smells everything has no need to talk. What cells would bring must come from what one cell cannot do.
+- **Talking costs.** If smells are passed on as they are, the body gets 32.9.
+
+### What this does not show
+
+- That each cell chooses for itself: all hear and receive the same, so all choose the same.
+- A language as we mean it. Each voice says one thing, where to go, and packets are not combined.
+- That cells find who smells what, that a voice should be loud when the smell is strong, or the echo: these are given.
+- Why the cells left by the dead must learn again: perhaps because half of the voices are missing, but I did not test it.
+- That bodies would survive this: nobody starves here, and learning takes about 30,000 steps.
+
+### Run it again
+
+About 100 seconds on 18 cores. It writes `target/listening.html`, where a body that learns whom to listen to and one that hears all live side by side.
+
+```sh
+cargo run --release --example listening
+```
