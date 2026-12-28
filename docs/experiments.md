@@ -2343,7 +2343,7 @@ On the same seeds, with settings chosen on practice seeds from 783000, and no pr
 
 - **Least 0.1**: the gate never closes a sense under a tenth.
 - **Patient**: it learns three times slower and remembers smells four times longer.
-- **Own links**: a gate too, but behind it each sense has its own links that push.
+- **Own links**: a gate too, but behind it each sense has its own links that push. They learn at the same rate in all meadows, the best over them.
 - **Forgets less**: mixed, with links that fade three times slower, and lower rates where there are many senses.
 - **Layers**: no gate, but links shared by all senses, links for each sense, and links for each sense in each moment, all at once.
 - **Told, others at 0.1**: the right sense by hand, and a tenth of the others.
@@ -2351,15 +2351,16 @@ On the same seeds, with settings chosen on practice seeds from 783000, and no pr
 What this shows:
 
 - **A body can learn what to listen to, moment by moment.** It does about as well as one given the right sense and nothing else (19.8 against 20.5 with 8 senses), and far better than
-  all those without a gate: 10.1 to 12.4.
+  all those without a gate: 8.3 to 12.4.
 - **The more senses, the more it is worth.** From 8 to 32 senses attention goes from 19.8 to 18.8, the best mixed body from 11.6 to 6.3, and by rote from 11.5 to 7.9.
 - **It is better not to close the other senses.** With a tenth of them the body that is told goes from 20.5 to 24.8, and the one that learns from 19.8 to 22.8. Perhaps other things draw it
-  across the land when no food is near: I did not test why. When others harm, it does not help.
+  across the land when no food is near: I did not test why. When others harm, it costs the body
+  that is told 3.1 and brings nothing to the one that learns. With late rewards it brings nothing to the one that learns either.
 - **It needs few links**: 176 against 4,608 by rote with 8 senses and 4 moments, 400 against 36,864 with 16 and 16. A sense or a moment more adds
   a few links to the gate, not a new way to walk. On one core, land included, a life with 8 senses runs at about 930,000 steps per second, against 610,000 by rote.
 - **It learns again when all changes**, without being told. In the period that follows it falls to 11.8, about what a body that hears everything gets, then comes back whole
   (23.5).
-- **Sharing the walk counts too.** With a gate but own links behind it, a body gets 13.6 rather than 19.8, and falls to 5.7 after the change: it walks badly towards what it seldom followed.
+- **Sharing the walk counts too.** With a gate but own links behind it, a body gets 13.6 rather than 19.8, and falls to 5.7 after the change, perhaps because it walks badly towards what it seldom followed.
 - **It must feel the moment.** Without it, it gets 8.8, a little less than with no gate. Misled, it gets 6.1, much less.
 - **Late rewards ask for another setting.** With the usual one, it gets 2.3 when rewards come 10 steps late, less than all those without a gate. A patient gate gets 9.9, more than all bodies that are
   not told, and loses about 1 or less in the other meadows, 2 when others harm. It stays far below the 16.4 of the body that is told.

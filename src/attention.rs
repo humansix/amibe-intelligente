@@ -233,6 +233,21 @@ impl Choice {
     }
 }
 
+fn mixed(felt: &[[f32; SIZE]]) -> [f32; SIZE] {
+    std::array::from_fn(|i| felt.iter().map(|felt| felt[i]).sum())
+}
+
+/// All senses as one, then each, then each in each moment: nothing for the moments that are not now.
+fn layers(felt: &[[f32; SIZE]], moment: usize, moments: usize) -> Vec<[f32; SIZE]> {
+    let mut all = vec![mixed(felt)];
+    all.extend(felt);
+    for one in 0..moments {
+        let now = f32::from(one == moment);
+        all.extend(felt.iter().map(|felt| felt.map(|felt| now * felt)));
+    }
+    all
+}
+
 impl Meadow {
     /// The sense of what feeds at each moment, before half-life and after: then no moment keeps its own.
     fn meanings(&self, rng: &mut StdRng) -> [Vec<usize>; 2] {
@@ -375,15 +390,11 @@ impl Meadow {
             for (felt, open) in felt.iter_mut().zip(&open) {
                 felt.iter_mut().for_each(|one| *one *= open);
             }
-            if kinds == 1 || listens == Listens::Layers {
-                let all = std::array::from_fn(|i| felt.iter().map(|felt| felt[i]).sum());
-                let each = std::mem::replace(&mut felt, vec![all]);
-                if listens == Listens::Layers {
-                    felt.extend(&each);
-                    felt.resize(kinds, [0.0; SIZE]);
-                    felt[1 + self.senses * (1 + moment)..][..self.senses].copy_from_slice(&each);
-                }
-            }
+            felt = match listens {
+                Listens::Layers => layers(&felt, moment, self.moments),
+                _ if kinds == 1 => vec![mixed(&felt)],
+                _ => felt,
+            };
             let pushes = nerves[set].act(&felt, &mut rng);
             let mut push = (0.0, 0.0);
             for place in (0..SIZE).filter(|&place| pushes[place]) {
@@ -656,6 +667,14 @@ mod tests {
         };
         let [rote, each] = [Listens::ByRote, Listens::Each].map(learned);
         assert!(4 * rote > 5 * each, "{rote} {each}");
+    }
+
+    #[test]
+    fn layers_hear_all_then_each_then_each_in_its_moment() {
+        let heard = layers(&SMELLS, 1, 2);
+        let first: Vec<f32> = heard.iter().map(|row| row[0]).collect();
+        assert!((first[0] - 0.9).abs() < 1e-6);
+        assert_eq!(first[1..], [0.1, 0.6, 0.2, 0.0, 0.0, 0.0, 0.1, 0.6, 0.2]);
     }
 
     #[test]
