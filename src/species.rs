@@ -128,6 +128,13 @@ impl Genes {
         }
     }
 
+    /// What the body is made of comes from these genes, how it learns from the others.
+    pub fn learning_as(&self, other: &Self) -> Self {
+        Self(std::array::from_fn(|i| {
+            if i < STRUCTURE { self.0[i] } else { other.0[i] }
+        }))
+    }
+
     /// Takes each gene from one of its parents, then each may change a little.
     pub fn child(&self, other: &Self, mutation: f32, dice: &mut impl Rng) -> Self {
         Self(std::array::from_fn(|i| {
@@ -176,6 +183,22 @@ impl Life {
         self.held.iter().sum::<f32>() / QUARTERS as f32
             - costs.cell * self.cells as f32
             - costs.memory * self.memories as f32
+    }
+}
+
+/// The same body, whose links never change.
+pub fn unable_to_learn(body: Body) -> Body {
+    let Hears::Own(heed) = body.hears else {
+        panic!("each cell has its own choices");
+    };
+    Body {
+        acts: body.acts.map(|acts| Plasticity { rate: 0.0, ..acts }),
+        hears: Hears::Own(Heed {
+            loud: 0.0,
+            swayed: 0.0,
+            ..heed
+        }),
+        ..body
     }
 }
 
@@ -318,6 +341,22 @@ mod tests {
         let (calm, restless) = (of(World::Calm), of(World::Restless));
         assert_eq!(calm[0], restless[0]);
         assert!(calm[1..] != restless[1..]);
+    }
+
+    #[test]
+    fn structure_and_learning_come_apart() {
+        let (one, other) = (Genes([0.1; GENES.len()]), Genes([0.9; GENES.len()]));
+        let mixed = one.learning_as(&other).0;
+        assert!(mixed[..STRUCTURE].iter().all(|&gene| gene == 0.1));
+        assert!(mixed[STRUCTURE..].iter().all(|&gene| gene == 0.9));
+    }
+
+    #[test]
+    fn one_unable_to_learn_does_not_get_better() {
+        let body = Genes::by_hand(false).body();
+        let of = |body| live(&body, World::Calm, &shore(), 9, 40_000).held[QUARTERS - 1];
+        let (learns, stays) = (of(body), of(unable_to_learn(body)));
+        assert!(learns > 5.0 && stays < 3.0, "{learns} {stays}");
     }
 
     #[test]
