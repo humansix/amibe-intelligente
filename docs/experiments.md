@@ -3172,7 +3172,7 @@ Compared with a body that:
 - is **told all but that shocks exist**: the laws, where things are and how fast they go, but for it the ball goes through the body;
 - is **told all**. Only gusts surprise it.
 
-**A review came before the official run.** It found that the smell of the ball jumped from one side of the body to the other when the ball crossed the seam of the land, which nobody could foresee: 41% of the body's error 5 steps ahead came from there. It also found the first "one rule for all" too weak, since it did not weigh the smell itself. It proposed the two rivals above and the score with a shock. All was changed before any official seed was used.
+**A review came before the official run.** It found that the smell of the ball jumped from one side of the body to the other when the ball crossed the seam of the land, which was hard to foresee from smells alone: 41% of the body's error 5 steps ahead came from there. It also found the first "one rule for all" too weak, since it did not weigh the smell itself. It proposed the two rivals above and the score with a shock. All was changed before any official seed was used.
 
 Settings were chosen on practice seeds (890000 to 902015, but for those of the rehearsal): 27 for the body, 9 to 10 for each of the three rivals that learn. A first change of laws, where only the ball got heavier and slower, was given up: it changed what is smelled so little that a body that stopped learning lost almost nothing.
 
@@ -3240,14 +3240,14 @@ What this shows:
 
 - **A body can learn to foresee a small physical world from its own errors only**, each receptor correcting its own links: 91.5% of what changes 5 steps ahead and 81.4% at 15 steps, though it learned one step at a time.
 - **It learns what its own acts do**: 90.9% of what a push changes 5 steps later. Without feeling its pushes it foresees 62.2% of all that changes, against 91.5%.
-- **Links by memory do better than either alone**: one rule without memories gets 70.7%, and memories without links 74.0%.
-- **It has learned something of shocks**, though nothing tells it that they exist: 68.5 ±2.9% when one happens, against 47.5 ±4.4% at best for the other three that learn. One that is told all but shocks does worse there than expecting no change.
+- **Links by memory do as well as remembering everything, with far less.** One rule without memories gets 70.7%, and one that recalls its last 5,000 moments 74.0%. In a check after the run, on other seeds (905000 to 905031), one that recalls all its 100,000 moments did as well as the body (92.3 ±0.4%, against 91.5 ±0.4%), but it keeps about 110 times more numbers: 6 million, against 53,000 in 117 memories.
+- **It has learned something of shocks**, though nothing tells it that they exist: 68.5 ±2.9% when one happens, against 47.5 ±4.4% at best for the other three that learn, with 5,000 moments for the one that recalls. One that is told all but shocks does worse there than expecting no change. It comes from having lived them: in the same check, a body that learned where the ball goes through it, then was asked in the real world, got -111 ±24%.
 - **It goes on learning.** When the ground turns to mud or its pushes are turned, one that stopped learning falls to 31.6% and 8.5%, and one that goes on ends at 97.5% and 91.4%.
 
 What does not go as hoped:
 
 - **Shocks remain its weak point**, with a third of the change not foreseen.
-- **Ice stays hard**: 45.4 ±1.4%. In the review, before the last settings, bodies born on ice did no better than those that moved there (48.2% and 48.7%): what is hard is ice, not the change.
+- **Ice stays hard**: 45.4 ±1.4%. In the same check, bodies born on ice did no better than those that moved there (42.6 ±1.8% after 100,000 steps, against 44.7%): what is hard is ice, not the change.
 - **New laws wear the old ones away.** When the first ones are back, it foresees 28.5 ±1.9 less than one that learned nothing since, if its pushes had been turned (3.9 less after mud, 6.6 after ice). It then catches up. It has one set of links by memory, not versions as in [experiment 29](#29-can-a-body-learn-a-new-meaning-without-losing-the-old-one).
 
 ### What this does not show
