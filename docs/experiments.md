@@ -2986,7 +2986,7 @@ Written after a rehearsal on other seeds (873000 to 873031) that showed much the
 | Finds, air not blurred | 6.7 ±1.5 | 25.9 ±1.5 | 23.5 ±1.3 | 27.7 ±1.3 | -0.0 ±1.8 | 29.0 ±1.2 | 98.6% | 98.0% | 4.0 | 6.0 |
 | Finds, air twice as blurred | 3.8 ±1.0 | 12.6 ±2.0 | 11.0 ±1.6 | 11.3 ±1.8 | -11.4 ±1.9 | 12.6 ±2.2 | 38.8% | 35.8% | 11.5 | 11.7 |
 
-**All five predictions hold.** In a review, they held on other seeds too (875000 to 875031). The row "judges step by step" was added after that review: the first run only had the one below it, where memories are made of single steps as well, which is a weaker rival.
+**All five predictions hold.** In a review on other seeds (875000 to 875031), four held; the second did not strictly, as the body that finds got 0.7 ±2.4 more than the one that is told. The row "judges step by step" was added after that review: the first run only had the one below it, where memories are made of single steps as well, which is a weaker rival. The new row has the settings of the favourite: none were chosen for it.
 
 What this shows:
 

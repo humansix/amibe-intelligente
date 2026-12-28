@@ -1589,6 +1589,8 @@ mod tests {
                 air.kinds = vec![air.kinds[0]; MORE_MOMENTS];
             }
             living.calendar = Dice::seed_from_u64(calendar);
+            // Moments do not end at the same steps either.
+            living.age = 250 * (calendar - 1);
             living.kinds = kinds;
             let mut path = Vec::new();
             living.live((1, 12_000), None, |scene| {
@@ -1596,10 +1598,17 @@ mod tests {
             });
             path
         };
+        // So blurred that it makes several memories of one air.
+        let many = Finds {
+            noise: 2.0,
+            near: 0.1,
+            ..FINDS
+        };
         for doubt in [SURE, DOUBTS, DOUBTS_ALL] {
-            let path = alike(finder(FINDS), doubt, 1, MOMENTS);
-            assert_eq!(path, alike(finder(FINDS), doubt, 2, MOMENTS));
-            assert_eq!(path, alike(finder(FINDS), doubt, 1, MORE_MOMENTS));
+            let path = alike(finder(many), doubt, 1, MOMENTS);
+            assert!(path.iter().any(|(_, _, _, taken)| *taken > 2));
+            assert_eq!(path, alike(finder(many), doubt, 2, MOMENTS));
+            assert_eq!(path, alike(finder(many), doubt, 1, MORE_MOMENTS));
             // One that is told does not live the same.
             assert_ne!(
                 alike(body(), doubt, 1, MOMENTS),
