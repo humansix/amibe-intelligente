@@ -6,9 +6,21 @@ connections, and learns only from what it perceives itself. *Amibe* is French fo
 Vision and steps: [PROJECT.md](PROJECT.md).
 Details: [architecture](docs/architecture.md), [biology](docs/biological-inspiration.md), [scaling](docs/scaling.md), [experiments](docs/experiments.md).
 
+## Where it stands
+
+This is a research notebook more than a tool: 27 small experiments, each with a question, predictions, controls, results, and what it does not show. Predictions that failed and mistakes found in review are kept.
+
+- **What it does**: bodies of a few cells learn within one life where to push, how to hold what they reach, and whom to listen to, from what they eat. They can notice that part of their world has changed, be saved, and be woken up elsewhere. Lineages pass on genes.
+- **What is given**: the senses, the few basic acts, the learning rules and their settings. Each experiment says which. The aim is to give less and less.
+- **What it is not**: it does not handle language or images, and is nowhere near a large language model. Its worlds are tiny.
+- **What is not claimed**: that its parts are new. Learning from local rewards, gates of attention and evolved networks have a long history, and no survey of it was made here.
+
+Much of the code and text was written with an AI assistant, Claude, from the author's ideas and under their direction.
+
 ## Run
 
-Rust installed with Homebrew (`brew install rustup`) is not in the `PATH` by default:
+
+It needs a recent stable [Rust](https://www.rust-lang.org/tools/install), with edition 2024. Times below are for 18 cores. Rust installed with Homebrew (`brew install rustup`) is not in the `PATH` by default:
 
 ```sh
 export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
@@ -141,3 +153,7 @@ cargo test
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments
   do not (0.00). See `examples/simple_amibe.rs`.
+
+## Licence
+
+[Apache License 2.0](LICENSE).
