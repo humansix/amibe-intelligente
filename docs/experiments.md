@@ -3014,3 +3014,36 @@ About 30 seconds on 18 cores. It writes `target/situations.html`.
 ```sh
 cargo run --release --example situations
 ```
+
+## 29. Can a body learn a new meaning without losing the old one?
+
+*Run on 28 December 2026.*
+
+### Question
+
+In experiment 27 a body that doubts wipes out what fails, then learns again. In experiment 28 it finds which situation it is in, from an air. What if a known situation comes to mean something else, with the same air, and what if the old meaning then comes back? Can a body keep both, without being told anything?
+
+### Setup
+
+The body, land and air of experiment 28, with 4 kinds of moments. A body learns for 100,000 steps. Then the meaning of some moments turns: another food feeds, one that never fed, and another tongue tells how to hold it. The air stays the same. After 40,000 steps the first meaning is back, then the second, then the first: four turns in all.
+
+A body that **keeps versions** follows, for each situation, what it brings lately and what it usually brings. When it brings under a quarter of the usual for 200 steps in a row, the body does not wipe out whom it listens to there: it puts that aside. It tries the other versions it has, the one that usually brings the most first, each for at least 500 steps. If all fail it opens a new one, up to 3 per situation. If a version does much worse than another usually did, the other is tried again after 3,000 steps, then after twice as long each time.
+
+| Given | Not given |
+|---|---|
+| The rule that puts aside, tries and opens versions, and its settings | That a meaning turned, when, in which moments, and that it came back |
+| An air for each kind of moment | Which version goes with which meaning, and whom to listen to in each |
+
+Compared with: a body that **never doubts**; one that **wipes out** when it doubts, as in experiment 27; and one that is **told all**, both the kind of moment and which of its two meanings holds, with choices apart for each. The first two find situations as well.
+
+Settings were chosen on practice seeds (880000 to 881023), for the body that keeps versions (14 settings tried) and for the one that wipes out (4 tried; it now forgets three times as fast as in experiment 27).
+
+### Predictions
+
+Written after a rehearsal on other seeds (882000 to 882031) that showed much the same. Foods held well per 1,000 steps. "Later" is all steps after the second turn, when only known meanings come.
+
+1. When all moments turn, a body that keeps versions gets more later than one that wipes out, by at least 1.5, and the 95% margin of the difference excludes 0. When two turn, by at least 0.5, margin excluding 0 too.
+2. It does not learn a new meaning faster: in the 40,000 steps after the first turn, it gets at most 1 more than the one that wipes out, in both worlds.
+3. When all moments turn, it does better with each return: more after the fourth turn than after the second. The one that wipes out gains at most 1 between the two.
+4. It stays behind the body that is told all: later, when all moments turn, by at least 3.
+5. When nothing turns, versions cost little: later, within 1 of the one that wipes out, though it opens at least 2 sets of choices that it does not need.

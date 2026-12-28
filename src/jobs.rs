@@ -19,6 +19,7 @@ use crate::listening::by_moment;
 use crate::nerves::{FADING, Memory, Nerves, PLASTICITY, Plasticity};
 use crate::persistence::Keep;
 use crate::situations::{Air, Finds, Situations};
+use crate::versions::{Turns, Versions};
 
 /// Each smells one kind of thing. One kind only feeds at a time.
 pub const NOSES: usize = 8;
@@ -145,6 +146,12 @@ pub struct Body {
     /// If so, it is not told which moment it is: it finds situations by itself, from the air.
     #[serde(default)]
     pub finds: Option<Finds>,
+    /// If so, it keeps several versions of whom to listen to in one situation.
+    #[serde(default)]
+    pub turns: Option<Turns>,
+    /// If so, it is told when what a moment means has changed or comes back.
+    #[serde(default)]
+    pub warned: bool,
 }
 
 /// The best of those tried on practice seeds.
@@ -183,6 +190,8 @@ pub fn body() -> Body {
         acts: [LEGS, MOUTHS],
         event: Event::Nothing,
         finds: None,
+        turns: None,
+        warned: false,
     }
 }
 
@@ -381,6 +390,10 @@ impl Keep for Living {
     }
 }
 
+/// What feeds in each moment, and which tongue tells how to hold it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Meanings(Vec<usize>, Vec<usize>);
+
 /// What a body takes with it to another land.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Keeps {
@@ -425,6 +438,11 @@ pub struct Living {
     air: Option<Air>,
     #[serde(default)]
     situations: Option<Situations>,
+    #[serde(default)]
+    versions: Option<Versions>,
+    /// Which of its two meanings each moment has.
+    #[serde(default)]
+    turned: [bool; MOMENTS],
 }
 
 fn nothing_yet() -> Vec<f32> {
@@ -450,7 +468,8 @@ impl Body {
     }
 
     pub fn born(&self, land: &Shore, seed: u64) -> Living {
-        assert!(self.finds.is_none() || self.hears != Hears::ByRote);
+        let one_room = self.finds.is_none() && self.turns.is_none() && !self.warned;
+        assert!(one_room || self.hears != Hears::ByRote);
         let mut world = Dice::seed_from_u64(seed);
         let mut dice = Dice::seed_from_u64(world.random());
         let calendar = Dice::seed_from_u64(world.random());
@@ -485,6 +504,8 @@ impl Body {
             moment: 0,
             kinds: MOMENTS,
             air: (self.finds).map(|p| Air::new(MORE_MOMENTS, p.noise, seed ^ 0xa14)),
+            versions: self.turns.map(Versions::new),
+            turned: [false; MOMENTS],
             situations: (self.finds)
                 .map(|p| Situations::new(p, &mut Dice::seed_from_u64(seed ^ 0x517))),
         }
@@ -601,13 +622,36 @@ impl Living {
             self.foods.swap(moment, other);
             let further = dice.random_range(1..TONGUES);
             self.signs[moment] = (self.signs[moment] + further) % TONGUES;
+            self.turned[moment] = !self.turned[moment];
         }
         which
+    }
+
+    /// How many sets of choices its cells have.
+    pub fn places(&self) -> usize {
+        self.attentions
+            .first()
+            .map_or(0, |one| one.loud.links.len())
+    }
+
+    /// Foods and tongues of now, by moment.
+    pub fn meanings(&self) -> Meanings {
+        Meanings(self.foods.clone(), self.signs.clone())
+    }
+
+    /// These moments have their other meaning from now on: the one that [`Living::upset`] took away.
+    pub fn turns(&mut self, moments: &[usize], other: &mut Meanings) {
+        for &moment in moments {
+            std::mem::swap(&mut self.foods[moment], &mut other.0[moment]);
+            std::mem::swap(&mut self.signs[moment], &mut other.1[moment]);
+            self.turned[moment] = !self.turned[moment];
+        }
     }
 
     /// Forgets whom to listen to in these moments. Only for a body that is told which one it is.
     pub fn forget(&mut self, moments: &[usize]) {
         assert!(self.situations.is_none(), "it knows memories, not moments");
+        assert!(self.versions.is_none() && !self.body.warned);
         for one in &mut self.attentions {
             for links in [&mut one.loud, &mut one.swayed] {
                 for &moment in moments {
@@ -625,6 +669,7 @@ impl Living {
         }
         self.attentions = self.body.attentions();
         self.situations = (self.body.finds).map(|p| Situations::new(p, &mut self.dice));
+        self.versions = self.body.turns.map(Versions::new);
         self.usual = 0.0;
     }
 
@@ -679,11 +724,13 @@ impl Living {
         if keeps.choices {
             settled.attentions = self.attentions;
             settled.situations = self.situations;
+            settled.versions = self.versions;
         }
         if keeps.meanings {
             settled.foods = self.foods;
             settled.signs = self.signs;
             settled.changed = self.changed;
+            settled.turned = self.turned;
             if let (Some(air), Some(old)) = (&mut settled.air, self.air) {
                 air.kinds = old.kinds;
             }
@@ -723,6 +770,12 @@ impl Living {
             (Some(air), Some(situations)) => situations.feels(&air.blows(truth)),
             _ => truth,
         };
+        let situation = moment;
+        let moment = match &mut self.versions {
+            Some(versions) => versions.place(situation),
+            None if body.warned && self.turned[truth % MOMENTS] => situation + MORE_MOMENTS,
+            None => situation,
+        };
         attentions.iter_mut().for_each(|one| one.grows(moment + 1));
         let (mut reached, mut held) = (0, 0);
         for (kind, things) in things.iter_mut().enumerate() {
@@ -747,6 +800,9 @@ impl Living {
         }
         acts.iter_mut()
             .for_each(|acts| acts.reward(meal + surprise));
+        if let Some(versions) = &mut self.versions {
+            versions.brings(situation, meal);
+        }
         let learners = attentions.iter_mut();
         learners.for_each(|one| {
             one.doubt(moment, meal);
@@ -869,6 +925,7 @@ mod tests {
     use crate::gestures::shore;
     use crate::lab::in_parallel;
     use crate::situations::FINDS;
+    use crate::versions::TURNS;
 
     const LIFE: (usize, usize) = (4, 24_000);
 
@@ -1372,7 +1429,8 @@ mod tests {
             if let Some(fields) = value.as_object_mut() {
                 // Links have a doubt of their own, a number, which is older.
                 fields.retain(|name, field| match name.as_str() {
-                    "lately" | "often" | "finds" | "kinds" | "air" | "situations" => false,
+                    "lately" | "often" | "finds" | "kinds" | "air" | "situations" | "turns"
+                    | "warned" | "versions" | "turned" => false,
                     "doubt" => field.is_number(),
                     _ => true,
                 });
@@ -1604,6 +1662,12 @@ mod tests {
             near: 0.1,
             ..FINDS
         };
+        let versions = Body {
+            turns: Some(TURNS),
+            ..finder(many)
+        };
+        let path = alike(versions, SURE, 1, MOMENTS);
+        assert_eq!(path, alike(versions, SURE, 2, MOMENTS));
         for doubt in [SURE, DOUBTS, DOUBTS_ALL] {
             let path = alike(finder(many), doubt, 1, MOMENTS);
             assert!(path.iter().any(|(_, _, _, taken)| *taken > 2));
@@ -1669,5 +1733,92 @@ mod tests {
         one.often[0] = 0.1;
         one.doubt(2, 0.0);
         assert!(one.loud.links.iter().flatten().all(|link| *link < 4.0));
+    }
+
+    #[test]
+    fn meanings_turn_and_turn_back() {
+        let mut living = body().born(&shore(), 3);
+        let first = living.meanings();
+        let mut other = living.meanings();
+        let which = living.upset(2, &mut Dice::seed_from_u64(1));
+        let second = living.meanings();
+        for turn in 0..4 {
+            living.turns(&which, &mut other);
+            let (now, was) = if turn % 2 == 0 {
+                (&first, &second)
+            } else {
+                (&second, &first)
+            };
+            for moment in 0..MOMENTS {
+                assert_eq!(living.foods[moment], now.0[moment]);
+                assert_eq!(living.signs[moment], now.1[moment]);
+                let turned = turn % 2 == 1 && which.contains(&moment);
+                assert_eq!(living.turned[moment], turned);
+                assert_eq!(now.0[moment] != was.0[moment], which.contains(&moment));
+            }
+        }
+    }
+
+    #[test]
+    fn a_body_that_keeps_versions_goes_on_once_saved() {
+        let keeper = Body {
+            turns: Some(TURNS),
+            ..finder(FINDS)
+        };
+        let mut whole = keeper.born(&shore(), 3);
+        whole.live((1, 60_000), None, |_| {});
+        whole.upset(4, &mut Dice::seed_from_u64(1));
+        whole.live((1, 7_300), None, |_| {});
+        let mut woken = saved(&whole);
+        assert_eq!(whole, woken);
+        whole.live((1, 5_000), None, |_| {});
+        woken.live((1, 5_000), None, |_| {});
+        assert_eq!(whole, woken);
+        assert!(whole.places() > MOMENTS);
+    }
+
+    #[test]
+    fn one_that_is_warned_has_choices_apart_for_the_other_meaning() {
+        let warned = Body {
+            warned: true,
+            ..body()
+        };
+        let mut living = warned.born(&shore(), 3);
+        living.live((1, 20_000), None, |_| {});
+        let before = living.clone();
+        let which = living.upset(4, &mut Dice::seed_from_u64(1));
+        assert_eq!(which.len(), 4);
+        let mut taken = std::collections::HashSet::new();
+        living.live((1, 10_000), None, |scene| {
+            assert_eq!(scene.taken, scene.moment + MORE_MOMENTS);
+            taken.insert(scene.taken);
+        });
+        assert!(taken.len() > 2 && living.places() > before.places());
+    }
+
+    #[test]
+    fn keeping_versions_brings_the_old_meaning_back_sooner_than_wiping_it_out() {
+        let after = |body: Body| {
+            let seeds: Vec<u64> = (809_000..809_012).collect();
+            let held = in_parallel(&seeds, |&seed| {
+                let mut living = body.born(&shore(), seed);
+                living.live((1, 80_000), None, |_| {});
+                let mut other = living.meanings();
+                let which = living.upset(4, &mut Dice::seed_from_u64(seed));
+                living.live((1, 40_000), None, |_| {});
+                living.turns(&which, &mut other);
+                living.live((1, 30_000), None, |_| {}).held[0]
+            });
+            held.iter().sum::<u32>()
+        };
+        let wipes = Hears::Own(Heed {
+            doubt: DOUBTS,
+            ..HEEDS
+        });
+        let keeper = Body {
+            turns: Some(TURNS),
+            ..body()
+        };
+        assert!(after(keeper) > after(hearing(wipes)));
     }
 }
