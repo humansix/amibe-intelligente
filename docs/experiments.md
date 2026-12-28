@@ -3186,3 +3186,81 @@ Written after a rehearsal on seeds 901000 to 901031. "At first" is steps 80,001 
 4. In mud and with turned pushes, a body that goes on learning ends the second part above 85%, at least 45 more than one that stopped.
 5. On ice it ends the second part between 35% and 55%: at least 20 more than one that stopped, but behind one that is told all but shocks by at least 10.
 6. New laws wear the old ones away: in the first 10,000 steps after these are back, it foresees less than the one that stopped, by 1 to 15 after mud and ice, and by 18 to 38 after turned pushes. In the last 20,000 steps it is within 3 of it.
+
+### Results
+
+32 lives per row, seeds 460000 to 460031. Share of the change foreseen, in %, with 95% margins. First in steps 80,001 to 100,000, before the laws change:
+
+| | 1 step ahead | 5 steps | 15 steps | 5 steps, with a shock | Effect of a push |
+|---|---|---|---|---|---|
+| Goes on as lately | 77.6 ±2.4 | 20.5 ±3.0 | -141.9 ±5.8 | -203.9 ±29.5 | 0.0 ±0.0 |
+| One rule for all | 85.0 ±1.9 | 70.7 ±1.2 | 46.9 ±1.2 | -25.3 ±13.7 | 68.6 ±0.6 |
+| Recalls its last moments | 84.6 ±1.5 | 74.0 ±1.0 | 50.7 ±1.0 | 21.8 ±7.5 | 65.4 ±0.9 |
+| Ignores its own pushes | 88.9 ±0.9 | 62.2 ±1.1 | 2.5 ±1.9 | 47.5 ±4.4 | 0.0 ±0.0 |
+| Stops learning | 93.9 ±0.7 | 91.5 ±0.4 | 81.4 ±0.7 | 68.5 ±2.9 | 90.9 ±0.3 |
+| **Goes on learning** | 93.9 ±0.7 | 91.5 ±0.4 | 81.4 ±0.7 | 68.5 ±2.9 | 90.9 ±0.3 |
+| Told all but shocks | 88.1 ±2.4 | 84.9 ±1.3 | 75.8 ±1.4 | -93.3 ±17.5 | 91.9 ±0.7 |
+| Told all | 100.0 ±0.0 | 99.9 ±0.1 | 99.7 ±0.0 | 99.1 ±0.5 | 99.9 ±0.0 |
+
+Then 5 steps ahead, once the laws change. "Than one that stops" is taken life by life.
+
+| | Laws just changed (10,000 steps) | Last 20,000 steps with them | First laws just back (10,000 steps) | Last 20,000 steps of life | Than one that stops: with them | First laws just back | End |
+|---|---|---|---|---|---|---|---|
+| **The ground turns to mud** | | | | | | | |
+| Goes on as lately | 39.4 ±3.3 | 42.2 ±2.7 | 15.5 ±6.1 | 20.5 ±2.9 | +10.6 ±3.1 | -74.7 ±5.6 | -70.5 ±2.6 |
+| One rule for all | 78.9 ±0.8 | 84.8 ±0.6 | 67.7 ±2.2 | 73.8 ±1.2 | +53.3 ±1.9 | -22.5 ±1.9 | -17.2 ±1.0 |
+| Recalls its last moments | 76.4 ±1.2 | 82.5 ±0.6 | 68.0 ±1.3 | 74.2 ±1.0 | +50.9 ±1.8 | -22.2 ±1.0 | -16.8 ±0.8 |
+| Ignores its own pushes | 55.1 ±2.5 | 57.7 ±2.0 | 60.2 ±1.9 | 63.8 ±1.1 | +26.2 ±2.7 | -30.1 ±1.6 | -27.2 ±0.9 |
+| Stops learning | 30.9 ±2.3 | 31.6 ±1.8 | 90.2 ±0.6 | 91.0 ±0.4 | – | – | – |
+| **Goes on learning** | 81.9 ±0.7 | 97.5 ±0.1 | 86.3 ±0.8 | 92.3 ±0.3 | +65.9 ±1.8 | -3.9 ±0.5 | +1.3 ±0.3 |
+| Told all but shocks | 90.6 ±1.2 | 90.3 ±1.0 | 82.6 ±2.5 | 84.4 ±1.5 | +58.7 ±2.0 | -7.6 ±2.2 | -6.6 ±1.3 |
+| Told all | 99.9 ±0.0 | 99.9 ±0.0 | 99.9 ±0.0 | 99.9 ±0.0 | +68.3 ±1.8 | +9.7 ±0.6 | +8.9 ±0.4 |
+| **The ground turns to ice** | | | | | | | |
+| Goes on as lately | -110.2 ±8.5 | -116.3 ±6.0 | 21.7 ±3.8 | 18.4 ±4.1 | -131.0 ±4.7 | -69.1 ±3.5 | -72.3 ±3.8 |
+| One rule for all | 16.2 ±2.6 | 27.3 ±1.8 | 66.1 ±1.3 | 74.3 ±1.6 | +12.6 ±1.8 | -24.7 ±1.2 | -16.4 ±1.3 |
+| Recalls its last moments | 26.5 ±2.7 | 31.1 ±1.8 | 69.7 ±1.1 | 73.5 ±1.3 | +16.4 ±2.0 | -21.1 ±1.0 | -17.2 ±1.0 |
+| Ignores its own pushes | 19.1 ±2.7 | 30.9 ±1.7 | 64.9 ±1.8 | 63.7 ±1.5 | +16.2 ±1.0 | -25.9 ±1.6 | -27.0 ±1.3 |
+| Stops learning | 16.1 ±2.6 | 14.7 ±2.0 | 90.8 ±0.5 | 90.7 ±0.4 | – | – | – |
+| **Goes on learning** | 32.7 ±2.4 | 45.4 ±1.4 | 84.2 ±0.9 | 92.4 ±0.5 | +30.7 ±1.2 | -6.6 ±0.8 | +1.7 ±0.2 |
+| Told all but shocks | 65.8 ±3.3 | 65.8 ±2.4 | 85.3 ±2.1 | 83.6 ±2.2 | +51.1 ±2.2 | -5.4 ±1.9 | -7.1 ±1.9 |
+| Told all | 99.8 ±0.1 | 99.8 ±0.1 | 99.9 ±0.1 | 99.9 ±0.0 | +85.1 ±1.9 | +9.1 ±0.5 | +9.2 ±0.4 |
+| **Its pushes lead a quarter turn aside** | | | | | | | |
+| Goes on as lately | 16.2 ±4.2 | 19.3 ±3.8 | 19.6 ±5.2 | 17.2 ±3.2 | +10.8 ±4.4 | -71.3 ±4.7 | -73.3 ±2.9 |
+| One rule for all | 43.5 ±2.8 | 69.7 ±1.4 | 49.1 ±2.4 | 71.3 ±1.0 | +61.2 ±2.7 | -41.8 ±1.9 | -19.3 ±0.9 |
+| Recalls its last moments | 62.8 ±1.6 | 73.1 ±1.1 | 62.6 ±1.7 | 72.9 ±1.0 | +64.6 ±2.3 | -28.4 ±1.5 | -17.6 ±0.8 |
+| Ignores its own pushes | 61.1 ±1.5 | 62.9 ±1.2 | 62.1 ±1.4 | 63.0 ±1.2 | +54.4 ±2.1 | -28.8 ±1.3 | -27.5 ±1.0 |
+| Stops learning | 11.6 ±2.8 | 8.5 ±2.2 | 90.9 ±0.7 | 90.5 ±0.4 | – | – | – |
+| **Goes on learning** | 59.8 ±1.7 | 91.4 ±0.4 | 62.4 ±2.0 | 91.6 ±0.4 | +82.9 ±2.2 | -28.5 ±1.9 | +1.1 ±0.3 |
+| Told all but shocks | 83.2 ±2.1 | 84.2 ±2.0 | 84.9 ±2.6 | 83.2 ±1.4 | +75.7 ±3.1 | -6.1 ±2.2 | -7.3 ±1.2 |
+| Told all | 99.8 ±0.1 | 99.9 ±0.0 | 99.9 ±0.1 | 99.9 ±0.0 | +91.4 ±2.2 | +8.9 ±0.6 | +9.4 ±0.4 |
+
+**All six predictions hold.**
+
+What this shows:
+
+- **A body can learn to foresee a small physical world from its own errors only**, each receptor correcting its own links: 91.5% of what changes 5 steps ahead and 81.4% at 15 steps, though it learned one step at a time.
+- **It learns what its own acts do**: 90.9% of what a push changes 5 steps later. Without feeling its pushes it foresees 62.2% of all that changes, against 91.5%.
+- **Links by memory do better than either alone**: one rule without memories gets 70.7%, and memories without links 74.0%.
+- **It has learned something of shocks**, though nothing tells it that they exist: 68.5 ±2.9% when one happens, against 47.5 ±4.4% at best for the other three that learn. One that is told all but shocks does worse there than expecting no change.
+- **It goes on learning.** When the ground turns to mud or its pushes are turned, one that stopped learning falls to 31.6% and 8.5%, and one that goes on ends at 97.5% and 91.4%.
+
+What does not go as hoped:
+
+- **Shocks remain its weak point**, with a third of the change not foreseen.
+- **Ice stays hard**: 45.4 ±1.4%. In the review, before the last settings, bodies born on ice did no better than those that moved there (48.2% and 48.7%): what is hard is ice, not the change.
+- **New laws wear the old ones away.** When the first ones are back, it foresees 28.5 ±1.9 less than one that learned nothing since, if its pushes had been turned (3.9 less after mud, 6.6 after ice). It then catches up. It has one set of links by memory, not versions as in [experiment 29](#29-can-a-body-learn-a-new-meaning-without-losing-the-old-one).
+
+### What this does not show
+
+- That it uses what it foresees: it pushes at random, and does not choose its acts by what they will bring.
+- That it understands that there is a ball. It foresees smells, no more.
+- That it could cope with a richer world: one ball, no walls, one smell, and nothing hidden for long. Memories are as many as the kinds of smells it meets, which would not scale to many balls.
+- That the rule is new. Correcting links by the error is a rule from 1960 (Widrow and Hoff), and doing it near remembered cases is an old idea too. It is not backpropagation, as there are no layers to go back through, but it is close to simple networks.
+
+### Run it again
+
+About 90 seconds on 18 cores. It writes `target/physics.html`, where one can watch a body and what it foresees.
+
+```sh
+cargo run --release --example physics
+```

@@ -8,10 +8,10 @@ Details: [architecture](docs/architecture.md), [biology](docs/biological-inspira
 
 ## Where it stands
 
-This is a research notebook more than a tool: 29 small experiments, each with a question, controls, results and what it does not show, most with predictions written beforehand. Predictions that failed and mistakes found in review are kept.
+This is a research notebook more than a tool: 30 small experiments, each with a question, controls, results and what it does not show, most with predictions written beforehand. Predictions that failed and mistakes found in review are kept.
 
-- **What it does**: bodies of a few cells learn within one life where to push, how to hold what they reach, and whom to listen to, from what they eat. They can notice that part of their world has changed, be saved, and be woken up elsewhere. Lineages pass on genes.
-- **What is given**: the senses, the few basic acts, the learning rules and their settings, which cells push and which hold, and, but in the last two experiments, which kind of moment it is. The recent experiments list it. The aim is to give less and less.
+- **What it does**: bodies of a few cells learn within one life where to push, how to hold what they reach, and whom to listen to, from what they eat. They can notice that part of their world has changed, learn to foresee a very simple physical world, be saved, and be woken up elsewhere. Lineages pass on genes.
+- **What is given**: the senses, the few basic acts, the learning rules and their settings, which cells push and which hold, and, but in experiments 28 and 29, which kind of moment it is. The recent experiments list it. The aim is to give less and less.
 - **What it is not**: it does not handle language or images, and is nowhere near a large language model. Its worlds are tiny.
 - **What is not claimed**: that its parts are new. Learning from local rewards, gates of attention and evolved networks have a long history, and no survey of it was made here.
 
@@ -62,6 +62,7 @@ cargo run --release --example wake -- live     # one body whose life goes on at 
 cargo run --release --example doubt            # can a body notice by itself that its world has changed? (3 min, see target/doubt.html)
 cargo run --release --example situations       # can a body find by itself which situation it is in? (30 s, see target/situations.html)
 cargo run --release --example meanings         # can a body learn a new meaning without losing the old one? (100 s, see target/meanings.html)
+cargo run --release --example physics          # can a body learn to predict a small physical world? (90 s, see target/physics.html)
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test
@@ -154,6 +155,8 @@ cargo test
   It gets 26.8 foods at the end, against 28.6 if it is told, 17.6 with memories drawn at random and 5.9 with one for all. When new kinds of moments come, it learns them and keeps the old ones. With the same settings, an air twice as blurred defeats it.
 - **Several meanings**: when a known situation comes to mean something else, a body can put aside what it knew instead of wiping it out, and take it up again if the old meaning comes back.
   When all situations turn back and forth it then gets 8.8 more foods per 1,000 steps than one that wipes out, and 3.0 less than one that is told all. What is put aside must not fade: if it does, the gain is 3.5. It needs time to be sure, and does not clearly learn a new meaning faster.
+- **Foresight**: a body that only smells a ball and feels its own pushes learns, from its own errors, to foresee 91% of what will change 5 steps ahead, and 91% of what its pushes change. It has learned something of shocks (68%), though nothing
+  tells it that they exist. When the ground turns to mud, one that stopped learning falls to 32%, and one that goes on ends at 98%. Ice stays hard (45%), and new laws wear the old ones away. It does not use what it foresees yet.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments
