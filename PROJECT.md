@@ -1,7 +1,8 @@
 # "Amibe Intelligente" project (Artificial Life + Actor Model)
 
 > Founding text of the project, translated from French.
-> Progress: step 1 (Ractor + SQLite POC) is done. Evolution exists in the lab; the supervisor does not yet.
+> Progress: steps 1 and 3 have a first version (Ractor + SQLite, colonies that share a soup, bodies whose cells divide labour), and step 4 has begun on one machine. Evolution exists in the lab. The supervisor does not exist yet, nor the cluster: a soup links two programs, tried on one machine only.
+> What was tried since, and what came out of it, is in the [experiments](docs/experiments.md).
 
 ## Project vision
 

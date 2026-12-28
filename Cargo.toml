@@ -2,6 +2,10 @@
 name = "amibe-intelligente"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.89"
+description = "Artificial life made of actors, without tensors or backpropagation"
+license = "Apache-2.0"
+publish = false
 
 [dependencies]
 # Already used by rand for its usual generator.

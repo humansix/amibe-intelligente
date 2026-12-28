@@ -16,6 +16,21 @@
 | `lab.rs` | Reproducible simulator without actors, for experiments |
 | `evolution.rs` | Genome, mutation and selection |
 | `persistence.rs` | SQLite thread |
+| `dice.rs` | Chance that can be saved |
+
+The other modules are worlds and bodies made for one experiment or a few, with no actor:
+
+| Module | Role |
+|---|---|
+| `trust.rs` | How much an amibe listens to each of the others |
+| `commons.rs`, `language.rs` | A shared world where amibes leave signals, and how their code is read |
+| `bodies.rs`, `heredity.rs`, `offspring.rs` | Amibes that stick to each other, how such bodies evolve, and bodies born from one cell |
+| `nerves.rs` | Links that learn which acts to do |
+| `gestures.rs` | A land where an amibe learns what its own pushes do |
+| `talk.rs`, `phrase.rs` | Cells that invent how to talk to each other |
+| `lineage.rs` | Lineages that inherit genes and learn during life |
+| `attention.rs`, `listening.rs` | Gates that learn which sense, then which cell, to listen to |
+| `jobs.rs` | Bodies whose cells have different jobs, doubt, and settling elsewhere |
 
 ## 1. Biology is separate from the actor
 
