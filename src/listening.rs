@@ -141,6 +141,7 @@ pub struct Told {
     /// How the first cell to smell the food of each moment, before any change, speaks at the end.
     pub voices: Vec<Nerves>,
     /// The same as `alike` for what these voices make the body do: from the side of a thing to that of the push.
+    /// It adds up all ears, so it means little if they are apart or change with the moment.
     pub understood: f32,
     pub movers: Vec<Nerves>,
     pub links: usize,
@@ -318,6 +319,7 @@ impl Body {
                         }
                     }
                     Event::Strangers | Event::Migrants => {
+                        assert!(periods.is_multiple_of(2), "as old");
                         let alone = Body {
                             event: Event::Nothing,
                             stops: Stops::Nothing,
@@ -699,6 +701,46 @@ mod tests {
                 assert_eq!(*said, shore().smell(scene.at, things));
             }
         });
+    }
+
+    #[test]
+    fn cells_that_may_not_push_leave_the_body_still() {
+        let still = Body {
+            pushers: 0,
+            ..body(8)
+        };
+        let start = shore().side / 2.0;
+        still.live(&shore(), 1, (2, 100), |scene| {
+            assert_eq!(scene.at, (start, start))
+        });
+    }
+
+    #[test]
+    fn one_cell_of_each_pair_or_both_exchange_their_voices() {
+        let mut said = Vec::new();
+        for event in [Event::Nothing, Event::Swap, Event::SwapAll] {
+            let stops = Stops::Everything;
+            let body = Body {
+                event,
+                stops,
+                ..body(16)
+            };
+            let mut last = Vec::new();
+            let mut step = 0;
+            body.live(&shore(), 1, (2, 20_000), |scene| {
+                // The first words after the exchange: the smells are still the same.
+                if step == 20_000 {
+                    last = scene.said.to_vec();
+                }
+                step += 1;
+            });
+            said.push(last);
+        }
+        let differ = |a: usize, b: usize, cells: std::ops::Range<usize>| {
+            said[a][cells.clone()] != said[b][cells]
+        };
+        assert!(differ(0, 1, 0..KINDS) && !differ(0, 1, KINDS..16));
+        assert!(!differ(1, 2, 0..KINDS) && differ(1, 2, KINDS..16));
     }
 
     #[test]

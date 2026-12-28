@@ -124,7 +124,8 @@ cargo test
 - **Listening**: the 8 cells of a body, each smelling one thing only, learn at once what to say and whom to listen to in each kind of moment
   (23.7 meals, 24.0 if told whom to listen to, 17.2 if they learn each moment by rote with 16 times more links, 8.5 if they hear all alike). As they are all heard through the same ears, they come to speak one language:
   cells can exchange their voices at no loss, but those of another body are not understood (26 to 4). The body recovers when half of 16 cells die or
-  fall sick. But a single cell that smells everything does better (28.2) with 14 times fewer links: on this land, talking costs more than it brings.
+  fall sick. But a single cell that smells everything does better (26.9, or 28.2 with better settings) with 14 times fewer links: on this land,
+  learning to talk costs more (about 9 meals) than several cells that push bring (about 6).
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments

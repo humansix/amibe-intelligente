@@ -2550,7 +2550,7 @@ What this shows:
   about 1.4 times, with 16 times fewer links.
 - **In a body of 8, cells come to speak one language, and each body has its own.** Any of the four cells can speak in the place of another at no loss. The same cells of another body are not understood, unless
   they come with their ears.
-- **The words differ, not what they mean**: the packets are little alike, but the same ears make them mean the same.
+- **With 8 cells, the words differ, not what they mean**: the packets are little alike, but the same ears make them mean the same.
 - **It is because they share ears.** If each cell is heard through other links, each has a private code, the body does as well or slightly better, with four times more links, and an exchange ruins it.
   The common language is thus imposed by how the body is built, not agreed on.
 - **With 16 cells, the two of a pair speak together.** If one of each pair exchanges its voice, the body loses a little: about 2 on these seeds, 2.6 to 2.8 on the 64 lives of the review. If both do, it loses nothing.
