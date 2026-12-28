@@ -2876,45 +2876,45 @@ A first run (seeds 400000 to 400031) was reviewed. The body that doubts all mome
 
 ### Results
 
-32 lives per row, seeds 400000 to 400031. Foods held well per 1,000 steps, with 95% margins, in all the steps after the first change (or where it would have been):
+Second run: 32 lives per row, seeds 420000 to 420031. Foods held well per 1,000 steps, with 95% margins, in all the steps after the first change (or where it would have been):
 
 | | Nothing changes | One moment changes | Two change | All change |
 |---|---|---|---|---|
-| Never doubts | 28.4 ±0.4 | 22.0 ±0.7 | 17.2 ±0.6 | 12.6 ±0.5 |
-| **Doubts the moment that fails** | 27.7 ±0.5 | 25.4 ±0.6 | 21.5 ±0.6 | 16.0 ±0.6 |
-| Doubts all moments together | 26.2 ±1.2 | 19.4 ±0.9 | 17.1 ±0.8 | 15.5 ±0.7 |
-| By hand: whom to listen to, where it changed | – | 26.3 ±0.6 | 24.2 ±0.5 | 18.1 ±0.7 |
-| By hand: whom to listen to, everywhere | – | 17.8 ±0.7 | 18.5 ±1.0 | 18.1 ±0.7 |
-| By hand: all, acts as well | – | 6.5 ±0.8 | 6.7 ±0.9 | 6.4 ±0.7 |
+| Never doubts | 28.3 ±0.3 | 21.0 ±0.6 | 17.4 ±0.6 | 12.9 ±0.4 |
+| **Doubts the moment that fails** | 27.4 ±0.7 | 25.2 ±0.7 | 22.0 ±0.6 | 16.1 ±0.7 |
+| Doubts all moments together | 27.1 ±0.8 | 20.8 ±0.8 | 17.9 ±0.6 | 15.5 ±0.8 |
+| By hand: whom to listen to, where it changed | – | 25.9 ±0.5 | 23.7 ±0.5 | 17.7 ±1.0 |
+| By hand: whom to listen to, everywhere | – | 17.7 ±0.7 | 18.1 ±0.6 | 17.7 ±1.0 |
+| By hand: all, acts as well | – | 7.3 ±0.9 | 6.2 ±0.9 | 7.2 ±0.7 |
 
 In the first 10,000 steps after each change:
 
 | | Nothing changes | One moment changes | Two change | All change |
 |---|---|---|---|---|
-| Never doubts | 28.2 ±0.5 | 20.4 ±0.8 | 13.6 ±0.8 | 4.6 ±0.2 |
-| **Doubts the moment that fails** | 27.4 ±0.5 | 22.4 ±0.7 | 16.3 ±0.6 | 6.7 ±0.4 |
-| Doubts all moments together | 25.7 ±1.4 | 16.5 ±1.3 | 12.4 ±0.8 | 7.9 ±0.8 |
-| By hand: whom to listen to, where it changed | – | 24.7 ±0.6 | 19.9 ±0.7 | 10.3 ±0.9 |
-| By hand: whom to listen to, everywhere | – | 10.7 ±0.9 | 11.3 ±1.1 | 10.3 ±0.9 |
-| By hand: all, acts as well | – | 2.3 ±0.4 | 2.4 ±0.4 | 2.4 ±0.4 |
+| Never doubts | 28.4 ±0.5 | 19.4 ±0.8 | 13.9 ±0.7 | 4.7 ±0.3 |
+| **Doubts the moment that fails** | 27.0 ±0.9 | 21.8 ±0.8 | 16.6 ±0.7 | 6.9 ±0.4 |
+| Doubts all moments together | 26.9 ±1.0 | 18.6 ±0.9 | 13.7 ±0.7 | 6.9 ±0.6 |
+| By hand: whom to listen to, where it changed | – | 23.7 ±0.6 | 19.9 ±0.6 | 10.4 ±1.1 |
+| By hand: whom to listen to, everywhere | – | 10.1 ±0.8 | 10.9 ±0.7 | 10.4 ±1.1 |
+| By hand: all, acts as well | – | 2.2 ±0.3 | 1.8 ±0.3 | 2.3 ±0.3 |
 
-While learning, before any change, a body that never doubts gets 17.2 ±1.6, one that doubts the moment that fails 15.6 ±2.1, one that doubts all of them together 12.6 ±2.5.
+While learning, before any change, a body that never doubts gets 16.4 ±2.0, one that doubts the moment that fails 14.3 ±2.1, one that doubts all of them together 15.6 ±2.2.
 
-**Six of the seven predictions hold**, also the one never tried. The sixth holds in part: forgetting acts as well is by far the worst, but gets 6.4 to 6.7, not under 6.
-
-The last row was corrected after the first run, on the same seeds: as in experiment 26, bodies that started over kept what they expected of a food, and got only 3.5 to 5.0. The sixth prediction came from a rehearsal with that flaw. The other rows are the same to the last digit.
+**All seven predictions hold**, but the fifth and the sixth were rewritten after the first run. In that run, a body that doubts the moment that fails got 27.7, 25.4, 21.5 and 16.0, much as here. The old sixth, under 6 for bodies that start over, fails on these seeds: they get 6.2 to 7.3.
 
 What this shows:
 
-- **A body can notice by itself that part of its world has changed**, from nothing but what it eats, and forget what no longer holds there. It gains 3.4 to 4.3 over a body that never doubts.
-- **What matters is to forget little**: only the moments that fail, and whom to listen to, not what to do. If one moment changes, forgetting all choices is worse than forgetting nothing, and starting over is far worse.
-- **Doubting costs little when nothing changes**: 0.7.
+- **A body can notice by itself that part of its world has changed**, from nothing but what it eats, and forget what no longer holds there. It gains 3.2 to 4.5 over a body that never doubts.
+- **What matters is to forget only what changed.** Where one or two moments change, a body that doubts all of them together gains nothing clear. Where one changes, forgetting all choices by hand is worse than forgetting nothing. Where all change, the two ways to doubt are not told apart.
+- **What cells can do is to be kept**: starting over is by far the worst.
+- **Faster forgetting does not explain it.** The reviewer tried it on other seeds, 2 to 8 times faster all along: it gained at most 0.1 where one moment changes, against 3.7 for doubt.
 
 What does not go as hoped:
 
-- **It is slower than being told.** Forgetting by hand at the right step and in the right moments stays 0.9 to 2.7 better: doubt first has to see several failures.
-- **It never gets back in 40,000 steps all it had** when all moments change.
-- **It may slow the first learning a little**: 15.6 against 17.2, within the margins.
+- **Doubt has a cost when nothing changes**: 0.9 ±0.8.
+- **It is slower than being told.** Forgetting by hand at the right step and in the right moments stays 0.7 to 1.7 better: doubt first has to see several failures.
+- **When all moments change, it does not get back in 40,000 steps all it had.**
+- **It may slow the first learning**: it was lower in both runs, each time within the margins.
 
 ### What this does not show
 
