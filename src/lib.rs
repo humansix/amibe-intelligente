@@ -24,6 +24,7 @@ pub mod organism;
 pub mod persistence;
 pub mod phrase;
 pub mod signals;
+pub mod situations;
 pub mod soup;
 pub mod talk;
 pub mod tank;

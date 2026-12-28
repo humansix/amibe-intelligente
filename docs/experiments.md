@@ -2929,3 +2929,43 @@ About 3 minutes on 18 cores. It writes `target/doubt.html`.
 ```sh
 cargo run --release --example doubt
 ```
+
+## 28. Can a body find by itself which situation it is in?
+
+*Run on 28 December 2026.*
+
+### Question
+
+Since experiment 23, bodies learn whom to listen to in each kind of moment, but they are told which kind it is. Doubt, in experiment 27, relies on it too. Can a body find it by itself?
+
+It could not on the land as it was: nothing a body sensed there depended on the kind of moment, only what fed it. A first measure on practice seeds (870000 to 870015) showed what is at stake: told the moment, a body ends at 28 foods per 1,000 steps. With one choice for all moments it ends at 5, and at 6 at best with other settings.
+
+### Setup
+
+The body and land of experiment 25, with one thing more: **each kind of moment has an air of its own**, 12 substances drawn at random. At each step the air is blurred: each substance is up to 1 above or below its level, itself between 0 and 1. One step says little.
+
+A body that **finds situations** keeps what the air smells of lately (about the last 14 steps), and memories of airs. The nearest memory is called up, if it is near enough, and follows the air a little. When the air stays unlike all memories for 60 steps, it becomes a new one, up to 12.
+Each cell then learns whom to listen to for each memory, as it did for each kind of moment. All cells of a body share the memories.
+
+A life has 120,000 steps with 4 kinds of moments, then 80,000 with 6: **two kinds never met** come among the others, each with a food that never fed. They use the tongues of two of the first four.
+
+| Given | Not given |
+|---|---|
+| That an air goes with each kind of moment, and lasts | Which kind of moment it is, how many there are, when one ends, when new ones come |
+| The rule that makes and calls up memories, and its settings | Which memory goes with what feeds, and with whom to listen to |
+
+Compared with: a body **told** the moment; at most **3 memories**; **24 memories drawn at random** that never change; a body that judges the air **step by step**; **one memory for all**. The same body also lives in an air not blurred, and twice as blurred, with settings that were not chosen for it.
+
+A moment is *known* when it calls up its own memory: the one it calls up most, if no other kind of moment calls it up more.
+
+Settings were chosen on practice seeds (871000 to 872023), those of the rivals too: 4 numbers of drawn memories, 5 ways to judge step by step, and 4 other settings of learning with a single choice.
+
+### Predictions
+
+Written after a rehearsal on other seeds (873000 to 873031) that showed much the same. Foods held well per 1,000 steps.
+
+1. A body that finds situations makes one memory for each kind of moment: 4.0 on average before the new ones come, within 0.2, and 6.0 at the end, within 0.3. It knows the moment at least 95% of the time.
+2. It gets less than a body that is told, by 0 to 5 over the whole life, and at least 22 in its last 40,000 steps.
+3. New situations do not wipe out old ones: in the last 40,000 steps it gets at least 24 in the first four kinds of moments.
+4. With 3 memories, with drawn ones, step by step, or with one for all, a body gets less in the last 40,000 steps, by at least 7. With one for all it gets under 8.
+5. An air twice as blurred defeats it: it knows the moment under 50% of the time and gets under 16 at the end.
