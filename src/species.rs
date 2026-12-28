@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::dice::Dice;
 use crate::gestures::Shore;
-use crate::jobs::{Body, DOUBTS, Doubt, HEEDS, Hears, Heed, LEGS, MOUTHS, body};
-use crate::nerves::Plasticity;
+use crate::jobs::{Body, DOUBTS, Doubt, HEEDS, Hears, Heed, LEGS, MOUTHS, Scene, body};
+use crate::nerves::{Memory, Plasticity};
 use crate::situations::{FINDS, Finds};
 use crate::versions::{TURNS, Turns};
 
@@ -15,12 +15,12 @@ use crate::versions::{TURNS, Turns};
 pub const GENES: [(&str, f32, f32, bool); 13] = [
     ("legs", 1.0, 12.0, false),
     ("mouths", 1.0, 12.0, false),
-    ("memories", 1.0, 12.0, false),
+    ("memories", 1.0, 6.0, false),
     ("versions", 1.0, 4.0, false),
     ("leg rate", 0.1, 10.0, true),
     ("mouth rate", 0.1, 10.0, true),
     ("loud", 0.02, 3.0, true),
-    ("swayed", 0.05, 8.0, true),
+    ("swayed", 0.005, 8.0, true),
     ("least", 0.001, 0.5, true),
     ("near", 0.04, 1.0, true),
     ("patience", 5.0, 500.0, true),
@@ -39,12 +39,25 @@ impl Genes {
         Self(std::array::from_fn(|_| dice.random()))
     }
 
+    /// These values, each in the unit of its gene.
+    pub fn of(values: [f32; GENES.len()]) -> Self {
+        Self(std::array::from_fn(|i| {
+            let (_, least, most, ratio) = GENES[i];
+            match ratio {
+                true => (values[i] / least).ln() / (most / least).ln(),
+                // The middle of what rounds to it.
+                false => (values[i] - least + 0.5) / (most - least + 1.0),
+            }
+        }))
+    }
+
     /// The settings tuned by hand in the experiments before.
     pub fn by_hand(versions: bool) -> Self {
-        let values = [
+        Self::of([
             4.0,
             4.0,
-            12.0,
+            // More are never made: there are 4 kinds of moments.
+            GENES[2].2,
             if versions { TURNS.most as f32 } else { 1.0 },
             LEGS.rate,
             MOUTHS.rate,
@@ -55,15 +68,7 @@ impl Genes {
             FINDS.patience as f32,
             HEEDS.forgetting[0],
             GENES[12].1,
-        ];
-        Self(std::array::from_fn(|i| {
-            let (_, least, most, ratio) = GENES[i];
-            match ratio {
-                true => (values[i] / least).ln() / (most / least).ln(),
-                // The middle of what rounds to it.
-                false => (values[i] - least + 0.5) / (most - least + 1.0),
-            }
-        }))
+        ])
     }
 
     /// What each gene says, in its own unit.
@@ -115,7 +120,7 @@ impl Genes {
             }),
             finds: Some(Finds {
                 near,
-                patience: patience as u32,
+                patience: patience.round() as u32,
                 most: memories as usize,
                 ..FINDS
             }),
@@ -158,7 +163,7 @@ pub const QUARTERS: usize = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Costs {
-    /// Foods per 1,000 steps that each cell burns, and each memory in use.
+    /// Foods per 1,000 steps that each cell burns, and each set of choices in use: a memory, or a version of one.
     pub cell: f32,
     pub memory: f32,
 }
@@ -173,7 +178,7 @@ pub struct Life {
     /// Foods held well per 1,000 steps, by quarter.
     pub held: [f32; QUARTERS],
     pub cells: usize,
-    /// Memories used at least once.
+    /// Sets of choices used at least once.
     pub memories: usize,
 }
 
@@ -192,7 +197,14 @@ pub fn unable_to_learn(body: Body) -> Body {
         panic!("each cell has its own choices");
     };
     Body {
-        acts: body.acts.map(|acts| Plasticity { rate: 0.0, ..acts }),
+        acts: body.acts.map(|acts| Plasticity {
+            rate: 0.0,
+            memory: Memory {
+                forgetting: 0.0,
+                ..acts.memory
+            },
+            ..acts
+        }),
         hears: Hears::Own(Heed {
             loud: 0.0,
             swayed: 0.0,
@@ -204,6 +216,17 @@ pub fn unable_to_learn(body: Body) -> Body {
 
 /// A life from birth. A body is born of its genes and of the seed only.
 pub fn live(body: &Body, world: World, land: &Shore, seed: u64, steps: usize) -> Life {
+    live_watched(body, world, land, seed, steps, |_| {})
+}
+
+fn live_watched(
+    body: &Body,
+    world: World,
+    land: &Shore,
+    seed: u64,
+    steps: usize,
+    mut watch: impl FnMut(&Scene),
+) -> Life {
     let quarter = steps / QUARTERS;
     let mut living = body.born(land, seed);
     // Drawn apart, so that the same meanings come for all bodies born from this seed.
@@ -221,6 +244,7 @@ pub fn live(body: &Body, world: World, land: &Shore, seed: u64, steps: usize) ->
             if !used.contains(&scene.taken) {
                 used.push(scene.taken);
             }
+            watch(&scene);
         });
         told.held[0] as f32 * 1_000.0 / quarter as f32
     });
@@ -307,8 +331,8 @@ mod tests {
         ] {
             assert!((a / b - 1.0).abs() < 1e-3, "{a} {b}");
         }
-        assert!(made.finds.unwrap().patience.abs_diff(FINDS.patience) <= 1);
-        assert_eq!(made.finds.unwrap().most, 12);
+        assert_eq!(made.finds.unwrap().patience, FINDS.patience);
+        assert_eq!(made.finds.unwrap().most, 6);
         assert_eq!(Genes::by_hand(true).body().turns.unwrap().most, TURNS.most);
     }
 
@@ -357,6 +381,109 @@ mod tests {
         let of = |body| live(&body, World::Calm, &shore(), 9, 40_000).held[QUARTERS - 1];
         let (learns, stays) = (of(body), of(unable_to_learn(body)));
         assert!(learns > 5.0 && stays < 3.0, "{learns} {stays}");
+    }
+
+    #[test]
+    fn each_gene_sets_its_own_part_of_a_body() {
+        let made = Genes::of([
+            3.0, 5.0, 2.0, 4.0, 0.7, 6.0, 0.05, 1.5, 0.03, 0.4, 33.0, 0.002, 0.02,
+        ])
+        .body();
+        let Hears::Own(heed) = made.hears else {
+            panic!("own");
+        };
+        let (finds, turns) = (made.finds.unwrap(), made.turns.unwrap());
+        assert_eq!((made.legs, made.mouths), (3, 5));
+        assert_eq!((finds.most, turns.most, finds.patience), (2, 4, 33));
+        assert!(made.shelves);
+        let got = [
+            made.acts[0].rate,
+            made.acts[1].rate,
+            heed.loud,
+            heed.swayed,
+            heed.least,
+            finds.near,
+            heed.forgetting[0],
+            heed.doubt.forgets,
+        ];
+        for (got, set) in got
+            .into_iter()
+            .zip([0.7, 6.0, 0.05, 1.5, 0.03, 0.4, 0.002, 0.02])
+        {
+            assert!((got / set - 1.0).abs() < 1e-3, "{got} {set}");
+        }
+    }
+
+    #[test]
+    fn a_life_tells_cells_and_memories() {
+        let mut values = Genes::by_hand(false).values();
+        (values[0], values[1]) = (3.0, 2.0);
+        let of = |memories: f32| {
+            let mut values = values;
+            values[2] = memories;
+            live(&Genes::of(values).body(), World::Calm, &shore(), 4, 20_000)
+        };
+        assert_eq!((of(1.0).cells, of(1.0).memories), (5, 1));
+        assert_eq!(of(6.0).memories, 4);
+    }
+
+    #[test]
+    fn a_restless_world_goes_back_and_forth() {
+        let body = Genes::by_hand(false).body();
+        let mut fed = vec![vec![None; crate::jobs::MOMENTS]; QUARTERS];
+        let quarter = 10_000;
+        let mut step = 0;
+        live_watched(
+            &body,
+            World::Restless,
+            &shore(),
+            6,
+            QUARTERS * quarter,
+            |scene| {
+                fed[step / quarter][scene.moment] = Some((scene.feeds, scene.tells));
+                step += 1;
+            },
+        );
+        assert_eq!(step, QUARTERS * quarter);
+        assert!(fed.iter().flatten().all(Option::is_some));
+        assert_eq!((&fed[0], &fed[1]), (&fed[2], &fed[3]));
+        for (one, other) in fed[0].iter().zip(&fed[1]) {
+            let (one, other) = (one.unwrap(), other.unwrap());
+            assert!(one.0 != other.0 && one.1 != other.1);
+        }
+    }
+
+    #[test]
+    fn nothing_changes_in_one_unable_to_learn() {
+        let body = unable_to_learn(Genes::by_hand(true).body());
+        let Hears::Own(heed) = body.hears else {
+            panic!("own");
+        };
+        assert_eq!((heed.loud, heed.swayed), (0.0, 0.0));
+        for acts in body.acts {
+            assert_eq!((acts.rate, acts.memory.forgetting), (0.0, 0.0));
+        }
+    }
+
+    #[test]
+    fn the_best_are_those_worth_most() {
+        let of = |gene: f32| Genes([gene; GENES.len()]);
+        let bodies = [of(0.1), of(0.2), of(0.3)];
+        assert_eq!(best(&bodies, &[1.0, 3.0, 2.0], 2), [of(0.2), of(0.3)]);
+    }
+
+    #[test]
+    fn children_come_from_several_parents_and_mutate() {
+        let mut species = Species::founded(40, 4, 0.01, 3);
+        let worths: Vec<f32> = (0..40).map(|i| i as f32).collect();
+        let first = species.next_lives();
+        assert!(species.next_lives() != first);
+        let parents = species.reproduce(&worths);
+        for parent in &parents {
+            let near = |child: &Genes| (child.0[4] - parent.0[4]).abs() < 0.05;
+            assert!(species.bodies.iter().any(near));
+        }
+        assert!(species.bodies.iter().all(|child| !parents.contains(child)));
     }
 
     #[test]

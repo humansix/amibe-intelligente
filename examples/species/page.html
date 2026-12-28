@@ -65,22 +65,22 @@ th { font-weight: 500; color: var(--soft); } td.group { font-weight: 600; paddin
 <script>
 const D = /* data */ null;
 const COLORS = ["--genes", "--learning"];
-const NAMES = ["genes drawn at random", "parents at random", "set by hand", "by hand, with versions", "searched in calm", "searched in restless", "evolved in calm", "evolved in restless", "- unable to learn", "- only its structure", "- only its learning"];
+const NAMES = ["genes drawn at random", "parents at random", "set by hand", "by hand, with versions", "by hand, for calm", "by hand, for restless", "searched in calm", "searched in restless", "evolved in calm", "evolved in restless", "first searched", "first evolved", "- unable to learn", "- only its structure", "- only its learning"];
 const T = {
   en: { other: "Français", title: "Whole bodies that reproduce",
     about: "Genes set how many cells and memories a body has, and how it learns. They do not say what is good to eat: each body has to learn it. Each cell and each memory burns food. The bodies that get most have children, whose genes change a little.",
     worlds: ["Calm world: what feeds stays the same for life", "Restless world: all changes each quarter of life"],
     h1: "From generation to generation", s1: "Foods per 1,000 steps, less what the body burns. Thin lines: each lineage. Thick: their mean.", running: "Running: this page follows.",
-    head: ["Per 1,000 steps", "Foods less burnt", "Foods", "Cells", "Memories"],
-    rows: ["Genes drawn at random", "Parents chosen at random", "Set by hand", "By hand, with versions", "Best of a random search in the calm world", "Best of a random search in the restless world", "Evolved in the calm world", "Evolved in the restless world", "– the same, unable to learn", "– its structure, learning set by hand", "– its learning, structure set by hand"],
+    head: ["Per 1,000 steps", "Foods less burnt", "Foods", "Cells", "Sets of choices"],
+    rows: ["Genes drawn at random", "Parents chosen at random", "Set by hand", "By hand, with versions", "By hand again, for the calm world", "By hand again, for the restless world", "Best of a random search in the calm world", "Best of a random search in the restless world", "Evolved in the calm world", "Evolved in the restless world", "First of the random search, alone", "First of the lineage, alone", "– the same, unable to learn", "– its structure, learning set by hand", "– its learning, structure set by hand"],
     h2: "What genes became", s2: "One dot per lineage, from the least to the most allowed. All began anywhere.",
     genes: ["Legs", "Mouths", "Memories", "Versions", "Speed of the legs", "Speed of the mouths", "Listens to the loud", "Listens to what sways", "Hears at least", "Width of a memory", "Patience", "Forgetting", "Doubt"] },
   fr: { other: "English", title: "Des corps complets qui se reproduisent",
     about: "Les gènes fixent combien de cellules et de souvenirs a un corps, et comment il apprend. Ils ne disent pas ce qui est bon à manger : chaque corps doit l'apprendre. Chaque cellule et chaque souvenir brûle de la nourriture. Les corps qui en gagnent le plus ont des enfants, dont les gènes changent un peu.",
-    worlds: ["Monde calme : ce qui nourrit ne change pas de la vie", "Monde agité : tout change à chaque quart de vie"],
+    worlds: ["Monde calme : ce qui nourrit reste pareil toute la vie", "Monde agité : tout change à chaque quart de vie"],
     h1: "De génération en génération", s1: "Nourritures pour 1 000 pas, moins ce que le corps brûle. Traits fins : chaque lignée. Trait épais : leur moyenne.", running: "En cours : cette page suit.",
-    head: ["Pour 1 000 pas", "Nourriture moins brûlée", "Nourriture", "Cellules", "Souvenirs"],
-    rows: ["Gènes tirés au hasard", "Parents choisis au hasard", "Réglé à la main", "À la main, avec versions", "Meilleurs d'un tirage au hasard, monde calme", "Meilleurs d'un tirage au hasard, monde agité", "Évolué dans le monde calme", "Évolué dans le monde agité", "– le même, incapable d'apprendre", "– sa structure, apprentissage réglé à la main", "– son apprentissage, structure réglée à la main"],
+    head: ["Pour 1 000 pas", "Nourriture moins brûlée", "Nourriture", "Cellules", "Jeux de choix"],
+    rows: ["Gènes tirés au hasard", "Parents choisis au hasard", "Réglé à la main", "À la main, avec versions", "À la main, refait pour le monde calme", "À la main, refait pour le monde agité", "Meilleurs d'un tirage au hasard, monde calme", "Meilleurs d'un tirage au hasard, monde agité", "Évolué dans le monde calme", "Évolué dans le monde agité", "Premier du tirage au hasard, seul", "Premier de la lignée, seul", "– le même, incapable d'apprendre", "– sa structure, apprentissage réglé à la main", "– son apprentissage, structure réglée à la main"],
     h2: "Ce que les gènes sont devenus", s2: "Un point par lignée, du minimum au maximum permis. Au départ, tout était au hasard.",
     genes: ["Jambes", "Bouches", "Souvenirs", "Versions", "Vitesse des jambes", "Vitesse des bouches", "Écoute ce qui est fort", "Écoute ce qui l'influence", "Entend au moins", "Largeur d'un souvenir", "Patience", "Oubli", "Doute"] },
 };
@@ -95,7 +95,7 @@ function texts() {
   $("legend").innerHTML = t.worlds.map((w, i) => `<span>${dot(i)}${w}</span>`).join("");
   $("h1").textContent = t.h1; $("s1").textContent = t.s1 + (D.tables ? "" : " " + t.running); $("h2").textContent = t.h2; $("s2").textContent = t.s2;
   $("genes").hidden = !D.genes;
-  $("tables").innerHTML = (D.tables || []).map((rows, w) => `<section class="card"><h2>${dot(w)}${t.worlds[w]}</h2><div class="scroll"><table><thead><tr>${t.head.map(h => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr${r.name === NAMES[6 + w] ? ' style="font-weight:600"' : ""}><td>${t.rows[NAMES.indexOf(r.name)]}</td>${[0, 1, 3, 4].map(k => `<td>${r.numbers[k][0].toFixed(1)}${k < 2 && r.numbers[k][1] !== null ? " ±" + r.numbers[k][1].toFixed(1) : ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>`).join("");
+  $("tables").innerHTML = (D.tables || []).map((rows, w) => `<section class="card"><h2>${dot(w)}${t.worlds[w]}</h2><div class="scroll"><table><thead><tr>${t.head.map(h => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr${r.name === NAMES[8 + w] ? ' style="font-weight:600"' : ""}><td>${t.rows[NAMES.indexOf(r.name)]}</td>${[0, 1, 3, 4].map(k => `<td>${r.numbers[k][0].toFixed(1)}${k < 2 && r.numbers[k][1] !== null ? " ±" + r.numbers[k][1].toFixed(1) : ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>`).join("");
   draw();
 }
 function canvas(id) {

@@ -76,27 +76,45 @@ fn worths(groups: &[(Bodies, World, u64)], lives: usize) -> Vec<Vec<f32>> {
         .collect()
 }
 
-/// The best of bodies drawn at random, with as many lives as a lineage: half of them to try many, a quarter for the
-/// best quarter of these, and the last quarter for the best quarter again.
+/// Set by hand again, for a short life where cells cost: found by the review of this experiment, with about as many
+/// lives as a lineage.
+fn adapted(world: World) -> Genes {
+    let mut values = Genes::by_hand(false).values();
+    match world {
+        World::Calm => values[1] = 1.0,
+        World::Restless => {
+            for (gene, value) in [(5, 1.58), (6, 1.10), (7, 0.05), (8, 0.144)] {
+                values[gene] = value;
+            }
+        }
+    }
+    Genes::of(values)
+}
+
+/// The best of bodies drawn at random, with as many lives as a lineage. In each round the best quarter is kept, and
+/// lives more.
 fn searched(seeds: &[u64], generations: usize) -> Vec<Vec<Bodies>> {
     let budget = generations * BODIES * LIVES;
     let mut left: Vec<(Bodies, World, u64)> = Vec::new();
     for world in WORLDS {
         for seed in seeds {
             let mut dice = Dice::seed_from_u64(seed ^ 0xbad);
-            let drawn = (0..budget / 4).map(|_| Genes::drawn(&mut dice)).collect();
+            let drawn = (0..budget * 2 / 5)
+                .map(|_| Genes::drawn(&mut dice))
+                .collect();
             left.push((drawn, world, 1 << 41 | seed << 16));
         }
     }
-    for (kept, share) in [(4, 2), (4, 4), (0, 4)] {
-        let lives = budget / share / left[0].0.len();
+    let mut spent = 0;
+    for lives in [1, 2, 8, 32] {
+        spent += lives * left[0].0.len();
         let worths = worths(&left, lives);
         for ((bodies, _, first), worths) in left.iter_mut().zip(worths) {
-            let most = bodies.len().checked_div(kept).unwrap_or(PARENTS);
-            *bodies = best(bodies, &worths, most.max(PARENTS));
+            *bodies = best(bodies, &worths, (bodies.len() / 4).max(PARENTS));
             *first += 1 << 12;
         }
     }
+    assert!(spent == budget || generations != 25, "{spent} {budget}");
     let mut left = left.into_iter().map(|(bodies, ..)| bodies);
     WORLDS
         .iter()
@@ -192,15 +210,29 @@ fn main() {
     };
     let both = [true, true];
     let (calm, restless) = ([true, false], [false, true]);
+    // The first of them did best in its last trial.
+    let first_of = |all: &[Bodies]| -> Vec<Bodies> { all.iter().map(|one| vec![one[0]]).collect() };
+    let set = |genes: Genes| vec![vec![genes]; count];
     let rows = [
         ("genes drawn at random", drawn, true, both),
         ("parents at random", drifted, true, both),
         ("set by hand", by_hand(false), true, both),
         ("by hand, with versions", by_hand(true), true, both),
+        ("by hand, for calm", set(adapted(World::Calm)), true, both),
+        (
+            "by hand, for restless",
+            set(adapted(World::Restless)),
+            true,
+            both,
+        ),
         ("searched in calm", found[0].clone(), true, both),
         ("searched in restless", found[1].clone(), true, both),
         ("evolved in calm", evolved[0].clone(), true, both),
         ("evolved in restless", evolved[1].clone(), true, both),
+        ("first searched", first_of(&found[0]), true, calm),
+        ("first searched", first_of(&found[1]), true, restless),
+        ("first evolved", first_of(&evolved[0]), true, calm),
+        ("first evolved", first_of(&evolved[1]), true, restless),
         ("- unable to learn", evolved[0].clone(), false, calm),
         ("- unable to learn", evolved[1].clone(), false, restless),
         ("- only its structure", mix(0, true), true, calm),
@@ -275,14 +307,17 @@ fn main() {
             let pairs = told[a][w].iter().zip(&told[b][w]);
             margin(&pairs.map(|(a, b)| a[0] - b[0]).collect::<Vec<_>>())
         };
-        let own = 6 + w;
-        for (name, other) in [
-            ("set by hand", 2),
-            ("by hand, with versions", 3),
-            ("searched here", 4 + w),
-            ("evolved in the other", 7 - w),
+        for (name, one, other) in [
+            ("genes at random", 8 + w, 0),
+            ("parents at random", 8 + w, 1),
+            ("set by hand", 8 + w, 2),
+            ("by hand, with versions", 8 + w, 3),
+            ("by hand, for this world", 8 + w, 4 + w),
+            ("searched here", 8 + w, 6 + w),
+            ("evolved in the other", 8 + w, 9 - w),
+            ("first alone, searched", 12 + w, 10 + w),
         ] {
-            let [mean, margin] = less(own, other);
+            let [mean, margin] = less(one, other);
             println!("   evolved here, more than {name:<24}{mean:>6.2} ±{margin:<5.2}");
         }
     }
@@ -303,7 +338,7 @@ fn main() {
                 false => (least - 0.5 + gene * (most - least + 1.0)).clamp(least, most),
             };
             format!(
-                "{:>9.4} ({:.4} to {:.4})",
+                "{:>9.5} ({:.5} to {:.5})",
                 say(mean),
                 say(mean - margin),
                 say(mean + margin)
@@ -312,7 +347,7 @@ fn main() {
         let apart: Vec<f32> = calm.iter().zip(&restless).map(|(a, b)| b - a).collect();
         let [far, about] = margin(&apart);
         println!(
-            "   {name:<12}{:<36}{:<36}{far:>6.2} ±{about:.2}",
+            "   {name:<12}{:<38}{:<38}{far:>6.2} ±{about:.2}",
             shown(&calm),
             shown(&restless)
         );
