@@ -3099,7 +3099,7 @@ Written after a rehearsal on other seeds (883000 to 883031) that showed much the
 | **Keeps versions intact** | 26.6 ±1.3 | 27.2 ±0.6 | 27.1 ±0.7 | 27.4 ±0.6 | +0.0 ±0.8 | 8.4 |
 | Told all | 27.1 ±1.2 | 27.8 ±0.6 | 28.1 ±0.6 | 28.4 ±0.6 | +0.9 ±0.7 | 4.0 |
 
-**All six predictions hold**, the fourth narrowly: after the first turn, the body that keeps versions gets 1.4 more than the one that wipes out in both worlds, and the limit was 1.5.
+**All six predictions hold**, the fourth narrowly: after the first turn, the body that keeps versions gets 1.4 more than the one that wipes out in both worlds, and the limit was 1.5. In a review on other seeds (895000 to 895031) it fails when all moments turn, with 2.1 more; the five others hold.
 
 What this shows:
 
@@ -3110,6 +3110,7 @@ What this shows:
 
 What does not go as hoped:
 
+- **Versions are kept intact only while they are put aside.** One goes on learning and forgetting while it fails, and while it is tried under the wrong meaning. The reviewer measured that when its meaning came back, about two thirds of its strength was left, against a fifth for versions that fade.
 - **Coming back is not immediate.** In the first 10,000 steps after each of the last three turns, a body told all gets 27.4 ±0.8, and this one 18.3 ±1.1 (8.1 ±0.5 for the one that wipes out). It takes hundreds of steps of failure in each situation to be sure, then a trial of each version.
 - **A new meaning is not clearly learned faster**: 15.9 ±1.3 against 14.5 ±1.7 for the one that wipes out, and 16.7 ±1.1 for the one that starts afresh.
 - **It opens versions for nothing**: 8.4 sets of choices where 4 are enough when nothing turns. Here they cost no more than can be measured in foods, but they do cost memory. A new meaning may also land in such a spare version, that had learned a little already.

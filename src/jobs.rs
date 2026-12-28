@@ -479,6 +479,7 @@ impl Body {
     pub fn born(&self, land: &Shore, seed: u64) -> Living {
         let one_room = self.finds.is_none() && self.turns.is_none() && !self.warned;
         assert!(one_room || self.hears != Hears::ByRote);
+        assert!(!self.warned || self.finds.is_none(), "told all, or finds");
         let mut world = Dice::seed_from_u64(seed);
         let mut dice = Dice::seed_from_u64(world.random());
         let calendar = Dice::seed_from_u64(world.random());
@@ -1884,7 +1885,8 @@ mod tests {
     fn choices_put_aside_do_not_fade() {
         let links = |one: &Living| -> Vec<Vec<[f32; SENSES]>> {
             let cells = one.attentions.iter();
-            cells.map(|one| one.loud.links.clone()).collect()
+            let both = cells.flat_map(|one| [&one.loud, &one.swayed]);
+            both.map(|one| one.links.clone()).collect()
         };
         for (shelves, body) in [(true, keeper()), (false, keeper())] {
             let mut living = Body { shelves, ..body }.born(&shore(), 3);
@@ -1905,6 +1907,16 @@ mod tests {
                 assert_eq!(same, shelves);
             }
             assert_ne!(before, after);
+            // Nothing late can be credited to them.
+            let traces = living
+                .attentions
+                .iter()
+                .flat_map(|one| [&one.loud, &one.swayed]);
+            for traces in traces.map(|one| &one.traces) {
+                for place in (0..aside.len()).filter(|&place| aside[place]) {
+                    assert!(traces[place].iter().all(|trace| trace.abs() < 1e-3));
+                }
+            }
         }
     }
 
@@ -1923,6 +1935,17 @@ mod tests {
         for moment in 0..MOMENTS {
             let row = |one: &Living| one.attentions[0].loud.links[moment];
             assert_eq!(row(&before) == row(&living), which.contains(&moment));
+        }
+        // Back to the first one: the other is put aside in its turn.
+        let mut other = before.meanings();
+        living.turns(&which, &mut other);
+        let before = living.clone();
+        living.live((1, 20_000), None, |_| {});
+        for &moment in &which {
+            let row = |one: &Living, place: usize| one.attentions[0].loud.links[place];
+            assert_ne!(row(&before, moment), row(&living, moment));
+            let aside = moment + MORE_MOMENTS;
+            assert_eq!(row(&before, aside), row(&living, aside));
         }
     }
 
