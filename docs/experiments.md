@@ -3130,3 +3130,51 @@ About 100 seconds on 18 cores. It writes `target/meanings.html`.
 ```sh
 cargo run --release --example meanings
 ```
+
+## 30. Can a body learn to predict a small physical world?
+
+*Run on 28 December 2026.*
+
+### Question
+
+So far bodies learn what to do, never what will happen. Can a body learn, by itself and from its own errors only, to foresee what it will sense next, and what its own acts will change? And does it go on learning when the laws of its world change?
+
+### Setup
+
+**The world.** A ball on a land without edges. It rolls and slows down, and faint random gusts push it. When the body runs into it, both are knocked, and momentum is kept. The body too has a speed that it loses little by little.
+
+**The body** smells the ball on 12 receptors around it, and feels its own pushes. It never knows where the ball is, how fast it goes, or that there is a ball. It pushes at random: it does not choose what to do here, it only watches what happens.
+
+**How it learns.** It keeps memories of smells, and makes a new one when a smell is unlike all those it has. Each memory has links of its own, from what the body feels (how each smell has just changed, its pushes, its last pushes) to what each receptor expects to change next. The 5 nearest memories answer together, the nearest counting more. Then each receptor compares what it expected with what it smells, and corrects its own links by its own error. No error is sent back through layers: there is only one.
+
+To foresee further, it imagines: it takes what it expects for what it smells, and goes on from there.
+
+| Given | Not given |
+|---|---|
+| The rule that makes memories and corrects links, and its settings | That there is a ball, where it is, how fast it goes |
+| That what comes next depends on what is smelled, what just changed, and its last pushes | The laws, what a push does, that a shock exists |
+| Random pushes, held for a while | That the laws change, when, and how |
+
+**Lives** last 300,000 steps in three parts of 100,000: it learns, then the laws change, then the first ones are back. Three changes are tried apart: the ground turns to **mud** and the ball gets 8 times heavier; it turns to **ice**; or the body's **pushes lead a quarter turn aside**.
+
+**The measure.** Every 50 steps, the body foresees 1, 5 and 15 steps, knowing which pushes will come. The score is the share of the change foreseen: 0% if it does no better than expecting nothing to change, 100% if all is right, below 0 if it does worse. For the **effect of a push**, the same moment is lived twice with opposite pushes held for 5 steps, and the score is about the difference between the two only.
+
+Compared with a body that:
+
+- expects **nothing to change**, or all to **go on as lately**;
+- has **one rule for all**, the same without memories;
+- **ignores its own pushes**;
+- **stops learning** after 100,000 steps, and goes on using what it knows;
+- is **told all**: the laws, and where things are and how fast they go. Only gusts surprise it.
+
+Settings were chosen on practice seeds (890000 to 893015): 24 for the body, 6 for one rule for all, 5 for the one that ignores its pushes. A first change of laws, where only the ball got heavier and slower, was given up on practice seeds: it changed what is smelled so little that a body that stopped learning lost nothing.
+
+### Predictions
+
+Written after a rehearsal on other seeds (892000 to 892031). "At first" is steps 80,001 to 100,000. Shares are for 5 steps ahead unless said otherwise.
+
+1. At first, the body foresees at least 78% of the change, at least 55% at 15 steps, and at least 72% of the effect of a push.
+2. One rule for all foresees at most 40%, and a body that ignores its pushes at most 65%.
+3. In mud and with turned pushes, a body that goes on learning is back to at least 75% at the end of the second part, and one that stopped learning is under 50%.
+4. On ice it learns badly: between 28% and 55% at the end of the second part, though still at least 10 more than the one that stopped.
+5. Learning new laws wears the old ones away: in the first 10,000 steps after they are back, the body that went on learning foresees less than the one that stopped, by at least 15 with turned pushes. In the last 20,000 steps it is within 5 of it.
