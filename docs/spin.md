@@ -1,0 +1,81 @@
+# How SPIN works
+
+SPIN (*Surprise-routed Peer Intelligence Network*) is the kind of model this project aims at. Instead of one big model, it has many peers, each with what it has learned, and no one above them. Peers find among themselves which one should act, from nothing but how surprised each one is.
+
+This page shows what exists in the code. It is updated with each step. **Last updated: experiment 33** (`src/texts/peers.rs`, settings in `ASKING`).
+
+## What exists: peers that read
+
+All peers live in one program. There is no network and no delay yet. Each peer wraps a reader that foresees the next letter of a text: the body or counts of experiment 32. A new peer is born in one of two ways, and each suits one reader:
+
+- **from a copy**, for the body: the copy reads at once. This is the default in the code (`copies: true`);
+- **from a newborn**, for counts: the newborn learns beside the reading peer before it is given the text.
+
+The other way round fails. Body peers from a newborn gave the new book to no one in 4 of 12 pairs. Counts peers from a copy read the new language 0.5 to 0.6 bit worse and never gave the first book back.
+
+```mermaid
+flowchart LR
+    T(["Text, one letter at a time"]) --> R
+    subgraph Peers["Peers: 4 at most"]
+        R["Reading peer<br/>expects, then learns each letter<br/>follows its surprise: lately, usual"]
+        A["Peer A<br/>learns nothing<br/>reads nothing"]
+        B["Peer B<br/>learns nothing<br/>reads nothing"]
+        N["Newborn on trial<br/>(from a newborn only)<br/>learns every letter beside the reading peer"]
+    end
+    R -- "when it compares:<br/>its last 500 letters" --> A
+    R -- "its last 500 letters" --> B
+    A -- "answer: bits per letter" --> R
+    B -- "answer: bits per letter" --> R
+    R -. "at birth its last 500 letters,<br/>then each letter" .-> N
+    N -. "answer to each letter" .-> R
+    R == "hand over: the text goes to<br/>the least surprised other peer" ==> A
+```
+
+Only one peer reads at a time. The other peers keep what they know and spend nothing until they are sent letters. A peer that is sent letters only tastes them: it expects them without learning, so asking does not change it. The newborn on trial is the exception: it learns every letter, at full cost.
+
+## What happens at each letter
+
+```mermaid
+flowchart TD
+    L["A letter comes"] --> E["The reading peer expects it, is scored, then learns it"]
+    E --> S{"Surprised?<br/>last ~100 letters more than<br/>0.5 bit above its usual"}
+    S -- "no" --> E2["Count of surprise back to 0,<br/>patience back to 300"]
+    S -- "yes, for as many letters in a row as its patience<br/>(300; doubled after each comparison that changes nothing,<br/>back to 300 after one that does)" --> C
+    E --> Y{"Young (its first 20,000 letters as reader;<br/>not the first peer) or a newborn on trial?"}
+    Y -- "every 2,000 letters" --> C
+    C["Compare: send the last 500 letters to the others,<br/>who taste them and answer their bits per letter;<br/>the reading peer knows its own on these letters"]
+    C --> P{"A newborn on trial, older than 300 letters,<br/>did as well as the reading peer and every other,<br/>while the reading peer is 0.5 bit above its usual on these letters?"}
+    P -- "yes" --> PG["The newborn reads from now on"]
+    P -- "no" --> H{"Another peer more than 0.2 bit better?<br/>(more than 1.5 bits if the reading peer is young)"}
+    H -- "yes" --> G["Hand over: it reads from now on;<br/>a newborn on trial is given up"]
+    H -- "no" --> Bq{"May a peer be born? All of:<br/>learning (not a copy only asked), fewer than 4 peers,<br/>no newborn on trial, reading peer not young and knows its usual,<br/>and 1.5 bits above its usual on these letters"}
+    Bq -- "no" --> K["Keep reading"]
+    Bq -- "yes" --> Born{"Way of birth"}
+    Born -- "from a copy (body)" --> Cp["Copy of the least surprised peer:<br/>reads at once"]
+    Born -- "from a newborn (counts)" --> Nb["A newborn tastes the last 500 letters,<br/>then learns beside the reading peer;<br/>given up after 20,000 letters"]
+```
+
+The first peer is never young: it starts as if it had read 20,000 letters, so it does not compare every 2,000 letters unless a newborn is on trial. A copy, or a newborn given the text, starts its count of letters again; a peer handed the text back keeps its count. Numbers are the settings of experiment 33, chosen on practice books. Messages are counted: each letter sent, each answer, each hand-over.
+
+**Peers that all taste every letter** are a variant, run for comparison. Every other peer is sent every letter, tastes it and answers (2 messages per letter for each peer), and peers compare at every letter on the last 500, with the same thresholds. The rules of surprise and patience are not used.
+
+## What it gave (experiment 33)
+
+On 12 pairs of books where the language changes. "Peers that ask when surprised" means body peers from a copy and counts peers from a newborn.
+
+| | Peers that ask when surprised | Peers that all taste every letter | Reader given how to sort (exp. 32) |
+|---|---|---|---|
+| Find which one reads | by surprise only | by surprise only | by letter frequencies, given |
+| New language handed to a new peer after | 298 to 617 letters | 230 to 495 letters | 859 to 1,383 letters |
+| First language lost, body | 0.02 to 0.07 bit | 0.02 bit | 0.03 to 0.07 bit |
+| Messages per letter | about 0.05 (up to 0.35) | 2 to 3.3 | none |
+| Work per letter, body | 1.02 to 1.03 × | 1.6 × | 1 × |
+
+A reader that sorts by letter frequencies faster, set in review, did better than peers that ask only when surprised. Details: [experiment 33](experiments.md#33-can-peers-find-by-their-own-surprise-which-of-them-should-read).
+
+## Not yet
+
+- Peers on several machines, with delays. The actors and TCP frames of `base/` exist, but peers do not use them yet.
+- Peers that learn from each other, not only from what they read.
+- More kinds of text, more peers, and peers that find skills, not only languages.
+- Peers that act in a world, not only read.

@@ -5,9 +5,9 @@
 use std::time::Instant;
 
 use amibe_intelligente::lab::free_living;
-use amibe_intelligente::organism::{Birth, Organism, SAVE_EVERY, live};
-use amibe_intelligente::persistence::{Error, Store};
-use amibe_intelligente::world::Scents;
+use amibe_intelligente::life::organism::{Birth, Organism, SAVE_EVERY, live};
+use amibe_intelligente::storage::persistence::{Error, Store};
+use amibe_intelligente::worlds::world::Scents;
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {

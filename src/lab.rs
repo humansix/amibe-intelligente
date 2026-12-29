@@ -6,14 +6,14 @@
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use crate::amibe::{Amibe, is_alive};
-use crate::body::{Effect, Physiology, Trace};
-use crate::engine::Engine;
-use crate::environment::Stimulus;
-use crate::signals::Signal;
-use crate::world::{Scents, World};
+use crate::base::engine::Engine;
+use crate::base::signals::Signal;
+use crate::life::amibe::{Amibe, is_alive};
+use crate::life::body::{Effect, Physiology, Trace};
+use crate::worlds::environment::Stimulus;
+use crate::worlds::world::{Scents, World};
 
-pub use crate::engine::SIZE;
+pub use crate::base::engine::SIZE;
 
 /// Physiology of an amibe that has to find its own food.
 ///
@@ -81,7 +81,7 @@ pub fn live(seed: u64, trial: &Trial) -> Life {
     }
 }
 
-/// The same life, played by the [`Body`](crate::body::Body) of the actors, one message at a time.
+/// The same life, played by the [`Body`](crate::life::body::Body) of the actors, one message at a time.
 /// Slow: it is the reference the numeric engine is checked against.
 pub fn live_reference(seed: u64, trial: &Trial) -> Life {
     let Trial {
@@ -210,7 +210,7 @@ mod tests {
     use rand::prelude::*;
 
     use super::*;
-    use crate::evolution::{GENES, Genome};
+    use crate::genes::evolution::{GENES, Genome};
 
     #[test]
     fn the_same_seed_gives_the_same_life() {

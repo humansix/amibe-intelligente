@@ -5,11 +5,11 @@
 
 mod live;
 
-use amibe_intelligente::gestures::shore;
+use amibe_intelligente::genes::lineage::{self, Genes, Lineage, SETTINGS, Way, World, worth};
 use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::lineage::{self, Genes, Lineage, SETTINGS, Way, World, worth};
-use amibe_intelligente::nerves::ENGRAVED;
-use amibe_intelligente::phrase::{By, Phrase, both};
+use amibe_intelligente::life::nerves::ENGRAVED;
+use amibe_intelligente::speech::gestures::shore;
+use amibe_intelligente::speech::phrase::{By, Phrase, both};
 
 use live::{Live, mean};
 
@@ -147,7 +147,8 @@ fn main() {
             .map(|lives| lives.iter().map(worth).sum::<f32>() * per(lives.len()))
             .collect();
         let (worthy, margin) = mean(&each);
-        let sum = |counts: fn(&amibe_intelligente::phrase::Told) -> &Vec<u32>, part: usize| {
+        let sum = |counts: fn(&amibe_intelligente::speech::phrase::Told) -> &Vec<u32>,
+                   part: usize| {
             lives.iter().map(|l| counts(l)[part]).sum::<u32>() as f32
         };
         let whole = |counts| (0..PARTS).map(|part| sum(counts, part)).sum::<f32>();

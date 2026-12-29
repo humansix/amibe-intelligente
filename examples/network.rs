@@ -8,14 +8,14 @@
 
 use std::time::Duration;
 
-use amibe_intelligente::body::Physiology;
+use amibe_intelligente::base::link::{self, Frame};
 use amibe_intelligente::lab::{free_living, in_parallel};
-use amibe_intelligente::link::{self, Frame};
-use amibe_intelligente::organism::{Birth, Organism, OrganismMsg, live};
-use amibe_intelligente::persistence::{Error, Store};
-use amibe_intelligente::soup::{Circles, Colony, Soup};
-use amibe_intelligente::tank::{Tank, TankMsg, Tanks};
-use amibe_intelligente::world::{Scents, World};
+use amibe_intelligente::life::body::Physiology;
+use amibe_intelligente::life::organism::{Birth, Organism, OrganismMsg, live};
+use amibe_intelligente::storage::persistence::{Error, Store};
+use amibe_intelligente::worlds::soup::{Circles, Colony, Soup};
+use amibe_intelligente::worlds::tank::{Tank, TankMsg, Tanks};
+use amibe_intelligente::worlds::world::{Scents, World};
 use ractor::Actor;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};

@@ -2,10 +2,10 @@
 //!
 //!     cargo run --release --example synapses -- [first seed] [bodies] [substances]
 
-use amibe_intelligente::gestures::shore;
 use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::nerves::{ENGRAVED, Engraved, FADING, Memory};
-use amibe_intelligente::phrase::{By, Phrase, Told, Upset, both};
+use amibe_intelligente::life::nerves::{ENGRAVED, Engraved, FADING, Memory};
+use amibe_intelligente::speech::gestures::shore;
+use amibe_intelligente::speech::phrase::{By, Phrase, Told, Upset, both};
 
 const PERIODS: usize = 48;
 const PERIOD: usize = 5_000;

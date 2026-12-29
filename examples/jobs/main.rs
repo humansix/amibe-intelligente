@@ -6,12 +6,12 @@
 use std::fmt::Write;
 use std::ops::Range;
 
-use amibe_intelligente::gestures::shore;
-use amibe_intelligente::jobs::{
+use amibe_intelligente::lab::in_parallel;
+use amibe_intelligente::life::nerves::{Memory, Plasticity};
+use amibe_intelligente::speech::gestures::shore;
+use amibe_intelligente::speech::jobs::{
     Body, Event, HEEDS, Hears, Heed, LEGS, MOUTHS, NOSES, Scene, Told, body,
 };
-use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::nerves::{Memory, Plasticity};
 
 const PERIODS: usize = 10;
 const PERIOD: usize = 16_000;

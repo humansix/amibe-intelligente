@@ -4,10 +4,10 @@
 //!
 //! Protocol and results: `docs/experiments.md`.
 
-use amibe_intelligente::body::Physiology;
 use amibe_intelligente::lab::{Life, free_living, in_parallel};
-use amibe_intelligente::soup::{Circles, Colony, Soup};
-use amibe_intelligente::world::Scents;
+use amibe_intelligente::life::body::Physiology;
+use amibe_intelligente::worlds::soup::{Circles, Colony, Soup};
+use amibe_intelligente::worlds::world::Scents;
 
 const COLONIES: u64 = 100;
 

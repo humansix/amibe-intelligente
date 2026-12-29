@@ -1,8 +1,8 @@
-use amibe_intelligente::body::Physiology;
 use amibe_intelligente::lab::{self, Trial, free_living};
-use amibe_intelligente::organism::{Birth, Organism, SAVE_EVERY, live};
-use amibe_intelligente::persistence::Store;
-use amibe_intelligente::world::Scents;
+use amibe_intelligente::life::body::Physiology;
+use amibe_intelligente::life::organism::{Birth, Organism, SAVE_EVERY, live};
+use amibe_intelligente::storage::persistence::Store;
+use amibe_intelligente::worlds::world::Scents;
 
 fn physiology() -> Physiology {
     Physiology {

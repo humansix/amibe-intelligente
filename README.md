@@ -4,7 +4,7 @@ Artificial life made of actors: no tensors, no backpropagation. Each compound ha
 connections, and learns only from what it perceives itself. *Amibe* is French for amoeba.
 
 Vision and steps: [PROJECT.md](PROJECT.md).
-Details: [architecture](docs/architecture.md), [biology](docs/biological-inspiration.md), [scaling](docs/scaling.md), [experiments](docs/experiments.md).
+Details: [architecture](docs/architecture.md), [biology](docs/biological-inspiration.md), [scaling](docs/scaling.md), [experiments](docs/experiments.md), [how SPIN works](docs/spin.md).
 
 ## Where it stands
 

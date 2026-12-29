@@ -2,9 +2,9 @@
 //!
 //!     cargo run --release --example talk -- [first seed] [bodies]
 
-use amibe_intelligente::gestures::shore;
 use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::talk::{Event, Pair, Talk};
+use amibe_intelligente::speech::gestures::shore;
+use amibe_intelligente::speech::talk::{Event, Pair, Talk};
 
 const PERIODS: usize = 120;
 const PERIOD: usize = 1_000;

@@ -6,12 +6,12 @@
 use std::fmt::Write;
 use std::time::Instant;
 
-use amibe_intelligente::attention::{
+use amibe_intelligente::lab::in_parallel;
+use amibe_intelligente::life::attention::{
     Gate, HEED, Listens, Meadow, Opens, PUSHES, Scene, Told, meadow,
 };
-use amibe_intelligente::gestures::shore;
-use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::nerves::Plasticity;
+use amibe_intelligente::life::nerves::Plasticity;
+use amibe_intelligente::speech::gestures::shore;
 
 const PERIODS: usize = 10;
 const PERIOD: usize = 6_000;

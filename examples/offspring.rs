@@ -2,10 +2,10 @@
 //!
 //!     cargo run --release --example offspring -- [first seed] [lineages] [generations]
 
-use amibe_intelligente::bodies::{Bodies, Calling, Genes, Member, Pasture, Tie, Trades};
-use amibe_intelligente::commons::sociable;
+use amibe_intelligente::genes::offspring::{Body, CELLS, Judged, Offspring, Origin};
 use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::offspring::{Body, CELLS, Judged, Offspring, Origin};
+use amibe_intelligente::life::bodies::{Bodies, Calling, Genes, Member, Pasture, Tie, Trades};
+use amibe_intelligente::worlds::commons::sociable;
 
 const POPULATION: usize = 32;
 

@@ -4,10 +4,10 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use amibe_intelligente::gestures::shore;
+use amibe_intelligente::genes::lineage::{Genes, Lineage, World};
 use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::lineage::{Genes, Lineage, World};
-use amibe_intelligente::phrase::Upset;
+use amibe_intelligente::speech::gestures::shore;
+use amibe_intelligente::speech::phrase::Upset;
 use serde_json::{Value, json};
 
 /// Steps between two images, generations between two bodies shown.
