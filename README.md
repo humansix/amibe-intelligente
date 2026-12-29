@@ -65,7 +65,7 @@ cargo run --release --example meanings         # can a body learn a new meaning 
 cargo run --release --example physics          # can a body learn to predict a small physical world? (90 s, see target/physics.html)
 cargo run --release --example species          # do whole bodies get better from generation to generation? (25 min, see target/species.html)
 python3 examples/reading/texts.py               # downloads the books of experiment 32
-cargo run --release --example reading          # learn one language, then another, and keep the first? (1.5 min)
+cargo run --release --example reading          # learn one language, then another, and keep the first? (1.5 min, see target/reading.html)
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test
