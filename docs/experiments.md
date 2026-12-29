@@ -3736,7 +3736,7 @@ cargo run --release --example memory -- target/texts official
 
 ## 35. Can a body read fast with only a part of its memory in RAM?
 
-*Predictions written on 29 December 2026, before the official pairs were run; revised the same day after a review, still before.*
+*Predictions written on 29 December 2026, before the official pairs were run; revised the same day after a review, still before; results added the same day.*
 
 ### Question
 
@@ -3809,3 +3809,60 @@ For each of the 4 official pairs:
 6. *Knowing the future* reads at least 0.25 records per letter at 25%, and at least 0.7 at 10%.
 7. The aim is not met: the journal 25% is at least 4 times slower than RAM.
 8. The journal's peak RAM while reading is at most 1.3 times Plain's with the same room. As a check of the code, which caps it, its file is at most 2.1 times the records it holds.
+
+### Results
+
+The four official pairs; each store read each pair once, about 30 minutes in all. *Vingt mille lieues sous les mers*, then *The Story of the Treasure Seekers*:
+
+| Store | Seconds | Letters per second | Same odds | Peak RAM while reading | Records read from disk (seconds) | Records written (seconds) | Segments read to free them (seconds) | File |
+|---|---|---|---|---|---|---|---|---|
+| Today | 5.0 | 71,540 | yes | 75.0 MB | | | | |
+| RAM | 4.9 | 73,827 | yes | 59.5 MB | | | | |
+| Plain 25% | 89.7 | 4,011 | yes | 23.1 MB | 289,293 (27.5) | 290,148 (57.0) | | |
+| Journal 25% | 38.7 | 9,294 | yes | 25.6 MB | 300,559 (27.2) | 355,552 (2.4) | 10,963 (2.9) | 105.2 MB |
+| Plain 10% | 197.9 | 1,820 | yes | 14.3 MB | 657,629 (63.3) | 658,356 (129.1) | | |
+| Journal 10% | 89.9 | 4,004 | yes | 15.8 MB | 680,743 (68.5) | 887,616 (6.2) | 27,591 (7.3) | 105.2 MB |
+
+Records read from the disk per letter by the caches, on the same pair:
+
+| Room | Used longest ago | Most asked, never forgotten | Frequent letters kept | Side by side (letters read) | Knowing the future |
+|---|---|---|---|---|---|
+| 25% | 0.804 | 1.697 | 0.760 | 26.8 (0.42) | 0.319 |
+| 10% | 1.827 | 4.061 | 1.736 | 50.9 (0.80) | 0.931 |
+
+The three other pairs give nearly the same numbers.
+
+**All eight predictions hold, in each of the 4 pairs.**
+
+1. Every store gives the same odds as today, bit for bit.
+2. The journal reads 2.18 to 2.32 times as many letters per second as Plain at 25%, and 2.16 to 2.48 times at 10%.
+3. Writing takes 6.9% to 7.4% of the journal's time on disk at 25%, and 7.2% to 7.7% at 10%.
+4. The journal reads 3.8% to 3.9% more records per letter than *used longest ago* at 25%, and 3.4% to 3.5% more at 10%.
+5. *Most asked, never forgotten* reads 2.07 to 2.23 times as many records as *used longest ago*. *Frequent letters kept* reads 0.935 to 0.952 times as many, so it saves 5% to 6.5%. *Side by side* reads 27.5 to 33.3 times as many bytes.
+6. *Knowing the future* reads 0.319 to 0.331 records per letter at 25%, and 0.931 to 0.947 at 10%.
+7. The journal 25% is 7.9 to 8.9 times slower than RAM (Plain 25%: 18.3 to 20.5 times). At 10%, 18.3 to 18.4 times (Plain 10%: 39.7 to 45.4).
+8. The journal's peak RAM is 1.09 to 1.11 times Plain's at 25%, and 1.10 to 1.16 times at 10%. Its file is 2.03 to 2.04 times the records it holds.
+
+**What it shows**:
+- Writing in batches removes nearly all the cost of writing: the journal writes about 22 times faster than Plain for more records, and is about twice as fast in all. It keeps a quarter of the links in RAM for a third of RAM's peak, at a cost of twice the disk space.
+- What is left is reading, about 90 to 100 µs per record, one at a time, with 0.84 records per letter at 25%.
+- Of the three ideas agreed before, only writing in batches helps much. Keeping the frequent letters in RAM saves about 5% of the reads, even when their frequency is given in advance. Laying out a letter's records side by side reads about 30 times as many bytes, as only 3 of a letter's memories are asked for at each letter.
+
+**What does not go as hoped**: the aim of under 2 times slower than RAM with a quarter in RAM is not met: 7.9 to 8.9 times. Even a cache that knew the future would read 0.32 records per letter; at about 90 µs a read that is about 29 µs per letter on top of RAM's 13, about 3 times slower. To come closer, a body would have to read less from the disk at each letter (smaller records, or fewer memories asked), or a read would have to cost less; a better cache of the same room alone cannot.
+
+### What this does not show
+
+- That it holds on another disk or machine: each pair was run once, on one internal SSD, and times vary by up to a third between runs.
+- That the journal wakes: where each record is lives only in RAM, so its file cannot be opened again; and its flush, tested, was not used here.
+- That the other ideas cannot help in another form: *frequent letters kept* and *side by side* were counted from the body's trace, not run as stores, and the time side by side would take is an estimate.
+- Anything about peers: only one body was put on a store.
+
+### Run it again
+
+About 30 minutes, once the books are downloaded; it writes several tens of GB to the disk, most of it for the plain files. `target/memory-35.html` shows the tables, and is rewritten after each run; without `official`, it runs the practice pair in about 7 minutes. `--bound` alone gives the caches' counts for one pair in a few seconds.
+
+```sh
+python3 examples/reading/texts.py
+cargo run --release --example memory -- target/texts official 35
+cargo run --release --example memory -- --bound target/texts 5097 770
+```
