@@ -8,9 +8,9 @@ Details: [architecture](docs/architecture.md), [biology](docs/biological-inspira
 
 ## Where it stands
 
-This is a research notebook more than a tool: 32 small experiments, each with a question, controls, results and what it does not show, most with predictions written beforehand. Predictions that failed and mistakes found in review are kept.
+This is a research notebook more than a tool: 33 small experiments, each with a question, controls, results and what it does not show, most with predictions written beforehand. Predictions that failed and mistakes found in review are kept.
 
-- **What it does**: bodies of a few cells learn within one life where to push, how to hold what they reach, and whom to listen to, from what they eat. They can notice that part of their world has changed, learn to foresee a very simple physical world, be saved, and be woken up elsewhere. Lineages pass on genes. A body that reads foresees letters, and learns a second language as fast as a newborn while keeping the first, once it is given a way to tell kinds of text apart.
+- **What it does**: bodies of a few cells learn within one life where to push, how to hold what they reach, and whom to listen to, from what they eat. They can notice that part of their world has changed, learn to foresee a very simple physical world, be saved, and be woken up elsewhere. Lineages pass on genes. A body that reads foresees letters, and learns a second language as fast as a newborn while keeping the first, once it is given a way to tell kinds of text apart. Several such readers, as peers, also find among themselves which one should read, from nothing but how surprised each is: the first step of what we call SPIN (*Surprise-routed Peer Intelligence Network*).
 - **What is given**: the senses, the few basic acts, the learning rules and their settings, which cells push and which hold, and, but in experiments 28, 29, 31 and 32, which kind of moment it is. The recent experiments list it. The aim is to give less and less.
 - **What it is not**: it does not understand language, nor see images, and is nowhere near a large language model: on letters, simple counts read better than it does. Its worlds are tiny.
 - **What is not claimed**: that its parts are new. Learning from local rewards, gates of attention and evolved networks have a long history, and no survey of it was made here.
@@ -163,6 +163,7 @@ cargo test
   tells it that they exist. When the ground turns to mud, one that stopped learning falls to 32%, and one that goes on ends at 97%. Ice stays hard (45%), and new laws wear the old ones away. It does not use what it foresees yet.
 - **Whole bodies that reproduce**: 13 genes set how many cells and memories a body has and how it learns, not what is good to eat. From genes drawn at random, 25 generations bring bodies that do better than a random search with as many lives, and than those
   I had set by hand for longer lives. One set by hand for these lives does as well or better. Unable to learn, the same bodies get next to nothing. It is not shown that lineages fit their own world.
+- **Peers that read (SPIN)**: readers that ask each other only when surprised hand a new language to a new peer in 300 to 600 letters, and give the first back when it returns, in each of 12 pairs of books, for about 0.05 message per letter. They keep the first language as well as a reader given how to sort texts by letter frequencies (0.02 to 0.07 bit lost), but one that sorts faster, set in review, does better. Peers that all taste every letter keep it best (0.02), for 2 messages per letter and 1.6 times the work.
 - **Speed**: the numeric engine plays the same lives, bit for bit, 10 times faster: 3 million amibe steps per
   second on 18 cores, also with 10,000 amibes that are each an actor.
 - **Association**: two compounds fed at the same moment link up (0.81), two controls fed at different moments
