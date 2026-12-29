@@ -1,7 +1,7 @@
 //! Other ways to foresee, that only serve to compare.
 
-use amibe_intelligente::engine::SIZE;
-use amibe_intelligente::physics::{FORESIGHT, Now, Ring};
+use amibe_intelligente::base::engine::SIZE;
+use amibe_intelligente::worlds::physics::{FORESIGHT, Now, Ring};
 
 const FEELS: f32 = FORESIGHT.feels;
 const INPUTS: usize = 4 * SIZE + 1 + 3 * SIZE * SIZE;

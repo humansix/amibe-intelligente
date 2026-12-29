@@ -3,13 +3,13 @@
 //!
 //!     cargo run --release --example species -- [first seed] [lineages] [generations]
 
-use amibe_intelligente::dice::Dice;
-use amibe_intelligente::gestures::shore;
-use amibe_intelligente::jobs::Body;
-use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::species::{
+use amibe_intelligente::base::dice::Dice;
+use amibe_intelligente::genes::species::{
     COSTS, GENES, Genes, Life, STRUCTURE, Species, World, best, live, unable_to_learn,
 };
+use amibe_intelligente::lab::in_parallel;
+use amibe_intelligente::speech::gestures::shore;
+use amibe_intelligente::speech::jobs::Body;
 use rand::SeedableRng;
 use serde_json::{Value, json};
 

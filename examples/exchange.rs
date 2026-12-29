@@ -4,9 +4,9 @@
 //!
 //! Protocol and results: `docs/experiments.md`.
 
-use amibe_intelligente::evolution::{Evolution, GENES, Genome, RANGES, Selection};
+use amibe_intelligente::genes::evolution::{Evolution, GENES, Genome, RANGES, Selection};
 use amibe_intelligente::lab::{Trial, free_living, live_many};
-use amibe_intelligente::world::Scents;
+use amibe_intelligente::worlds::world::Scents;
 
 const REVERSING: Scents = Scents::Reversing { every: 1_000 };
 

@@ -4,11 +4,11 @@
 //!
 //! Protocol and results: `docs/experiments.md`.
 
-use amibe_intelligente::body::Physiology;
 use amibe_intelligente::lab::{Life, free_living, in_parallel};
-use amibe_intelligente::soup::{Attention, Circles, Colony, PERIOD, Soup};
-use amibe_intelligente::trust::Caution;
-use amibe_intelligente::world::Scents;
+use amibe_intelligente::life::body::Physiology;
+use amibe_intelligente::speech::trust::Caution;
+use amibe_intelligente::worlds::soup::{Attention, Circles, Colony, PERIOD, Soup};
+use amibe_intelligente::worlds::world::Scents;
 
 const REGIONS: usize = 4;
 /// Amibes born in each region. In the second part, one of them travels.

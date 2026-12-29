@@ -7,8 +7,8 @@
 //! The texts are those listed in `examples/reading/texts.py`, which downloads and cleans them.
 
 use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::peers::{ASKING, Asking, Peers};
-use amibe_intelligente::reading::{
+use amibe_intelligente::texts::peers::{ASKING, Asking, Peers};
+use amibe_intelligente::texts::reading::{
     Counts, Course, READING, Reader, Reading, Reads, SORTING, Sorting, Sorts, Way, course, letters,
 };
 use serde_json::json;

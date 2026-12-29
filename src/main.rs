@@ -2,11 +2,11 @@
 //!
 //!     cargo run --release -- [database.db] [time steps]
 
-use amibe_intelligente::body::Physiology;
 use amibe_intelligente::lab::free_living;
-use amibe_intelligente::organism::{Birth, Life, Organism, OrganismMsg, live};
-use amibe_intelligente::persistence::{Error, Store};
-use amibe_intelligente::world::Scents;
+use amibe_intelligente::life::body::Physiology;
+use amibe_intelligente::life::organism::{Birth, Life, Organism, OrganismMsg, live};
+use amibe_intelligente::storage::persistence::{Error, Store};
+use amibe_intelligente::worlds::world::Scents;
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {

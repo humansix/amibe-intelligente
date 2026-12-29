@@ -6,10 +6,10 @@
 
 use std::time::Duration;
 
-use amibe_intelligente::amibe::Amibe;
-use amibe_intelligente::body::{Body, Physiology};
-use amibe_intelligente::environment::{EnvironmentArgs, Scenario, Stimulus, live};
-use amibe_intelligente::persistence::{Error, Store};
+use amibe_intelligente::life::amibe::Amibe;
+use amibe_intelligente::life::body::{Body, Physiology};
+use amibe_intelligente::storage::persistence::{Error, Store};
+use amibe_intelligente::worlds::environment::{EnvironmentArgs, Scenario, Stimulus, live};
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {

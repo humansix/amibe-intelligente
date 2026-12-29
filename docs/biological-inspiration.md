@@ -1,6 +1,6 @@
 # Biological inspiration
 
-| Biology | In the code (`src/body.rs`) | Simplification |
+| Biology | In the code (`src/life/body.rs`) | Simplification |
 |---|---|---|
 | Metabolism | `energy`, `basal_cost`, `fire_cost` | A single reserve |
 | Habituation | `Trace::habituation`, with recovery | Neutral stimuli only |

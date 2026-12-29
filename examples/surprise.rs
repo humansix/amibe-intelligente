@@ -4,9 +4,9 @@
 //!
 //! Protocol and results: `docs/experiments.md`.
 
-use amibe_intelligente::body::Physiology;
 use amibe_intelligente::lab::{Life, Trial, free_living, live_many};
-use amibe_intelligente::world::Scents;
+use amibe_intelligente::life::body::Physiology;
+use amibe_intelligente::worlds::world::Scents;
 
 const WORLDS: u64 = 200;
 

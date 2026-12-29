@@ -6,11 +6,11 @@
 #[path = "../lineages/live.rs"]
 mod live;
 
-use amibe_intelligente::gestures::shore;
+use amibe_intelligente::genes::lineage::{self, Genes, Lineage, SETTINGS, Way, World};
 use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::lineage::{self, Genes, Lineage, SETTINGS, Way, World};
-use amibe_intelligente::nerves::ENGRAVED;
-use amibe_intelligente::phrase::{By, Phrase, Told, both};
+use amibe_intelligente::life::nerves::ENGRAVED;
+use amibe_intelligente::speech::gestures::shore;
+use amibe_intelligente::speech::phrase::{By, Phrase, Told, both};
 
 use live::{Live, mean};
 

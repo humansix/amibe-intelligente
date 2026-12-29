@@ -4,9 +4,9 @@
 
 mod rivals;
 
-use amibe_intelligente::engine::SIZE;
+use amibe_intelligente::base::engine::SIZE;
 use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::physics::{
+use amibe_intelligente::worlds::physics::{
     Babble, FORESIGHT, Foresees, Foresight, ICE, LAWS, Laws, MUD, Now, Ring, TURNED, World,
 };
 use rivals::{OneRule, Recalls};

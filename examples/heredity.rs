@@ -2,10 +2,12 @@
 //!
 //!     cargo run --release --example heredity -- [first seed] [lineages] [generations]
 
-use amibe_intelligente::bodies::{Bodies, Calling, Genes, Member, Pasture, Shares, Tie, Trades};
-use amibe_intelligente::commons::sociable;
-use amibe_intelligente::heredity::{Choice, Heredity, Mates};
+use amibe_intelligente::base::commons::sociable;
+use amibe_intelligente::genes::heredity::{Choice, Heredity, Mates};
 use amibe_intelligente::lab::in_parallel;
+use amibe_intelligente::life::bodies::{
+    Bodies, Calling, Genes, Member, Pasture, Shares, Tie, Trades,
+};
 
 const POPULATION: usize = 64;
 const EVEN: Shares = [1.0 / 3.0; 3];
