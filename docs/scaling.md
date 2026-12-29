@@ -100,6 +100,7 @@ short list of numbers, and scoring it is a separate function.
 - Done in [experiment 30](experiments.md): a body foresees what it will smell and what its pushes change. Still to do: choose acts by what they will bring, keep versions of the laws, and memories that do not grow with all that can be met at once.
 - Done in [experiment 31](experiments.md): few genes that set how a whole body is made, instead of one per link. Still to do: a selection less misled by luck, genes that make new kinds of cells, and bodies that die.
 - Done in [experiment 32](experiments.md): given a way to sort texts, a body reads a second language as fast as a newborn and keeps the first; its cost per letter is capped by design. Still to do: read as well as simple counts, at a cost closer to theirs, and go from letters to words.
+- Done in [experiment 34](experiments.md): the links of a reader in a file mapped in memory, as fast as RAM, and wake in milliseconds. Still to do: a reader that reads well with little RAM, as records read from the disk are slow when the reader jumps between letters; and peers whose memory lives in such files.
 - Done in [experiment 33](experiments.md): peers find among themselves which one should read, from their own surprise, with few messages. Still to do: peers over a real network with delays, more kinds of text and more peers, and peers that learn from each other.
 
 - Profile the 10,000-compound case before optimising anything.
