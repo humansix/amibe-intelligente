@@ -158,7 +158,7 @@ impl Body for Reads {
     }
     fn sleep(&mut self) -> Box<dyn FnOnce() -> Box<dyn Body>> {
         // Nearly as the project saves bodies today: as text, in a row of SQLite, with the same pragmas, but without
-        // reading the row back to check it. The file is removed before the timing begins and after it ends.
+        // reading the row back to check it. A file left from before is removed first; it is removed again after the timing ends.
         let path = std::env::temp_dir().join(format!("memory-today-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);
         let conn = Connection::open(&path).expect("a database");
@@ -326,7 +326,7 @@ fn one(store: &str, folder: &str, first: &str, second: &str, scratch: &Path) -> 
     };
     json!({
         "store": store, "first": first, "second": second,
-        "seconds": seconds, "speed": text.len() as f64 / seconds,
+        "letters": text.len(), "seconds": seconds, "speed": text.len() as f64 / seconds,
         "bits": total / text.len() as f64,
         "hash": format!("{hash:016x}"),
         "bits after": if sleep.is_nan() { Value::Null } else { json!(after_bits / AFTER as f64) },
