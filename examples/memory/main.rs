@@ -7,7 +7,7 @@
 //! The stores of experiment 34 by default; with 35, those of experiment 35 (the journal), writing
 //! target/memory-35.html.
 //!
-//! Practice, the default, takes about 2.5 minutes; official, about 10.
+//! Practice, the default, takes about 2.5 minutes, official about 10; with 35, about 7 and 30.
 //!
 //! Each store reads each pair of books in a process of its own, one at a time, so that its memory and time are its
 //! own.
@@ -85,7 +85,7 @@ const STORES: [(&str, &str); 6] = [
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("--bound") {
-        bound(&args[1], &args[2], &args[3]);
+        let _ = bound(&args[1], &args[2], &args[3]);
         return;
     }
     if args.first().map(String::as_str) == Some("--one") {
@@ -119,16 +119,17 @@ fn main() {
     std::fs::create_dir_all(&scratch).expect("a folder for the files");
     let me = std::env::current_exe().expect("this program");
     let mut runs: Vec<Value> = Vec::new();
+    let mut bounds: Vec<Value> = Vec::new();
     let suffix = if which == "35" { "-35" } else { "" };
     let page_file = if set == "official" {
         format!("target/memory{suffix}.html")
     } else {
         format!("target/memory{suffix}-{set}.html")
     };
-    write_page(&page_file, &set, &stores, &runs, false);
+    write_page(&page_file, &set, &stores, &runs, &bounds, false);
     for &(first, second) in &pairs {
         if which == "35" {
-            bound(&folder, first, second);
+            bounds.extend(bound(&folder, first, second));
         }
         for &(store, _) in &stores {
             let out = Command::new(&me)
@@ -152,7 +153,7 @@ fn main() {
                     .map_or("–".to_string(), |x| format!("{:.*}", digits, x * scale))
             };
             println!(
-                "{first} then {second}  {store:<10} {:>6} s {:>7} letters/s  bits {}  same as today: {}  memories {}  peak RAM {:>6} MB, with sleep {:>6}  disk reads {:>7} in {:>5} s, writes {:>7} in {:>5} s  sleep {:>6} ms  wake {:>6} ms  then {:>6} letters/s, same: {}",
+                "{first} then {second}  {store:<10} {:>6} s {:>7} letters/s  bits {}  same as today: {}  memories {}  peak RAM {:>6} MB, with sleep {:>6}  disk reads {:>7} in {:>5} s, writes {:>7} in {:>5} s  segments freed {:>6} in {:>5} s, file {:>6} MB  sleep {:>6} ms  wake {:>6} ms  then {:>6} letters/s, same: {}",
                 f("seconds", 1.0, 1),
                 f("speed", 1.0, 0),
                 f("bits", 1.0, 6),
@@ -164,6 +165,9 @@ fn main() {
                 f("reading", 1.0, 1),
                 f("writes", 1.0, 0),
                 f("writing", 1.0, 1),
+                f("cleanings", 1.0, 0),
+                f("cleaning", 1.0, 1),
+                f("file", 1e-6, 1),
                 f("sleep", 1e3, 1),
                 f("wake", 1e3, 1),
                 f("after", 1.0, 0),
@@ -174,19 +178,26 @@ fn main() {
                 },
             );
             runs.push(value);
-            write_page(&page_file, &set, &stores, &runs, false);
+            write_page(&page_file, &set, &stores, &runs, &bounds, false);
         }
     }
     let _ = std::fs::remove_dir_all(&scratch);
-    write_page(&page_file, &set, &stores, &runs, true);
+    write_page(&page_file, &set, &stores, &runs, &bounds, true);
     println!("\nSee {page_file}");
 }
 
 /// Writes the page; while runs are left, it reloads itself every 15 seconds.
-fn write_page(file: &str, set: &str, stores: &[(&str, &str)], runs: &[Value], done: bool) {
+fn write_page(
+    file: &str,
+    set: &str,
+    stores: &[(&str, &str)],
+    runs: &[Value],
+    bounds: &[Value],
+    done: bool,
+) {
     let mut page = include_str!("page.html").replace(
         "/* data */ null",
-        &json!({ "set": set, "stores": stores.iter().map(|(k, d)| json!({"key": k, "name": d})).collect::<Vec<_>>(), "runs": runs }).to_string(),
+        &json!({ "set": set, "stores": stores.iter().map(|(k, d)| json!({"key": k, "name": d})).collect::<Vec<_>>(), "runs": runs, "bounds": bounds }).to_string(),
     );
     if !done {
         page = page.replacen(
@@ -474,7 +485,8 @@ type Rank<'a> = dyn Fn(usize, u32, &mut std::collections::HashMap<u32, usize>) -
 /// - one that keeps the records of a letter side by side and reads and pushes them out together;
 /// - one that knows the future and pushes out the record that will be asked for last: no cache of that room
 ///   that reads one record at a time can read fewer.
-fn bound(folder: &str, first: &str, second: &str) {
+fn bound(folder: &str, first: &str, second: &str) -> Vec<Value> {
+    let mut out = Vec::new();
     use std::collections::{BTreeSet, HashMap};
     let book = |id: &str| {
         letters(&std::fs::read_to_string(format!("{folder}/{id}.txt")).expect("cleaned texts"))
@@ -537,12 +549,38 @@ fn bound(folder: &str, first: &str, second: &str) {
             *c
         });
         let best = misses(room, &|k, _, _| usize::MAX - next[k]);
+        // Frequent letters kept: the letters asked for most often over the whole course, given in advance, keep all
+        // their records in RAM, up to three quarters of the room; the others share the rest, used longest ago out.
+        let mut asks = vec![0usize; LETTERS];
+        let mut final_size = vec![0usize; LETTERS];
+        for &id in &asked {
+            asks[letter_of[id as usize]] += 1;
+        }
+        for &letter in &letter_of {
+            final_size[letter] += 1;
+        }
+        let mut by_asks: Vec<usize> = (0..LETTERS).collect();
+        by_asks.sort_by_key(|&letter| std::cmp::Reverse(asks[letter]));
+        let (mut kept, mut kept_records) = (vec![false; LETTERS], 0usize);
+        for letter in by_asks {
+            if kept_records + final_size[letter] <= room * 3 / 4 {
+                kept[letter] = true;
+                kept_records += final_size[letter];
+            }
+        }
+        let pinned = misses(room, &|k, id, _| {
+            if kept[letter_of[id as usize]] {
+                usize::MAX
+            } else {
+                k
+            }
+        });
         // Side by side: a miss reads all the records of the letter, and the letters used longest ago are pushed out.
         // A record made is not read: it is made in RAM, in its letter.
         let mut size = vec![0usize; LETTERS];
         let mut held: HashMap<usize, usize> = HashMap::new();
         let mut order: BTreeSet<(usize, usize)> = BTreeSet::new();
-        let (mut in_ram, mut grouped, mut known) = (0usize, 0usize, 0usize);
+        let (mut in_ram, mut grouped, mut groups, mut known) = (0usize, 0usize, 0usize, 0usize);
         for (k, &id) in asked.iter().enumerate() {
             let letter = letter_of[id as usize];
             let new = id as usize == known;
@@ -557,6 +595,7 @@ fn bound(folder: &str, first: &str, second: &str) {
                 }
                 None => {
                     grouped += size[letter] - usize::from(new);
+                    groups += 1;
                     in_ram += size[letter];
                 }
             }
@@ -571,12 +610,24 @@ fn bound(folder: &str, first: &str, second: &str) {
             order.insert((k, letter));
         }
         let per = |n: usize| n.saturating_sub(made) as f64 / text.len() as f64;
+        let letters = text.len() as f64;
         println!(
-            "{first} then {second}, room {percent}%: records read per letter, used longest ago {:.3}, frequent kept {:.3}, side by side {:.3}, knowing the future {:.3}",
+            "{first} then {second}, room {percent}%: records read per letter, used longest ago {:.3}, most asked never forgotten {:.3}, frequent letters kept {:.3} ({} records), side by side {:.3} ({:.3} letters read, {:.2} MB per letter), knowing the future {:.3}",
             per(lru),
             per(frequent),
-            grouped as f64 / text.len() as f64,
+            per(pinned),
+            kept_records,
+            grouped as f64 / letters,
+            groups as f64 / letters,
+            (grouped * SIZE * 4) as f64 / letters / 1e6,
             per(best)
         );
+        out.push(json!({
+            "first": first, "second": second, "percent": percent,
+            "used longest ago": per(lru), "most asked": per(frequent), "frequent letters": per(pinned),
+            "frequent letters records": kept_records, "side by side": grouped as f64 / letters,
+            "side by side letters": groups as f64 / letters, "knowing the future": per(best),
+        }));
     }
+    out
 }

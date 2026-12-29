@@ -21,7 +21,6 @@ pub struct Head {
 }
 
 impl Head {
-    /// Memories it holds, and so records in its store.
     /// The letter each record follows, by record.
     pub fn letters(&self) -> Vec<usize> {
         let mut letters = vec![0; self.count];
@@ -33,6 +32,7 @@ impl Head {
         letters
     }
 
+    /// Memories it holds, and so records in its store.
     pub fn count(&self) -> usize {
         self.count
     }

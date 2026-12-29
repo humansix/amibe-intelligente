@@ -3736,7 +3736,7 @@ cargo run --release --example memory -- target/texts official
 
 ## 35. Can a body read fast with only a part of its memory in RAM?
 
-*Predictions written on 29 December 2026, before the official pairs were run.*
+*Predictions written on 29 December 2026, before the official pairs were run; revised the same day after a review, still before.*
 
 ### Question
 
@@ -3744,9 +3744,14 @@ In [experiment 34](#34-can-a-body-that-reads-keep-its-memory-on-disk-and-read-as
 
 ### Setup
 
-**Course, pairs and scoring**: as in experiment 34. Each store reads each pair in a process of its own, one after another.
+**Course, pairs and scoring**: as in experiment 34. Each store reads each pair in a process of its own, one after another, in the order of the table.
 
-**The journal** (`Logged` in `src/storage/links.rs`): the records are in a file read and written past the system's cache, as Plain. The most recently used are kept in RAM. A record pushed out that has changed is not written at its place: it waits with others, and 32 of them (715 KB) are written together, one after the other, in a free segment of the file. Its old place is then dead. When no segment is free and the file holds twice the records alive, the segment with fewest records alive is read whole, and those are written again with the next batches. The room counts the records waiting: of 688 records (a quarter), 656 are the cache.
+**The journal** (`Logged` in `src/storage/links.rs`):
+- The records are in a file read and written past the system's cache, as in Plain, and the most recently used are kept in RAM.
+- A record pushed out that has changed is not written at its place. It waits with others, and 32 of them (715 KB) are written together, one after the other, in a free segment of the file; its old place is then dead.
+- When no segment is free and the file holds twice the records alive, the segment with fewest records alive is read whole, and those records are written again with the next batches. These segment reads are counted apart from the records read.
+- The room counts the records waiting: of 688 records (a quarter), 656 are the cache. For an instant, while a segment is freed, up to about 10 more may wait.
+- Where each record is, is kept only in RAM: the file cannot be opened again by another process. The journal can be flushed (then its file grows instead of freeing segments), but here it never sleeps.
 
 | Store | What it is |
 |---|---|
@@ -3755,45 +3760,52 @@ In [experiment 34](#34-can-a-body-that-reads-keep-its-memory-on-disk-and-read-as
 | Plain, 25% or 10% | The plain file of experiment 34, room in RAM for 688 or 275 records (about 29% or 12% of those the body holds) |
 | Journal, 25% or 10% | The journal, with the same room |
 
-**The other two ideas, measured without a store**: the runner records which records the body asks for, in order, and counts how many records four caches of the same room would read from the disk per letter (`--bound`; records made are not counted, as they are made in RAM):
+**The other two ideas, measured without a store**: the runner records which records the body asks for, in order, and counts how many records caches of the same room would read from the disk per letter (`--bound`; records made are not counted, as they are made in RAM):
 
-- *used longest ago*: the cache of Plain and the journal;
-- *frequent kept*: keeps the records asked for most often, so those of frequent letters;
-- *side by side*: keeps all the records of a letter together, reads all of them when one is missing, and pushes out whole letters;
+- *used longest ago*: the cache of Plain and the journal.
+- *most asked, never forgotten*: keeps the records asked for most often since the start.
+- *frequent letters kept*: the letters asked for most often over the whole course, given in advance (which favours it), keep all their records in RAM, up to three quarters of the room; the other records share the rest, used longest ago out.
+- *side by side*: keeps all the records of a letter together, reads all of them when one is missing, and pushes out whole letters. It is also counted in letters read and in bytes, as a letter's records would be read in one go.
 - *knowing the future*: pushes out the record that will be asked for last. No cache of that room that reads a record at a time can read fewer (Bélády).
 
-**Measured**: as in experiment 34, and also the size of the journal's file at the end, and the segments read to free them.
+**Measured**: as in experiment 34, and also the segments read to free them, the time spent on it, and the size of the journal's file at the end.
 
 | Given | Learned |
 |---|---|
 | The body and its settings; how records are laid out, cached and written; the room in RAM | Nothing new: what the body learns is the same as in experiment 32 |
 
-**On the practice pair** (*4791* then *1874*), run three times:
+**On the practice pair** (*4791* then *1874*):
 
-- Plain 25% read 3,925 to 4,316 letters per second, the journal 25% 8,376 to 10,291: 2.1 to 2.4 times as many, and still 7.4 to 9.1 times slower than RAM. At 10%: 1,890 against 4,017 to 4,854.
-- The journal spends 2.3 to 2.8 s writing against Plain's 52 to 57 s; nearly all its time on disk is now reading, 79 to 100 µs per record.
-- Records read per letter, at 25% and 10%: used longest ago 0.80 and 1.79; frequent kept 1.64 and 3.94; side by side 26.5 and 50.8; knowing the future 0.32 and 0.91. Keeping frequent letters, or a letter's records together, reads more, not less: at each letter only 3 of a letter's memories are asked for, and frequent records are not the ones asked for next.
-- The same run took 35.0 to 43.0 s on three tries: times vary by up to a quarter from one run to the next on this machine.
-- Reading the records that will be needed at once, in parallel threads, was tried first: they are rarely missing more than 3 at a time, and it gained 0 to 6%. It was dropped.
+- Run four times, Plain and the journal each time. The journal read 1.88 to 2.41 times as many letters per second as Plain at 25%: 7,344 to 10,291 against 3,904 to 4,316. It stayed 7.4 to 10.5 times slower than RAM. The lowest ratio was the last run, while another test was writing to the disk.
+- At 10%, run twice, it read 2.13 and 2.38 times as many as Plain (4,017 and 4,394 against 1,890 and 1,846).
+- The journal spends 2.3 to 4.5 s writing, against Plain's 52 to 58 s. In the last run, at 25%, reading records took 34.1 s, writing 4.5 s, and freeing 10,847 segments 3.9 s. Reading is now 80% of its time on disk, at 79 to 114 µs per record.
+- Its file ended at 105.9 MB, 2.03 times the records it holds.
+- Records read per letter, at 25% and 10%:
+  - used longest ago: 0.798 and 1.790;
+  - most asked, never forgotten: 1.644 and 3.937;
+  - frequent letters kept: 0.757 and 1.736, about 5% and 3% fewer;
+  - side by side: 26.5 and 50.8 records (0.42 and 0.80 letters, 0.59 and 1.14 MB per letter, against 18 and 40 KB for used longest ago);
+  - knowing the future: 0.318 and 0.914.
+- At each letter only 3 of a letter's memories are asked for, so reading a whole letter reads mostly what is not needed. At the rate the journal reads a segment (0.38 to 0.5 µs per KB), side by side would spend roughly 0.2 to 0.3 ms per letter on the disk, about 3 times more than reading records one at a time; this is an estimate, not a measure.
+- Reading the records that will be needed at once, in parallel threads, was tried first. They are rarely missing more than 3 at a time, and it gained 0 to 6%. It was dropped, and that code is not kept.
 
-**What this means for the aim, before the official run**: even a cache that knows the future reads 0.32 records per letter with a quarter in RAM. At 79 µs a read or more, that is at least 25 µs per letter on top of the 13 µs per letter of RAM: about 3 times slower or more. So the aim of 2 times slower cannot be met by a cache of that room that reads a record at a time on this disk, and the journal is not expected to meet it.
+**What this means for the aim, before the official run**: even a cache that knows the future reads 0.32 records per letter with a quarter in RAM. At 79 µs a read, the best mean seen here, that is about 25 µs per letter on top of the 13 µs per letter of RAM: about 3 times slower. This is an estimate, as faster reads may exist on this disk, but the aim of 2 times slower is not expected to be met by a cache of that room, and the journal does not meet it.
 
 Limits known beforehand:
 
-- Each pair is run once; times vary by up to a quarter between runs, so ratios near a limit are not settled.
+- Each pair is run once. Times vary by up to a third between runs, so ratios near a limit are not settled. Each journal run comes right after a Plain run that wrote several GB.
 - The journal's file may grow to twice the records alive: it trades disk space for fewer writes.
-- What it does after sleeping is not tested: the journal can be flushed, but the runner does not put it to sleep.
+- What it does after sleeping is not tested, and its file could not be woken by another process.
 
 ### Predictions
 
 For each of the 4 official pairs:
 
 1. Every store gives the same odds as today, bit for bit.
-2. The journal reads at least 1.8 times as many letters per second as Plain with the same room, at 25% and at 10%.
+2. The journal reads at least 1.6 times as many letters per second as Plain with the same room, at 25% and at 10%.
 3. Writing takes at most 15% of the journal's time on disk (reading, writing, and reading segments to free them), at both rooms.
 4. The journal reads from the disk at most 10% more records per letter than *used longest ago* with the same room (its cache is a little smaller).
-5. *Frequent kept* and *side by side* each read at least 1.5 times as many records per letter as *used longest ago*, at both rooms.
+5. At both rooms: *most asked, never forgotten* reads at least 1.5 times as many records per letter as *used longest ago*; *frequent letters kept* reads at least 0.85 times as many, so it saves at most 15%; *side by side* reads at least 10 times as many bytes.
 6. *Knowing the future* reads at least 0.25 records per letter at 25%, and at least 0.7 at 10%.
 7. The aim is not met: the journal 25% is at least 4 times slower than RAM.
-8. The journal's peak RAM while reading is at most 1.3 times Plain's with the same room, and its file at most 2.1 times the records it holds.
-
+8. The journal's peak RAM while reading is at most 1.3 times Plain's with the same room. As a check of the code, which caps it, its file is at most 2.1 times the records it holds.

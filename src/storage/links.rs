@@ -402,7 +402,9 @@ impl<D: Disk> Links for Cached<D> {
 
 /// Records in a journal on disk, read past the system's cache. The most recently used are kept in RAM; one that is
 /// pushed out and changed waits with others, and they are written together, one after the other, in a free segment
-/// of the file, instead of each at its place. When no segment is free, the one with fewest records still alive is read, and those are written again with the others.
+/// of the file, instead of each at its place. When no segment is free, the one with fewest records still alive is
+/// read, and those are written again with the others. Where each record is, is kept in RAM only: the file cannot be
+/// opened again by another process.
 pub struct Logged {
     size: usize,
     count: usize,
@@ -427,8 +429,12 @@ pub struct Logged {
     pub cleaned: u64,
     pub cleanings: u64,
     pub cleaning: Duration,
-    /// How many times larger than the records alive the file may grow before segments are cleaned.
-    pub spare: usize,
+    /// How many times larger than the records alive the file may grow before segments are cleaned: at least 2, so
+    /// that the emptiest segment is at most half full.
+    spare: usize,
+    /// While flushing, the file grows instead of freeing segments: freeing one could leave a record in RAM as its
+    /// only copy again, and the flush would not end.
+    flushing: bool,
 }
 
 impl Logged {
@@ -457,6 +463,7 @@ impl Logged {
             cleanings: 0,
             cleaning: Duration::ZERO,
             spare: 2,
+            flushing: false,
         })
     }
 
@@ -501,11 +508,6 @@ impl Logged {
         slot
     }
 
-    pub fn with_spare(mut self, spare: usize) -> Self {
-        self.spare = spare;
-        self
-    }
-
     /// The slot of a record, from the cache, from those waiting, or read from the disk.
     fn slot(&mut self, id: usize) -> usize {
         if let Some(&slot) = self.at.get(&id) {
@@ -546,8 +548,13 @@ impl Logged {
             return segment;
         }
         // The file may hold twice the records alive, and a little more, before segments are cleaned.
-        if self.segments() * self.batch < self.spare * self.count + 2 * self.batch {
+        if self.flushing || self.segments() * self.batch < self.spare * self.count + 2 * self.batch
+        {
             self.owner.resize(self.owner.len() + self.batch, None);
+            // The whole segment is in the file, even if a short batch is written in it.
+            self.file
+                .set_len((self.owner.len() * self.size * 4) as u64)
+                .expect("the file grows");
             return self.segments() - 1;
         }
         let segment = (0..self.segments())
@@ -571,11 +578,12 @@ impl Logged {
             if let Some(id) = self.owner[segment * self.batch + k].take() {
                 self.place[id] = None;
                 self.cleaned += 1;
-                if let Some(&slot) = self.at.get(&id) {
+                if self.waiting.iter().any(|(w, _)| *w == id) {
+                    // A copy as new is already waiting to be written.
+                } else if let Some(&slot) = self.at.get(&id) {
                     // Its copy in RAM is now the only one: it must be written when it is pushed out.
                     self.held[slot].1 = true;
-                } else if !self.waiting.iter().any(|(w, _)| *w == id) {
-                    // A newer copy may already be waiting; if not, this one is kept to be written again.
+                } else {
                     self.waiting
                         .push((id, numbers[k * self.size..(k + 1) * self.size].to_vec()));
                 }
@@ -642,23 +650,22 @@ impl Links for Logged {
     }
 
     fn flush(&mut self) {
-        // Freeing a segment may leave a record in RAM as its only copy again: go on until none is left.
-        while self.held.iter().any(|h| h.1) || !self.waiting.is_empty() {
-            for slot in 0..self.held.len() {
-                let (id, dirty, _) = self.held[slot];
-                if dirty {
-                    let copy = self.slots[slot * self.size..(slot + 1) * self.size].to_vec();
-                    self.waiting.push((id, copy));
-                    self.held[slot].1 = false;
-                }
-                while self.waiting.len() >= self.batch {
-                    self.write_batch();
-                }
+        self.flushing = true;
+        for slot in 0..self.held.len() {
+            let (id, dirty, _) = self.held[slot];
+            if dirty {
+                let copy = self.slots[slot * self.size..(slot + 1) * self.size].to_vec();
+                self.waiting.push((id, copy));
+                self.held[slot].1 = false;
             }
-            while !self.waiting.is_empty() {
+            while self.waiting.len() >= self.batch {
                 self.write_batch();
             }
         }
+        while !self.waiting.is_empty() {
+            self.write_batch();
+        }
+        self.flushing = false;
         self.file.sync_data().ok();
     }
 
@@ -735,6 +742,10 @@ mod tests {
             assert_eq!(journal.add(from), ram.add(from));
         }
         for step in 0..20_000 {
+            if step % 500 == 499 {
+                // Flushing often, and writing on after it, must neither hang nor lose a record.
+                journal.flush();
+            }
             // Most changes go to a few records, so that segments keep a few cold ones alive.
             let id = if next() % 10 < 8 {
                 next() % 6

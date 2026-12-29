@@ -31,10 +31,14 @@ const DATA = /* data */ null;
 const T = {
   en: { title: "Memory on disk", lang: "Français",
     intro: "The body reads 160,000 letters of a French book, 160,000 of an English one, then 40,000 of the French one again, and learns at each letter. Each store holds the links of its memories somewhere else; the contexts stay in RAM. Same odds: every number it foresaw is the same, bit for bit, as the body as it is today. After the course, the stores that can wake are put to sleep, woken, and read 20,000 letters more.",
-    cols: ["Store", "Seconds", "Letters per second", "Bits per letter", "Same odds", "Peak RAM while reading (MB)", "Peak RAM with sleep (MB)", "Memories", "Records read from disk", "Seconds reading", "Written", "Seconds writing", "Sleep (ms)", "Wake (ms)", "Letters per second after waking", "Same after"] },
+    bound: "Records read from disk per letter by caches of the same room, from the records the body asks for",
+    bcols: ["Room", "Used longest ago", "Most asked, never forgotten", "Frequent letters kept", "Side by side", "Letters read side by side", "Knowing the future"],
+    cols: ["Store", "Seconds", "Letters per second", "Bits per letter", "Same odds", "Peak RAM while reading (MB)", "Peak RAM with sleep (MB)", "Memories", "Records read from disk", "Seconds reading", "Records written", "Seconds writing", "Segments read to free them", "Seconds freeing", "File (MB)", "Sleep (ms)", "Wake (ms)", "Letters per second after waking", "Same after"] },
   fr: { title: "La mémoire sur disque", lang: "English",
     intro: "Le corps lit 160 000 lettres d'un livre français, 160 000 d'un anglais, puis 40 000 du français à nouveau, et apprend à chaque lettre. Chaque rangement garde les liens de ses souvenirs ailleurs ; les contextes restent en RAM. Mêmes chances : chaque nombre prévu est le même, bit à bit, que le corps tel qu'il est aujourd'hui. Après le parcours, les rangements qui peuvent se réveiller sont endormis, réveillés, puis lisent 20 000 lettres de plus.",
-    cols: ["Rangement", "Secondes", "Lettres par seconde", "Bits par lettre", "Mêmes chances", "RAM au plus en lisant (Mo)", "RAM au plus avec le sommeil (Mo)", "Souvenirs", "Souvenirs lus sur disque", "Secondes à lire", "Écrits", "Secondes à écrire", "Sommeil (ms)", "Réveil (ms)", "Lettres par seconde après le réveil", "Mêmes après"] },
+    bound: "Souvenirs lus sur disque par lettre par des caches de même place, d'après les souvenirs que le corps demande",
+    bcols: ["Place", "Utilisé il y a le plus longtemps", "Le plus demandé, jamais oublié", "Lettres fréquentes gardées", "Côte à côte", "Lettres lues côte à côte", "Connaissant l'avenir"],
+    cols: ["Rangement", "Secondes", "Lettres par seconde", "Bits par lettre", "Mêmes chances", "RAM au plus en lisant (Mo)", "RAM au plus avec le sommeil (Mo)", "Souvenirs", "Souvenirs lus sur disque", "Secondes à lire", "Souvenirs écrits", "Secondes à écrire", "Segments lus pour les libérer", "Secondes à libérer", "Fichier (Mo)", "Sommeil (ms)", "Réveil (ms)", "Lettres par seconde après le réveil", "Mêmes après"] },
 };
 let lang = "en";
 const fmt = (x, d) => x === null || x === undefined ? "–" : Number(x).toLocaleString(lang, { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -51,9 +55,11 @@ function draw() {
       const name = DATA.stores.find(s => s.key === r.store).name;
       const same = r.hash === today.hash ? "✓" : "✗";
       const after = r["hash after"] === null ? "–" : (r["hash after"] === today["hash after"] ? "✓" : "✗");
-      return `<tr><td>${name}</td><td>${fmt(r.seconds, 1)}</td><td>${fmt(r.speed, 0)}</td><td>${fmt(r.bits, 4)}</td><td>${same}</td><td>${fmt(r.peak / 1e6, 1)}</td><td>${r["peak after"] === null ? "–" : fmt(r["peak after"] / 1e6, 1)}</td><td>${fmt(r.memories, 0)}</td><td>${fmt(r.reads, 0)}</td><td>${fmt(r.reading, 1)}</td><td>${fmt(r.writes, 0)}</td><td>${fmt(r.writing, 1)}</td><td>${r.sleep === null ? "–" : fmt(r.sleep * 1e3, 1)}</td><td>${r.wake === null ? "–" : fmt(r.wake * 1e3, 1)}</td><td>${fmt(r.after, 0)}</td><td>${after}</td></tr>`;
+      return `<tr><td>${name}</td><td>${fmt(r.seconds, 1)}</td><td>${fmt(r.speed, 0)}</td><td>${fmt(r.bits, 4)}</td><td>${same}</td><td>${fmt(r.peak / 1e6, 1)}</td><td>${r["peak after"] === null ? "–" : fmt(r["peak after"] / 1e6, 1)}</td><td>${fmt(r.memories, 0)}</td><td>${fmt(r.reads, 0)}</td><td>${fmt(r.reading, 1)}</td><td>${fmt(r.writes, 0)}</td><td>${fmt(r.writing, 1)}</td><td>${fmt(r.cleanings, 0)}</td><td>${fmt(r.cleaning, 1)}</td><td>${r.file === null || r.file === undefined ? "–" : fmt(r.file / 1e6, 1)}</td><td>${r.sleep === null ? "–" : fmt(r.sleep * 1e3, 1)}</td><td>${r.wake === null ? "–" : fmt(r.wake * 1e3, 1)}</td><td>${fmt(r.after, 0)}</td><td>${after}</td></tr>`;
     }).join("");
-    return `<div class="card"><strong>${pair}</strong><table><tr>${t.cols.map(c => `<th>${c}</th>`).join("")}</tr>${rows}</table></div>`;
+    const bounds = (DATA.bounds || []).filter(b => b.first + " → " + b.second === pair);
+    const btable = bounds.length === 0 ? "" : `<p>${t.bound}</p><table><tr>${t.bcols.map(c => `<th>${c}</th>`).join("")}</tr>${bounds.map(b => `<tr><td>${b.percent}%</td><td>${fmt(b["used longest ago"], 3)}</td><td>${fmt(b["most asked"], 3)}</td><td>${fmt(b["frequent letters"], 3)}</td><td>${fmt(b["side by side"], 3)}</td><td>${fmt(b["side by side letters"], 3)}</td><td>${fmt(b["knowing the future"], 3)}</td></tr>`).join("")}</table>`;
+    return `<div class="card"><strong>${pair}</strong><table><tr>${t.cols.map(c => `<th>${c}</th>`).join("")}</tr>${rows}</table>${btable}</div>`;
   }).join("");
 }
 document.getElementById("lang").onclick = () => { lang = lang === "en" ? "fr" : "en"; draw(); };
