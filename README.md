@@ -67,6 +67,7 @@ cargo run --release --example species          # do whole bodies get better from
 python3 examples/reading/texts.py               # downloads the books of experiments 32 and 33
 cargo run --release --example reading          # learn one language, then another, and keep the first? (1.5 min, see target/reading.html)
 cargo run --release --example peers            # peers that find by their surprise which one reads (SPIN) (1.5 min, see target/peers.html)
+cargo run --release --example memory         # the memory of a reader on disk: as fast, the same? (10 min, see target/memory.html)
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test

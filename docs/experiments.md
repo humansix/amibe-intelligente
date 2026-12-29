@@ -3630,3 +3630,50 @@ About 1.5 minutes on 18 cores, once the books are downloaded from Project Gutenb
 python3 examples/reading/texts.py
 cargo run --release --example peers
 ```
+
+
+## 34. Can a body that reads keep its memory on disk, and read as fast?
+
+*Predictions written on 29 December 2026, before the official pairs were run.*
+
+### Question
+
+So far every reader holds all it knows in RAM, and is saved as text in SQLite: to wake it, all of it is read again. A body that has read two books holds about 13 million numbers. Many peers ([experiment 33](#33-can-peers-find-by-their-own-surprise-which-of-them-should-read)), on a small machine, would not fit. Yet at each letter the body touches little: the contexts of the memories of the last letter (about 1.4 MB in all), then the links of 3 of them (22 KB each). Can the links stay on disk, with only a part in RAM, and the body read as fast, with exactly the same results?
+
+### Setup
+
+**Course**: the body of experiment 32 reads, and learns at each letter, 160,000 letters of a French adventure book, 160,000 of an English children's book, then the first 40,000 of the French book again. Scored as in experiment 32, in bits per letter. Practice: *4791* then *1874*. Official: the four pairs of experiment 33 of the same kinds (*Vingt mille lieues sous les mers* or *L'île mystérieuse*, then *The Story of the Treasure Seekers* or *The Phoenix and the Carpet*). Each store reads each pair in a process of its own, one after another, on an otherwise quiet machine (18 cores, an internal SSD).
+
+**Stores** (`src/storage/links.rs`): the reader on a store (`src/texts/stored.rs`) keeps the contexts of its memories in RAM, and the links of each memory in a record of 5,590 numbers, found by its number. Room for 64 memories per letter, 2,752 records, 61.5 MB.
+
+| Store | What it is |
+|---|---|
+| Today | The body as it is (`Reads`): all in RAM, saved as text (JSON) in a row of SQLite |
+| RAM | The reader on a store, all records in RAM: a control for the store itself |
+| Mapped | The records in a file mapped in memory: the system reads a page when it is touched, and may drop it when memory is short |
+| Plain, 50% or 25% | The records in a plain file, read and written past the system's cache (`F_NOCACHE`), so that a read is a read from the disk; the most recently used records, half or a quarter of them, kept in RAM |
+| SQLite, 25% | The records in SQLite, one row each, with the same cache of a quarter. SQLite reads through the system's cache, which is not counted as the program's RAM |
+
+**Measured**: whether every odds it foresaw are the same, bit for bit, as today's (a hash of all of them); letters per second; the most RAM the process held while reading, then once it has slept and woken; records read from and written to disk. Today and Mapped are then put to sleep (Today: its whole state written as text in SQLite; Mapped: the records written to their file, and the contexts as text in a small file), woken in the same process, and read 20,000 letters more of the French book, which must also give the same odds.
+
+| Given | Learned |
+|---|---|
+| The body and its settings; how records are laid out and cached; the share kept in RAM | Nothing new: what the body learns is the same as in experiment 32 |
+
+On the practice pair, a cache of a tenth was tried first: it read 2,009 letters per second, 37 times slower than today, with 1.8 records read per letter, and took 3 minutes; it was replaced by a quarter. All stores gave the same odds as today. Today's sleep raised its peak RAM from 75 to 432 MB, as its whole state is written as text at once.
+
+Limits known beforehand: the system's cache of the disk cannot be emptied without an administrator, so the mapped file and SQLite are read warm, from the system's cache; only the plain file reads from the disk itself. Each pair is run once, so times have no margin.
+
+### Predictions
+
+For each of the 4 official pairs:
+
+1. Every store gives the same odds as today, bit for bit, on the course; and Mapped, after sleeping and waking, the same as today after waking.
+2. Mapped reads at least 0.9 times as many letters per second as today, before and after waking.
+3. Mapped wakes at least 20 times faster than today, and sleeps at least 5 times faster. Today's peak RAM with sleep is at least 3 times its peak while reading; Mapped's at most 1.2 times.
+4. Peak RAM while reading: Plain 50% at most 60% of today's, Plain 25% at most 40%.
+5. Plain 50% reads 2 to 6 times slower than today, Plain 25% more than 10 times slower, and SQLite 25% faster than Plain 25%.
+
+### Results
+
+*To be filled in after the official run.*

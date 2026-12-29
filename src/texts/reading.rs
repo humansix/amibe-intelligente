@@ -98,7 +98,7 @@ pub const READING: Reading = Reading {
 };
 
 /// What it reads, from which it learns: the two letters before the last one, and what fades of those before.
-const INPUTS: usize = 3 * LETTERS + 1;
+pub const INPUTS: usize = 3 * LETTERS + 1;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct Memory {
