@@ -818,6 +818,13 @@ mod tests {
     }
 
     #[test]
+    fn no_letter_is_given_less_than_a_floor() {
+        let mut sure = [0.0; LETTERS];
+        sure[0] = 1.0;
+        assert!((bits(&sure, 1) - (LETTERS as f32 / 0.001).log2()).abs() < 1e-3);
+    }
+
+    #[test]
     fn the_alphabet_has_all_its_letters() {
         assert_eq!(letters("a'"), [0, 42]);
         assert_eq!(letters("œ ").len(), 2);
@@ -933,8 +940,18 @@ mod tests {
             assert_eq!(first.holds(), holds);
             let mut first = first;
             assert!((read(first.as_mut(), &repeated(5), false) - known).abs() < 0.05);
+            // The reader of the new kind is the one that expects, and the first one has read along.
+            let mut alongside = sorts.readers[0].copy();
+            assert_eq!(sorts.expects(), sorts.readers[1].expects());
+            let more = repeated(3);
+            for &letter in &more {
+                sorts.learns(letter);
+                alongside.reads(letter);
+            }
+            assert_eq!(sorts.readers[0].expects(), alongside.expects());
             read(&mut sorts, &repeated(100), false);
             assert_eq!(sorts.kinds(), (2, 0));
+            assert_eq!(sorts.expects(), sorts.readers[0].expects());
         }
     }
 
@@ -1035,8 +1052,12 @@ mod tests {
             .filter(|(_, letter)| *letter < 2)
             .count();
         assert!((25..=75).contains(&olds), "{olds}");
-        let plain = Network::new(3, 8, 0.05, 1);
+        let mut plain = Network::new(3, 8, 0.05, 1);
         assert_eq!(network.work(), 2 * plain.work());
+        read(&mut plain, &old, true);
+        read(&mut plain, &new, true);
+        let test = letters(&"ab".repeat(20));
+        assert!(read(&mut network, &test, false) < read(&mut plain, &test, false) - 0.2);
     }
 
     #[test]

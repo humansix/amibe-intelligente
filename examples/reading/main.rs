@@ -201,6 +201,9 @@ fn main() {
     );
     // The same reader, newborn or told: for counts that fade, their own; for the others, the plain one.
     let find = |row: &str, way: &str| -> Option<usize> {
+        if row.contains("replays") {
+            return None;
+        }
         let base = if row.starts_with("counts that fade") {
             "counts that fade"
         } else {
