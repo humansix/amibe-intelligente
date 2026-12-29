@@ -2,8 +2,8 @@
 //!
 //!     cargo run --release --example viewer -- [file] [seed]
 
-use amibe_intelligente::base::commons::sociable;
 use amibe_intelligente::life::bodies::{Bodies, Calling, Look, Pasture, Scene, Tie, Trades};
+use amibe_intelligente::worlds::commons::sociable;
 use serde_json::{Value, json};
 
 /// One frame every so many steps: the page draws what is in between.

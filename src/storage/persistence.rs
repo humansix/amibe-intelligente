@@ -9,9 +9,9 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Serialize, de::DeserializeOwned};
 use tokio::sync::oneshot;
 
+use crate::base::signals::CompoundId;
 use crate::life::body::Body;
 use crate::life::organism::Life;
-use crate::speech::signals::CompoundId;
 
 pub type Error = Box<dyn std::error::Error + Send + Sync>;
 /// Kind and name.

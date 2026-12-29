@@ -6,8 +6,8 @@ use std::time::Duration;
 use ractor::{Actor, ActorRef, call_t};
 
 use crate::base::compound::{Compound, CompoundArgs, CompoundMsg, Directory};
+use crate::base::signals::CompoundId;
 use crate::life::body::{Body, Physiology};
-use crate::speech::signals::CompoundId;
 use crate::storage::persistence::{Error, Store};
 
 const SAVE_EVERY: Duration = Duration::from_secs(2);

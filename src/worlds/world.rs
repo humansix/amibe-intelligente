@@ -9,7 +9,7 @@ use rand::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::base::engine::{MAX_SCENTS, Sense, What};
-use crate::speech::signals::Kind;
+use crate::base::signals::Kind;
 use crate::worlds::environment::Stimulus;
 
 const SIDE: f32 = 60.0;

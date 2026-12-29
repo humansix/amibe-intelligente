@@ -665,7 +665,7 @@ cargo run --release --example trust   # about a minute; first seed as an argumen
 
 ## 11. Can a colony agree on the meaning of signals nobody defined? (24 December 2026)
 
-**World.** For the first time, amibes share one world, the commons (`src/base/commons.rs`). 8 amibes live among 10 patches
+**World.** For the first time, amibes share one world, the commons (`src/worlds/commons.rs`). 8 amibes live among 10 patches
 of food or poison that smell of nothing: only touching finds them. A patch lasts 1,000 steps, then another grows
 elsewhere. Food eaten grows back in its patch, so sharing it costs nothing.
 

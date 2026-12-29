@@ -4,16 +4,16 @@ The code is split into folders by what it is about, like modules in a web framew
 
 | Folder | What is in it |
 |---|---|
-| `base/` | `compound.rs` (Ractor actor around a `Body`), `link.rs` (binary frames over TCP between two machines, without authentication or encryption), `engine.rs` (the same biology for a whole amibe, on flat arrays of numbers), `dice.rs` (chance that can be saved), `commons.rs` (a shared world where amibes leave signals) |
+| `base/` | `compound.rs` (Ractor actor around a `Body`), `link.rs` (binary frames over TCP between two machines, without authentication or encryption), `engine.rs` (the same biology for a whole amibe, on flat arrays of numbers), `dice.rs` (chance that can be saved), `signals.rs` (what travels between compounds: `Signal`, `CompoundId`, `CascadeId`) |
 | `life/` | `amibe.rs` (birth, waking and sleep of a group of compounds), `body.rs` (biology of a compound: pure computation, no actor), `organism.rs` (Ractor actor holding a whole amibe and its world, on the numeric engine), `bodies.rs` (amibes that stick to each other), `nerves.rs` (links that learn which acts to do), `attention.rs` and `listening.rs` (gates that learn which sense, then which cell, to listen to) |
 | `genes/` | `evolution.rs` (genome, mutation and selection), `heredity.rs` and `offspring.rs` (how bodies evolve, bodies born from one cell), `lineage.rs` (lineages that inherit genes and learn during life), `species.rs` (whole bodies that reproduce: genes for how many cells and memories, and how to learn) |
-| `worlds/` | `world.rs` (2D world: scents, food, poison, movement), `environment.rs` (actor that moves time forward, sends stimuli and receives pushes), `soup.rs` (colony of amibes that share lessons), `tank.rs` (actor that passes lessons between the organisms of a machine and to the other machines), `physics.rs` (a ball that rolls and is pushed, and a body that learns to foresee it), `situations.rs` (finding from the air which situation one is in), `versions.rs` (several meanings kept for one situation) |
-| `speech/` | `signals.rs` (types that travel: `Signal`, `CompoundId`, `CascadeId`), `language.rs` (how the code left in the commons is read), `trust.rs` (how much an amibe listens to each of the others), `gestures.rs` (a land where an amibe learns what its own pushes do), `talk.rs` and `phrase.rs` (cells that invent how to talk to each other), `jobs.rs` (cells with different jobs, doubt, and settling elsewhere) |
+| `worlds/` | `commons.rs` (a shared world where amibes leave signals), `world.rs` (2D world: scents, food, poison, movement), `environment.rs` (actor that moves time forward, sends stimuli and receives pushes), `soup.rs` (colony of amibes that share lessons), `tank.rs` (actor that passes lessons between the organisms of a machine and to the other machines), `physics.rs` (a ball that rolls and is pushed, and a body that learns to foresee it), `situations.rs` (finding from the air which situation one is in), `versions.rs` (several meanings kept for one situation) |
+| `speech/` | `language.rs` (how the code left in the commons is read), `trust.rs` (how much an amibe listens to each of the others), `gestures.rs` (a land where an amibe learns what its own pushes do), `talk.rs` and `phrase.rs` (cells that invent how to talk to each other), `jobs.rs` (cells with different jobs, doubt, and settling elsewhere) |
 | `texts/` | `reading.rs` (readers that foresee the next letter: the body, counts and a small network, and a wrapper that sorts kinds of text for any of them), `peers.rs` (peers that read, the first step of SPIN: see [spin.md](spin.md)) |
 | `storage/` | `persistence.rs` (SQLite thread) |
 | `lab.rs` | Reproducible simulator without actors, for experiments |
 
-Some folder names avoid a file of the same name (`worlds/world.rs`, not `world/world.rs`) and Rust's own `core`.
+`base/` holds what the rest is built on, though some of it, such as the engine, uses worlds and bodies. Some folder names avoid a file of the same name (`worlds/world.rs`, not `world/world.rs`) and Rust's own `core`.
 
 ## 1. Biology is separate from the actor
 

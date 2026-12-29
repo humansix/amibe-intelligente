@@ -122,8 +122,8 @@ impl Heredity {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::base::commons::sociable;
     use crate::life::bodies::{Pasture, Tie, Trades};
+    use crate::worlds::commons::sociable;
 
     const GENES: Genes = Genes {
         stick: 0.5,

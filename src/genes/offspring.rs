@@ -178,8 +178,8 @@ fn copy(cell: &Genes, rng: &mut StdRng) -> Genes {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::base::commons::sociable;
     use crate::life::bodies::{Pasture, Tie, Trades};
+    use crate::worlds::commons::sociable;
 
     /// On a hard land most die, at different ages; on the other one all live, and only energy differs.
     fn offspring(judged: Judged, origin: Origin, hard: bool) -> Offspring {

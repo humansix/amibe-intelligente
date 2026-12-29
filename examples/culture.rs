@@ -4,10 +4,10 @@
 //!
 //! Protocol and results: `docs/experiments.md`.
 
-use amibe_intelligente::base::commons::{Commons, Land, Restraint, Speaker, Speech, sociable};
 use amibe_intelligente::lab::in_parallel;
 use amibe_intelligente::life::body::Physiology;
 use amibe_intelligente::speech::language::{WINDOW, alike, habit, same};
+use amibe_intelligente::worlds::commons::{Commons, Land, Restraint, Speaker, Speech, sociable};
 
 const SIGNALS: usize = 4;
 /// Steps an amibe lives if nothing kills it.

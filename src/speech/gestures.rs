@@ -6,10 +6,10 @@ use std::f32::consts::TAU;
 use rand::{Rng, RngExt, SeedableRng, rngs::StdRng, seq::SliceRandom};
 use serde::{Deserialize, Serialize};
 
-use crate::base::commons::sociable;
 use crate::base::engine::{Engine, SIZE, Sense, What};
 use crate::life::body::Physiology;
 use crate::life::nerves::{Nerves, PLASTICITY, Plasticity};
+use crate::worlds::commons::sociable;
 
 const RADIUS: f32 = 3.0;
 pub(crate) const REACH: f32 = 4.0;

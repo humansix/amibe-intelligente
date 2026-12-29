@@ -7,9 +7,9 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::base::engine::Engine;
+use crate::base::signals::Signal;
 use crate::life::amibe::{Amibe, is_alive};
 use crate::life::body::{Effect, Physiology, Trace};
-use crate::speech::signals::Signal;
 use crate::worlds::environment::Stimulus;
 use crate::worlds::world::{Scents, World};
 

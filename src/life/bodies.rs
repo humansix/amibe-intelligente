@@ -897,7 +897,7 @@ fn bodies(cells: &[Cell]) -> Vec<Vec<usize>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::base::commons::sociable;
+    use crate::worlds::commons::sociable;
 
     const HERD: Herd = Herd {
         pull: 1.0,

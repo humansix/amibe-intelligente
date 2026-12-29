@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, HashMap, VecDeque};
 
 use serde::{Deserialize, Serialize};
 
-use crate::speech::signals::{CascadeId, CompoundId, Kind, Signal};
+use crate::base::signals::{CascadeId, CompoundId, Kind, Signal};
 
 const RECENT: usize = 32;
 

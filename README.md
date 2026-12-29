@@ -77,7 +77,7 @@ cargo test
 - **Survival**: in a world where one scent announces food and the other poison, the amibe that learns outlives
   the same one that does not in 561 worlds out of 600, and its share of food rises from 50 to 73%. If the
   scents mean nothing, the advantage disappears. Isolated from each other, the compounds do not manage it
-  either. Protocol, limits and failed attempts: [experiments](docs/experiments.md), [how SPIN works](docs/spin.md).
+  either. Protocol, limits and failed attempts: [experiments](docs/experiments.md).
 - **Evolution**: starting from an ancestor that does not learn, selection finds settings as good as the
   hand-tuned ones in 5 lineages out of 5. The problem is easy: chance gets there 2 times out of 3.
 - **Surprise**: learning only from what was not expected raises the long-run share of food from 73 to 90%. The

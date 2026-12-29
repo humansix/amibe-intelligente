@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use ractor::{Actor, ActorProcessingErr, ActorRef, RpcReplyPort};
 
+use crate::base::signals::{CompoundId, Signal};
 use crate::life::body::{Body, Effect, Physiology};
-use crate::speech::signals::{CompoundId, Signal};
 use crate::storage::persistence::Store;
 use crate::worlds::environment::EnvironmentMsg;
 

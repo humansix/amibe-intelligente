@@ -1,7 +1,7 @@
 //! Reads the code of a colony from the signals its amibes left.
 
-use crate::base::commons::Speaker;
 use crate::base::engine::MAX_SCENTS;
+use crate::worlds::commons::Speaker;
 
 /// Codes are read over this many steps.
 pub const WINDOW: u64 = 1_000;

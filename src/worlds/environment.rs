@@ -6,7 +6,7 @@ use ractor::{Actor, ActorProcessingErr, ActorRef, RpcReplyPort};
 use rand::prelude::*;
 
 use crate::base::compound::CompoundMsg;
-use crate::speech::signals::{Kind, Signal};
+use crate::base::signals::{Kind, Signal};
 
 /// A stimulus and the ring position of the compound it reaches.
 pub struct Stimulus {
