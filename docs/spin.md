@@ -79,3 +79,4 @@ A reader that sorts by letter frequencies faster, set in review, did better than
 - Peers that learn from each other, not only from what they read.
 - More kinds of text, more peers, and peers that find skills, not only languages.
 - Peers that act in a world, not only read.
+- Peers whose memory sleeps in a file: the body can keep its links in a file mapped in memory and wake from it in milliseconds ([experiment 34](experiments.md#34-can-a-body-that-reads-keep-its-memory-on-disk-and-read-as-fast)), but peers do not use it yet.

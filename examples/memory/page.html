@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amibe memory on disk</title>
+<style>
+:root { --bg: #fafaf8; --ink: #1d1d1b; --soft: #6b6b66; --line: #e3e3de; --card: #fff; }
+@media (prefers-color-scheme: dark) { :root { --bg: #161615; --ink: #ecece8; --soft: #a3a39c; --line: #33332f; --card: #1f1f1d; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+main { max-width: 1200px; margin: 0 auto; padding: 24px 16px; }
+h1 { font-size: 22px; margin: 0 0 8px; }
+p { max-width: 760px; color: var(--soft); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-top: 16px; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; white-space: normal; }
+th { color: var(--soft); font-weight: 500; }
+button { float: right; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+<button id="lang">Français</button>
+<h1 id="title"></h1>
+<p id="intro"></p>
+<div id="pairs"></div>
+</main>
+<script>
+const DATA = /* data */ null;
+const T = {
+  en: { title: "Memory on disk", lang: "Français",
+    intro: "The body reads 160,000 letters of a French book, 160,000 of an English one, then 40,000 of the French one again, and learns at each letter. Each store holds the links of its memories somewhere else; the contexts stay in RAM. Same odds: every number it foresaw is the same, bit for bit, as the body as it is today. After the course, the stores that can wake are put to sleep, woken, and read 20,000 letters more.",
+    cols: ["Store", "Seconds", "Letters per second", "Bits per letter", "Same odds", "Peak RAM while reading (MB)", "Peak RAM with sleep (MB)", "Memories", "Records read from disk", "Seconds reading", "Written", "Seconds writing", "Sleep (ms)", "Wake (ms)", "Letters per second after waking", "Same after"] },
+  fr: { title: "La mémoire sur disque", lang: "English",
+    intro: "Le corps lit 160 000 lettres d'un livre français, 160 000 d'un anglais, puis 40 000 du français à nouveau, et apprend à chaque lettre. Chaque rangement garde les liens de ses souvenirs ailleurs ; les contextes restent en RAM. Mêmes chances : chaque nombre prévu est le même, bit à bit, que le corps tel qu'il est aujourd'hui. Après le parcours, les rangements qui peuvent se réveiller sont endormis, réveillés, puis lisent 20 000 lettres de plus.",
+    cols: ["Rangement", "Secondes", "Lettres par seconde", "Bits par lettre", "Mêmes chances", "RAM au plus en lisant (Mo)", "RAM au plus avec le sommeil (Mo)", "Souvenirs", "Souvenirs lus sur disque", "Secondes à lire", "Écrits", "Secondes à écrire", "Sommeil (ms)", "Réveil (ms)", "Lettres par seconde après le réveil", "Mêmes après"] },
+};
+let lang = "en";
+const fmt = (x, d) => x === null || x === undefined ? "–" : Number(x).toLocaleString(lang, { minimumFractionDigits: d, maximumFractionDigits: d });
+function draw() {
+  const t = T[lang];
+  document.getElementById("title").textContent = t.title;
+  document.getElementById("intro").textContent = t.intro;
+  document.getElementById("lang").textContent = t.lang;
+  const pairs = [...new Set(DATA.runs.map(r => r.first + " → " + r.second))];
+  document.getElementById("pairs").innerHTML = pairs.map(pair => {
+    const runs = DATA.runs.filter(r => r.first + " → " + r.second === pair);
+    const today = runs.find(r => r.store === "today");
+    const rows = runs.map(r => {
+      const name = DATA.stores.find(s => s.key === r.store).name;
+      const same = r.hash === today.hash ? "✓" : "✗";
+      const after = r["hash after"] === null ? "–" : (r["hash after"] === today["hash after"] ? "✓" : "✗");
+      return `<tr><td>${name}</td><td>${fmt(r.seconds, 1)}</td><td>${fmt(r.speed, 0)}</td><td>${fmt(r.bits, 4)}</td><td>${same}</td><td>${fmt(r.peak / 1e6, 1)}</td><td>${r["peak after"] === null ? "–" : fmt(r["peak after"] / 1e6, 1)}</td><td>${fmt(r.memories, 0)}</td><td>${fmt(r.reads, 0)}</td><td>${fmt(r.reading, 1)}</td><td>${fmt(r.writes, 0)}</td><td>${fmt(r.writing, 1)}</td><td>${r.sleep === null ? "–" : fmt(r.sleep * 1e3, 1)}</td><td>${r.wake === null ? "–" : fmt(r.wake * 1e3, 1)}</td><td>${fmt(r.after, 0)}</td><td>${after}</td></tr>`;
+    }).join("");
+    return `<div class="card"><strong>${pair}</strong><table><tr>${t.cols.map(c => `<th>${c}</th>`).join("")}</tr>${rows}</table></div>`;
+  }).join("");
+}
+document.getElementById("lang").onclick = () => { lang = lang === "en" ? "fr" : "en"; draw(); };
+draw();
+</script>
+</body>
+</html>

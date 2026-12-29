@@ -2,3 +2,4 @@
 
 pub mod peers;
 pub mod reading;
+pub mod stored;
