@@ -2,4 +2,5 @@
 
 pub mod peers;
 pub mod reading;
+pub mod sleeping;
 pub mod stored;

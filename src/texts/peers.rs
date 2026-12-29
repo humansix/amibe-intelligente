@@ -158,8 +158,10 @@ pub struct Peers {
 }
 
 impl Peers {
-    pub fn new(p: Asking, reader: Box<dyn Reader + Send>) -> Self {
+    pub fn new(p: Asking, mut reader: Box<dyn Reader + Send>) -> Self {
         let mut first = Peer::new(reader.copy());
+        // Kept to make newborns from, never read.
+        reader.sleeps();
         // The first peer is not young: no one was there before it to ask.
         first.age = p.trial + 1;
         Self {
@@ -286,6 +288,20 @@ impl Peers {
     /// the reading peer; or else, if the reading peer is surprised and not young, a new peer is born. Whether either
     /// happened.
     fn compares(&mut self, learns: bool) -> bool {
+        let changed = self.weighs(learns);
+        if !self.p.everyone {
+            // The peers asked will not be asked again for a while, nor the one that gave the text away.
+            let now = self.now;
+            for (i, peer) in self.peers.iter_mut().enumerate() {
+                if i != now {
+                    peer.reader.sleeps();
+                }
+            }
+        }
+        changed
+    }
+
+    fn weighs(&mut self, learns: bool) -> bool {
         let p = self.p;
         let now = self.now;
         self.since = 0;
@@ -450,7 +466,7 @@ impl Reader for Peers {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::texts::reading::{Counts, Way, course, letters};
+    use crate::texts::reading::{Counts, Way, asked, course, letters};
 
     /// Letters drawn at random among a few, so that the text can be learned only so far.
     fn drawn(among: &str, length: usize, seed: u64) -> Vec<u8> {
@@ -487,6 +503,59 @@ mod tests {
                 reader.reads(letter);
             }
         }
+    }
+
+    #[test]
+    fn peers_that_sleep_in_files_read_as_peers_in_ram() {
+        use crate::texts::reading::{READING, Reads};
+        use crate::texts::sleeping::Sleeps;
+        let dir = std::env::temp_dir().join(format!("peers-sleep-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for copies in [true, false] {
+            let p = Asking {
+                trial: 2_000,
+                confirm: 500,
+                taste: 200,
+                patience: 50,
+                copies,
+                ..ASKING
+            };
+            let mut ram = Peers::new(p, Box::new(Reads::new(READING)));
+            let mut files = Peers::new(p, Box::new(Sleeps::new(READING, &dir).unwrap()));
+            let one = letters(&"le petit chat dort sur le mur de la maison. ".repeat(180));
+            let two = letters(&"the quick brown dog jumps over the old wall. ".repeat(180));
+            let text: Vec<u8> = [&one[..], &two[..], &one[..3_000]].concat();
+            for (i, &letter) in text.iter().enumerate() {
+                assert_eq!(
+                    ram.expects().map(f32::to_bits),
+                    files.expects().map(f32::to_bits),
+                    "letter {i}, copies {copies}"
+                );
+                ram.learns(letter);
+                files.learns(letter);
+                assert_eq!(ram.work(), files.work());
+                if i % 5_000 == 0 {
+                    assert_eq!(
+                        asked(ram.copy().as_ref(), &text[..500]).to_bits(),
+                        asked(files.copy().as_ref(), &text[..500]).to_bits()
+                    );
+                }
+            }
+            assert_eq!(ram.peers(), files.peers());
+            // A copy is born and reads; a newborn learns beside the reading peer, sent each letter.
+            assert!(
+                ram.peers().0 > 1 || (!copies && ram.messages() > 1_000),
+                "copies {copies}"
+            );
+            assert_eq!(ram.messages(), files.messages());
+            assert_eq!(ram.holds(), files.holds());
+        }
+        assert_eq!(
+            std::fs::read_dir(&dir).unwrap().count(),
+            0,
+            "no file left behind"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
