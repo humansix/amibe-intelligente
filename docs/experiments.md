@@ -3688,7 +3688,7 @@ The four official pairs; each store read each pair once. *Vingt mille lieues sou
 |---|---|---|---|---|---|---|---|---|---|---|
 | Today | 4.9 | 74,018 | yes | 75.0 MB | 427.6 MB | | | 518 ms | 254 ms | 70,078 |
 | RAM | 4.6 | 77,592 | yes | 59.4 MB | | | | | | |
-| Mapped | 4.6 | 77,478 | yes | 58.0 MB | 60.9 MB | | | 40 ms | 4.6 ms | 75,635 |
+| Mapped | 4.6 | 77,478 | yes | 58.0 MB | 60.9 MB | | | 41 ms | 4.6 ms | 75,635 |
 | Plain 50% | 16.3 | 22,082 | yes | 38.5 MB | | 42,440 (3.5) | 43,131 (7.9) | | | |
 | Plain 25% | 84.6 | 4,255 | yes | 23.2 MB | | 289,293 (26.3) | 290,148 (53.1) | | | |
 | SQLite 25% | 23.8 | 15,130 | yes | 27.1 MB | | 289,293 (2.5) | 290,148 (16.5) | | | |
@@ -3699,19 +3699,19 @@ The three other pairs give nearly the same numbers: the body ends with 2,316 to 
 
 1. Every store gives the same odds as today, bit for bit, on the course; and Mapped after waking the same as today after waking.
 2. Mapped reads 0.996 to 1.001 times as many letters per second as RAM, and after waking 1.04 to 1.08 times as many as today after waking.
-3. Mapped wakes 35 to 62 times faster than today (4.2 to 7.1 ms against 249 to 260 ms), and sleeps 13 to 16 times faster (29 to 41 ms against 463 to 518 ms). Today's peak RAM with sleep is 5.7 times its peak while reading (426 to 429 MB against 75 to 76); Mapped's is 1.05 times.
+3. Mapped wakes 35 to 62 times faster than today (4.2 to 7.1 ms against 249 to 259 ms), and sleeps 13 to 16 times faster (29 to 41 ms against 463 to 518 ms). Today's peak RAM with sleep is 5.7 times its peak while reading (426 to 429 MB against 75 to 76); Mapped's is 1.05 times.
 4. Mapped's peak RAM while reading is 96 to 98% of RAM's.
 5. Records read per letter: 0.118 to 0.125 for Plain 50%, 0.80 to 0.83 for Plain 25% and SQLite 25%; written: 1.6% and 0.3% more than read.
 6. Against RAM, Plain 50% reads 3.5 to 3.8 times slower, Plain 25% 18 to 19 times slower, SQLite 25% 5.0 to 5.2 times slower.
-7. Peak RAM while reading: Plain 50% 65 to 66% of RAM's, Plain 25% 39 to 40%.
+7. Peak RAM while reading: Plain 50% 65% of RAM's, Plain 25% 39 to 40%.
 
-The closest: in prediction 3, Mapped woke only 35 times faster than today in one pair (7.1 ms, for at least 20 times).
+The closest: in prediction 7, Plain 50% held 65.5% of RAM's peak in one pair (*L'île mystérieuse*, then *The Phoenix and the Carpet*, for at most 70%); in prediction 4, Mapped held 96.4% of RAM's in the same pair (for at least 90%).
 
 What this shows:
 
-- **The links of a reader can be kept outside its own RAM without changing anything it foresees or learns**: in every store, every number is the same, bit for bit, also after sleeping in a file and waking.
-- **A file mapped in memory reads as fast as RAM, and sleeps and wakes far faster than saving as text**: 4 to 7 ms to wake instead of a quarter of a second, and no burst of RAM when it sleeps (today's text of the whole body takes 350 MB more for an instant). A sleeping reader is then a file on disk, which holds no RAM at all.
-- **Holding only a part of the links in RAM costs time, and costs it in writing**: with 59% of the records in RAM, a record is read about once every 8 letters and the reader is 3.5 times slower; with 29%, about 4 records are read every 5 letters and it is 18 times slower. About half to two thirds of the time goes into writing back records that were learned on. SQLite with the same room is faster than the plain file only because it reads and writes through the system's cache, which this measure does not count as RAM.
+- **The links of a reader can be kept outside its own RAM without changing anything it foresees or learns**: in every store, every number is the same, bit for bit; and, for the mapped file, also after sleeping in it and waking.
+- **A file mapped in memory reads as fast as RAM, and sleeps and wakes far faster than saving as text**: 4 to 7 ms to wake instead of a quarter of a second, and no burst of RAM when it sleeps and wakes (today's text of the whole body takes 350 MB more for an instant). Its wake reads only the small file of contexts and maps the records, which then come in as they are touched; today's reads the whole body back at once. A sleeping reader is then two files on disk, and needs no RAM of its own.
+- **Holding only a part of the links in RAM costs time, and costs it in writing**: with 59% of the records in RAM, a record is read about once every 8 letters and the reader is 3.5 times slower; with about 30%, about 4 records are read every 5 letters and it is 18 times slower. About half to two thirds of the time goes into writing back records that were learned on. SQLite with the same room is faster than the plain file, most likely because it reads and writes through the system's cache and groups its writes, which this measure does not count as RAM.
 - **The store itself costs nothing**: the reader on a store in RAM is 3 to 5% faster than today and holds a fifth less RAM, as the system rounds up the many small rows of today's body.
 
 What does not go as hoped:
@@ -3721,7 +3721,7 @@ What does not go as hoped:
 ### What this does not show
 
 - That the mapped file reads as fast when memory is short: the machine has 48 GB, and the system kept the whole file in RAM. On a machine with little memory, it would read the disk as the plain file does.
-- That it holds cold: the system's cache of the disk could not be emptied, so the mapped file and SQLite were read warm, and waking read the file from the system's cache.
+- That it holds cold: the system's cache of the disk could not be emptied, so the mapped file and SQLite were read warm, and the records touched after waking came from the system's cache.
 - That other readers gain as much: only the body was put on a store. Counts are small enough to stay in RAM.
 - Anything about the times beyond this machine and this disk: each pair was run once.
 
