@@ -434,7 +434,7 @@ pub struct Logged {
     pub cleaned: u64,
     pub cleanings: u64,
     pub cleaning: Duration,
-    /// While flushing, a record in RAM whose segment is freed is written again at once, instead of being marked as
+    /// While flushing, a record in RAM whose segment is freed waits to be written with the flush, instead of being marked as
     /// changed: else the flush could find it changed again, and not end.
     flushing: bool,
 }

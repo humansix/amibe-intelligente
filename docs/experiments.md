@@ -3750,8 +3750,8 @@ In [experiment 34](#34-can-a-body-that-reads-keep-its-memory-on-disk-and-read-as
 - The records are in a file read and written past the system's cache, as in Plain, and the most recently used are kept in RAM.
 - A record pushed out that has changed is not written at its place. It waits with others, and 32 of them (715 KB) are written together, one after the other, in a free segment of the file; its old place is then dead.
 - When no segment is free and the file holds twice the records alive, the segment with fewest records alive is read whole, and those records are written again with the next batches. These segment reads are counted apart from the records read.
-- The room counts the records waiting: of 688 records (a quarter), 656 are the cache. For an instant, while a segment is freed, up to 15 more may wait.
-- Where each record is, is kept only in RAM: the file cannot be opened again by another process. The journal can be flushed, but here it never sleeps.
+- The room counts the records waiting: of 688 records (a quarter), 656 are the cache. For an instant, while a segment is freed, up to 15 more may wait (corrected after the run, from "about 10").
+- Where each record is, is kept only in RAM: the file cannot be opened again by another process. The journal can be flushed, but here it never sleeps. (A sentence saying that its file then grows instead of freeing segments was removed after the run, when the flush was changed.)
 
 | Store | What it is |
 |---|---|
@@ -3808,7 +3808,7 @@ For each of the 4 official pairs:
 5. At both rooms: *most asked, never forgotten* reads at least 1.5 times as many records per letter as *used longest ago*; *frequent letters kept* reads at least 0.85 times as many, so it saves at most 15%; *side by side* reads at least 10 times as many bytes.
 6. *Knowing the future* reads at least 0.25 records per letter at 25%, and at least 0.7 at 10%.
 7. The aim is not met: the journal 25% is at least 4 times slower than RAM.
-8. The journal's peak RAM while reading is at most 1.3 times Plain's with the same room. As a check of the code, which caps it when the journal is not flushed, its file is at most 2.1 times the records it holds.
+8. The journal's peak RAM while reading is at most 1.3 times Plain's with the same room. As a check of the code, which caps it, its file is at most 2.1 times the records it holds.
 
 ### Results
 
