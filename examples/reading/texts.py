@@ -1,6 +1,6 @@
 """Downloads the books of experiment 32 from Project Gutenberg and cleans them into target/texts.
 
-    python3 examples/reading/texts.py
+    python3 examples/reading/texts.py [book numbers]
 
 All are in the public domain: their authors died between 1874 and 1930. What Project Gutenberg adds at the start and
 at the end is cut, with a few thousand letters of front and back matter. Letters are made lower-case; accents are kept;
@@ -9,6 +9,7 @@ at the end is cut, with a few thousand letters of front and back matter. Letters
 
 import os
 import re
+import sys
 import urllib.request
 
 BOOKS = {
@@ -17,6 +18,15 @@ BOOKS = {
     "12993": "Comtesse de Ségur, Un bon petit diable",
     "2852": "Arthur Conan Doyle, The Hound of the Baskervilles",
     "1874": "E. Nesbit, The Railway Children",
+    # Rehearsal: a reviewer tried rivals on these, and the predictions were written after a run on them.
+    "799": "Jules Verne, De la Terre à la Lune",
+    "5126": "Jules Verne, Robur le conquérant",
+    "15059": "Comtesse de Ségur, Les petites filles modèles",
+    "12783": "Comtesse de Ségur, Les mémoires d'un âne",
+    "2097": "Arthur Conan Doyle, The Sign of the Four",
+    "3289": "Arthur Conan Doyle, The Valley of Fear",
+    "479": "Frances Hodgson Burnett, Little Lord Fauntleroy",
+    "778": "E. Nesbit, Five Children and It",
     # Official: read only once the predictions were written.
     "800": "Jules Verne, Le tour du monde en quatre-vingts jours",
     "4548": "Jules Verne, Cinq semaines en ballon",
@@ -50,12 +60,15 @@ def clean(text):
 
 def main():
     os.makedirs("target/texts", exist_ok=True)
-    for number, title in BOOKS.items():
+    wanted = sys.argv[1:] or list(BOOKS)
+    for number in wanted:
+        title = BOOKS[number]
         url = f"https://www.gutenberg.org/cache/epub/{number}/pg{number}.txt"
         request = urllib.request.Request(url, headers={"User-Agent": "text-fetch/1.0"})
         text = urllib.request.urlopen(request, timeout=120).read().decode("utf-8", "replace")
         cleaned = clean(text)
-        assert not re.search(r"gutenberg|http|www|produced by", cleaned), number
+        assert not re.search(r"gutenberg|http|www\.", cleaned), number
+        assert "produced by" not in cleaned[:3000], number
         with open(f"target/texts/{number}.txt", "w", encoding="utf-8") as f:
             f.write(cleaned)
         print(f"{number:>6} {len(cleaned):>8} letters  {title}")

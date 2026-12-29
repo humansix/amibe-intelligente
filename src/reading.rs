@@ -2,7 +2,8 @@
 //!
 //! The body keeps memories of the contexts it meets, as the one of [`crate::physics`] does of what it smells. Each
 //! memory belongs to one letter, the last one read, and has links from what it reads to each letter that may come.
-//! Each of these corrects its links by its own error. Its rival counts what came after each context.
+//! Each of these corrects its links by its own error. Its rivals count what came after each context, or are a small
+//! network. Any of them may sort texts: keep a reader for each kind of text it finds, from how often letters come.
 
 use std::collections::HashMap;
 
@@ -72,16 +73,6 @@ pub struct Reading {
     pub asks: usize,
     /// How much the letter before the one before is felt, and for how much it counts in a context.
     pub earlier: f32,
-    /// How many sets of memories it may keep, one for each kind of text it finds by itself. With one, it never
-    /// sorts texts.
-    pub kinds: usize,
-    /// Weight of a letter in how often each letter came lately: what a kind of text is known by.
-    pub lately: f32,
-    /// How far, adding the differences of all letters, what came lately may be from a kind to belong to it.
-    pub apart: f32,
-    /// Letters in a row unlike all known kinds before a new one may be made. It is made only once what came lately
-    /// has settled: when it has moved by less than half of `apart` in that many letters.
-    pub patience: u32,
 }
 
 /// The best of those tried on practice texts.
@@ -92,20 +83,6 @@ pub const READING: Reading = Reading {
     most: 64,
     asks: 3,
     earlier: 1.0,
-    kinds: 1,
-    lately: 0.001,
-    apart: 0.2,
-    patience: 300,
-};
-
-/// Share of the gap that a kind of text closes at each letter, between how often letters come in it and what came
-/// lately, while the body takes the text for this kind, once the kind is no longer young.
-const FOLLOWS: f32 = 1e-4;
-
-/// The same, but it keeps a set of memories for each kind of text it finds.
-pub const SORTING: Reading = Reading {
-    kinds: 4,
-    ..READING
 };
 
 /// What it reads, from which it learns: the two letters before the last one, and what fades of those before.
@@ -119,31 +96,12 @@ struct Memory {
     links: Vec<Vec<f32>>,
 }
 
-/// A kind of text, and what the body knows of it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-struct Kind {
-    /// How often each letter came in it.
-    often: Vec<f32>,
-    /// Letters read while the body took the text for this kind.
-    #[serde(default)]
-    read: u64,
-    /// By last letter.
-    memories: Vec<Vec<Memory>>,
-}
-
 /// A body that reads.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Reads {
     p: Reading,
-    kinds: Vec<Kind>,
-    /// The one it takes this text for.
-    now: usize,
-    /// How often each letter came lately, and for how many letters in a row it was like no kind it knows.
-    lately: Vec<f32>,
-    strange: u32,
-    /// What came lately, `patience` letters ago, while it was like no kind.
-    settling: Vec<f32>,
-    age: u64,
+    /// By last letter.
+    memories: Vec<Vec<Memory>>,
     last: u8,
     before: u8,
     earlier: u8,
@@ -154,16 +112,7 @@ impl Reads {
     pub fn new(p: Reading) -> Self {
         Self {
             p,
-            kinds: vec![Kind {
-                often: vec![0.0; LETTERS],
-                read: 0,
-                memories: vec![Vec::new(); LETTERS],
-            }],
-            now: 0,
-            lately: vec![0.0; LETTERS],
-            strange: 0,
-            settling: vec![0.0; LETTERS],
-            age: 0,
+            memories: vec![Vec::new(); LETTERS],
             last: 26,
             before: 26,
             earlier: 26,
@@ -171,84 +120,8 @@ impl Reads {
         }
     }
 
-    /// In all kinds.
     pub fn memories(&self) -> usize {
-        let kinds = self.kinds.iter();
-        kinds
-            .map(|kind| kind.memories.iter().map(Vec::len).sum::<usize>())
-            .sum()
-    }
-
-    /// Kinds of text it knows, and the one it takes this text for.
-    pub fn kinds(&self) -> (usize, usize) {
-        (self.kinds.len(), self.now)
-    }
-
-    /// How often letters came lately is known only after this many.
-    fn warm(&self) -> u64 {
-        (3.0 / self.p.lately) as u64
-    }
-
-    /// Finds which kind of text this is. If it learns, it may make a new kind, which starts from what it knows of
-    /// the one it took the text for until then.
-    fn sorts(&mut self, letter: u8, learns: bool) {
-        let p = self.p;
-        for (place, often) in self.lately.iter_mut().enumerate() {
-            *often *= 1.0 - p.lately;
-            if place == letter as usize {
-                *often += p.lately;
-            }
-        }
-        self.age += 1;
-        if p.kinds < 2 || self.age < self.warm() {
-            return;
-        }
-        if self.age == self.warm() {
-            self.kinds[0].often = self.lately.clone();
-        }
-        let far =
-            |a: &[f32], b: &[f32]| -> f32 { a.iter().zip(b).map(|(a, b)| (a - b).abs()).sum() };
-        let (nearest, gap) = self
-            .kinds
-            .iter()
-            .map(|kind| far(&kind.often, &self.lately))
-            .enumerate()
-            .min_by(|a, b| a.1.total_cmp(&b.1))
-            .expect("one kind at least");
-        if gap <= p.apart {
-            self.now = nearest;
-            self.strange = 0;
-            // A kind follows what its texts are like: fast while it is young, as what came lately may still be
-            // settling, then slowly.
-            let young = self.warm();
-            let kind = &mut self.kinds[nearest];
-            let follows = if kind.read < young {
-                3.0 * p.lately
-            } else {
-                FOLLOWS
-            };
-            kind.read += 1;
-            for (often, lately) in kind.often.iter_mut().zip(&self.lately) {
-                *often += follows * (lately - *often);
-            }
-            return;
-        }
-        self.strange += 1;
-        if self.strange % p.patience != 1 % p.patience {
-            return;
-        }
-        let settled = self.strange > 1 && far(&self.settling, &self.lately) < p.apart / 2.0;
-        self.settling = self.lately.clone();
-        if learns && settled && self.kinds.len() < p.kinds {
-            let memories = self.kinds[self.now].memories.clone();
-            self.kinds.push(Kind {
-                often: self.lately.clone(),
-                read: 0,
-                memories,
-            });
-            self.now = self.kinds.len() - 1;
-            self.strange = 0;
-        }
+        self.memories.iter().map(Vec::len).sum()
     }
 
     fn inputs(&self) -> [f32; INPUTS] {
@@ -262,7 +135,7 @@ impl Reads {
 
     /// The nearest memories of the last letter, and their share in the answer.
     fn nearest(&self, inputs: &[f32; INPUTS]) -> Vec<(usize, f32, f32)> {
-        let mine = &self.kinds[self.now].memories[self.last as usize];
+        let mine = &self.memories[self.last as usize];
         let mut best: Vec<(usize, f32, f32)> = Vec::with_capacity(self.p.asks + 1);
         for (one, memory) in mine.iter().enumerate() {
             let far: f32 = memory
@@ -287,7 +160,7 @@ impl Reads {
     }
 
     fn odds(&self, asked: &[(usize, f32, f32)], inputs: &[f32; INPUTS]) -> Odds {
-        let mine = &self.kinds[self.now].memories[self.last as usize];
+        let mine = &self.memories[self.last as usize];
         let mut sway = [0.0; LETTERS];
         for &(one, _, share) in asked {
             for (sway, links) in sway.iter_mut().zip(&mine[one].links) {
@@ -300,8 +173,7 @@ impl Reads {
         odds.map(|odds| odds / all)
     }
 
-    fn moves_on(&mut self, letter: u8, learns: bool) {
-        self.sorts(letter, learns);
+    fn moves_on(&mut self, letter: u8) {
         for (place, trace) in self.trace.iter_mut().enumerate() {
             *trace *= self.p.fades;
             if place == self.earlier as usize {
@@ -323,7 +195,7 @@ impl Reader for Reads {
     fn learns(&mut self, letter: u8) {
         let inputs = self.inputs();
         let mut asked = self.nearest(&inputs);
-        let mine = &mut self.kinds[self.now].memories[self.last as usize];
+        let mine = &mut self.memories[self.last as usize];
         if asked.first().is_none_or(|one| one.1 > self.p.near) && mine.len() < self.p.most {
             // Starts from what the nearest one knows.
             let links = asked
@@ -339,7 +211,7 @@ impl Reader for Reads {
         }
         let odds = self.odds(&asked, &inputs);
         let strength: f32 = inputs.iter().map(|one| one * one).sum();
-        let mine = &mut self.kinds[self.now].memories[self.last as usize];
+        let mine = &mut self.memories[self.last as usize];
         for &(one, _, share) in &asked {
             for (to, links) in mine[one].links.iter_mut().enumerate() {
                 let error = f32::from(to == letter as usize) - odds[to];
@@ -349,30 +221,209 @@ impl Reader for Reads {
                 }
             }
         }
-        self.moves_on(letter, true);
+        self.moves_on(letter);
     }
 
     fn reads(&mut self, letter: u8) {
-        self.moves_on(letter, false);
+        self.moves_on(letter);
     }
 
     fn holds(&self) -> usize {
-        self.memories() * (LETTERS * INPUTS + INPUTS) + self.kinds.len() * LETTERS
+        self.memories() * (LETTERS * INPUTS + INPUTS)
     }
 
     fn copy(&self) -> Box<dyn Reader + Send> {
         Box::new(self.clone())
     }
 
-    fn sorted(&self) -> usize {
-        self.kinds.len()
+    fn work(&self) -> usize {
+        let mine = self.memories[self.last as usize].len();
+        let asked = self.p.asks.min(mine);
+        // To find the memories, then to expect, then to learn.
+        mine * INPUTS + 2 * asked * LETTERS * INPUTS
+    }
+}
+
+/// How a reader finds by itself which kind of text it reads, from how often each letter came lately.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Sorting {
+    /// Kinds of text it may keep apart, at most.
+    pub kinds: usize,
+    /// Weight of a letter in how often each letter came lately.
+    pub lately: f32,
+    /// How far, adding the differences of all letters, what came lately may be from a kind to belong to it.
+    pub apart: f32,
+    /// Letters in a row unlike all known kinds before a new one is made.
+    pub patience: u32,
+    /// A new kind starts from a copy of the reader it was using; otherwise, from a newborn.
+    pub copies: bool,
+}
+
+/// Set from how far apart the letters of the practice texts are.
+pub const SORTING: Sorting = Sorting {
+    kinds: 4,
+    lately: 0.001,
+    apart: 0.2,
+    patience: 300,
+    copies: true,
+};
+
+/// Share of the gap that a kind of text closes at each letter, between how often letters come in it and what came
+/// lately, while the reader takes the text for this kind, once the kind is no longer young.
+const FOLLOWS: f32 = 1e-4;
+
+/// Any reader, with a reader of its own for each kind of text it finds. Only the one of the kind it takes the text
+/// for expects and learns; the others read along, so that they know the last letters when their kind comes back.
+pub struct Sorts {
+    p: Sorting,
+    readers: Vec<Box<dyn Reader + Send>>,
+    /// How often each letter came in each kind, and letters read while the text was taken for it.
+    often: Vec<Vec<f32>>,
+    read: Vec<u64>,
+    /// The kind it takes this text for.
+    now: usize,
+    lately: Vec<f32>,
+    /// Letters in a row unlike all kinds it knows.
+    strange: u32,
+    age: u64,
+    newborn: Box<dyn Reader + Send>,
+}
+
+impl Sorts {
+    pub fn new(p: Sorting, reader: Box<dyn Reader + Send>) -> Self {
+        Self {
+            p,
+            newborn: reader.copy(),
+            readers: vec![reader],
+            often: vec![vec![0.0; LETTERS]],
+            read: vec![0],
+            now: 0,
+            lately: vec![0.0; LETTERS],
+            strange: 0,
+            age: 0,
+        }
+    }
+
+    /// Kinds of text it knows, and the one it takes this text for.
+    pub fn kinds(&self) -> (usize, usize) {
+        (self.readers.len(), self.now)
+    }
+
+    /// How often letters came lately is known only after this many.
+    fn warm(&self) -> u64 {
+        (3.0 / self.p.lately) as u64
+    }
+
+    /// Finds which kind of text this is. If it learns, it may make a new kind.
+    fn sorts(&mut self, letter: u8, learns: bool) {
+        let p = self.p;
+        for (place, often) in self.lately.iter_mut().enumerate() {
+            *often *= 1.0 - p.lately;
+            if place == letter as usize {
+                *often += p.lately;
+            }
+        }
+        self.age += 1;
+        if p.kinds < 2 || self.age < self.warm() {
+            return;
+        }
+        if self.age == self.warm() {
+            self.often[0] = self.lately.clone();
+        }
+        let (nearest, gap) = self
+            .often
+            .iter()
+            .map(|often| {
+                often
+                    .iter()
+                    .zip(&self.lately)
+                    .map(|(a, b)| (a - b).abs())
+                    .sum::<f32>()
+            })
+            .enumerate()
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .expect("one kind at least");
+        if gap <= p.apart {
+            self.now = nearest;
+            self.strange = 0;
+            // A kind follows what its texts are like: fast while it is young, as what came lately may still be
+            // moving, then slowly.
+            let follows = if self.read[nearest] < self.warm() {
+                3.0 * p.lately
+            } else {
+                FOLLOWS
+            };
+            self.read[nearest] += 1;
+            for (often, lately) in self.often[nearest].iter_mut().zip(&self.lately) {
+                *often += follows * (lately - *often);
+            }
+            return;
+        }
+        self.strange += 1;
+        if learns && self.strange > p.patience && self.readers.len() < p.kinds {
+            let reader = if p.copies {
+                self.readers[self.now].copy()
+            } else {
+                self.newborn.copy()
+            };
+            self.readers.push(reader);
+            self.often.push(self.lately.clone());
+            self.read.push(0);
+            self.now = self.readers.len() - 1;
+            self.strange = 0;
+        }
+    }
+}
+
+impl Reader for Sorts {
+    fn expects(&mut self) -> Odds {
+        self.readers[self.now].expects()
+    }
+
+    fn learns(&mut self, letter: u8) {
+        for (kind, reader) in self.readers.iter_mut().enumerate() {
+            if kind == self.now {
+                reader.learns(letter);
+            } else {
+                reader.reads(letter);
+            }
+        }
+        self.sorts(letter, true);
+    }
+
+    fn reads(&mut self, letter: u8) {
+        self.readers
+            .iter_mut()
+            .for_each(|reader| reader.reads(letter));
+        self.sorts(letter, false);
+    }
+
+    fn holds(&self) -> usize {
+        let readers: usize = self.readers.iter().map(|reader| reader.holds()).sum();
+        readers + self.often.len() * LETTERS
+    }
+
+    fn copy(&self) -> Box<dyn Reader + Send> {
+        Box::new(Sorts {
+            p: self.p,
+            readers: self.readers.iter().map(|reader| reader.copy()).collect(),
+            often: self.often.clone(),
+            read: self.read.clone(),
+            now: self.now,
+            lately: self.lately.clone(),
+            strange: self.strange,
+            age: self.age,
+            newborn: self.newborn.copy(),
+        })
     }
 
     fn work(&self) -> usize {
-        let mine = self.kinds[self.now].memories[self.last as usize].len();
-        let asked = self.p.asks.min(mine);
-        // To find the kind of text and the memories, then to expect and to learn.
-        self.kinds.len() * LETTERS + mine * INPUTS + 2 * asked * LETTERS * INPUTS
+        // How often letters came lately, how far it is from each kind, then the reader of this kind.
+        LETTERS + self.often.len() * LETTERS + self.readers[self.now].work()
+    }
+
+    fn sorted(&self) -> usize {
+        self.readers.len()
     }
 }
 
@@ -470,7 +521,9 @@ impl Reader for Counts {
     }
 
     fn work(&self) -> usize {
-        2 * (self.order + 1) * LETTERS
+        // To mix the odds of each context, then to count; and to add the counts, if they may be halved.
+        let lengths = self.order + 1;
+        lengths * LETTERS + lengths + self.most.map_or(0, |_| lengths * LETTERS)
     }
 }
 
@@ -485,6 +538,12 @@ pub struct Network {
     biases: Vec<f32>,
     out: Vec<Vec<f32>>,
     past: Vec<u8>,
+    /// If more than none, it keeps this many moments drawn evenly from all it learned, and learns one of them again
+    /// at each letter: the usual way to keep a network from forgetting.
+    replay: usize,
+    kept: Vec<(Vec<usize>, u8)>,
+    learned: u64,
+    dice: u64,
 }
 
 impl Network {
@@ -505,7 +564,26 @@ impl Network {
                 .map(|_| drawn(units + 1, 1.0 / (units as f32).sqrt()))
                 .collect(),
             past: vec![26; sees],
+            replay: 0,
+            kept: Vec::new(),
+            learned: 0,
+            dice: seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1,
         }
+    }
+
+    /// The same, which also learns again moments kept from all it learned.
+    pub fn replaying(self, kept: usize) -> Self {
+        Self {
+            replay: kept,
+            ..self
+        }
+    }
+
+    fn draw(&mut self, below: u64) -> u64 {
+        self.dice ^= self.dice << 13;
+        self.dice ^= self.dice >> 7;
+        self.dice ^= self.dice << 17;
+        self.dice % below
     }
 
     /// Where the letters seen fall among the inputs.
@@ -517,8 +595,7 @@ impl Network {
             .collect()
     }
 
-    fn forward(&self) -> (Vec<f32>, Odds) {
-        let seen = self.seen();
+    fn forward(&self, seen: &[usize]) -> (Vec<f32>, Odds) {
         let units: Vec<f32> = self
             .hidden
             .iter()
@@ -548,12 +625,59 @@ impl Network {
 
 impl Reader for Network {
     fn expects(&mut self) -> Odds {
-        self.forward().1
+        self.forward(&self.seen()).1
     }
 
     fn learns(&mut self, letter: u8) {
         let seen = self.seen();
-        let (units, odds) = self.forward();
+        self.learns_from(&seen, letter);
+        if self.replay > 0 {
+            if !self.kept.is_empty() {
+                let at = self.draw(self.kept.len() as u64) as usize;
+                let (seen, letter) = self.kept[at].clone();
+                self.learns_from(&seen, letter);
+            }
+            // Each moment learned has the same chance to be kept.
+            self.learned += 1;
+            if self.kept.len() < self.replay {
+                self.kept.push((seen, letter));
+            } else {
+                let at = self.draw(self.learned) as usize;
+                if at < self.replay {
+                    self.kept[at] = (seen, letter);
+                }
+            }
+        }
+        self.moves_on(letter);
+    }
+
+    fn reads(&mut self, letter: u8) {
+        self.moves_on(letter);
+    }
+
+    fn holds(&self) -> usize {
+        let links =
+            self.hidden.len() * (self.sees * LETTERS + 1) + LETTERS * (self.hidden.len() + 1);
+        links + self.kept.len() * (self.sees + 1)
+    }
+
+    fn copy(&self) -> Box<dyn Reader + Send> {
+        Box::new(self.clone())
+    }
+
+    fn work(&self) -> usize {
+        // Forward: a sum for each unit and letter seen, then a product for each letter and unit. Back: the error of
+        // each unit, then the change of each link used. Twice, if it learns a kept moment again.
+        let units = self.hidden.len();
+        let once =
+            units * self.sees + LETTERS * (units + 1) + 2 * LETTERS * units + units * self.sees;
+        once * if self.replay > 0 { 2 } else { 1 }
+    }
+}
+
+impl Network {
+    fn learns_from(&mut self, seen: &[usize], letter: u8) {
+        let (units, odds) = self.forward(seen);
         let errors: Vec<f32> = (0..LETTERS)
             .map(|to| f32::from(to == letter as usize) - odds[to])
             .collect();
@@ -575,29 +699,100 @@ impl Reader for Network {
             links[units.len()] += self.rate * error;
         }
         for ((links, bias), back) in self.hidden.iter_mut().zip(&mut self.biases).zip(&back) {
-            for &i in &seen {
+            for &i in seen {
                 links[i] += self.rate * back;
             }
             *bias += self.rate * back;
         }
-        self.moves_on(letter);
     }
+}
 
-    fn reads(&mut self, letter: u8) {
-        self.moves_on(letter);
+/// What happens to a reader when the second text comes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Way {
+    GoesOn,
+    /// Starts afresh, as a newborn would.
+    Newborn,
+    /// Stops learning.
+    Stops,
+    /// Is told: a newborn of the same kind reads the second text, and the first one comes back with the first text.
+    Told,
+}
+
+/// How a reader did on a course: a first text, a second, then the first again.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Course {
+    /// Bits per letter, by block, all along.
+    pub curve: Vec<f32>,
+    /// Bits per letter on a part of the first text it never learns, asked on a copy that learns nothing: at the end
+    /// of the first text, and at the end of the second.
+    pub kept: [f32; 2],
+    /// Numbers held at the end of the first text and of the second, by all its readers.
+    pub holds: [usize; 2],
+    /// Products per letter, on average, in each of the three parts.
+    pub work: [f64; 3],
+    /// Kinds of text found by the end.
+    pub sorted: usize,
+}
+
+/// Bits per letter of a copy of this reader, which only reads.
+pub fn asked(reader: &dyn Reader, text: &[u8]) -> f32 {
+    let mut copy = reader.copy();
+    let mut all = 0.0;
+    for &letter in text {
+        all += bits(&copy.expects(), letter);
+        copy.reads(letter);
     }
+    all / text.len() as f32
+}
 
-    fn holds(&self) -> usize {
-        self.hidden.len() * (self.sees * LETTERS + 1) + LETTERS * (self.hidden.len() + 1)
+/// Reads the three parts, each letter scored before it is learned.
+pub fn course(
+    make: &dyn Fn() -> Box<dyn Reader + Send>,
+    way: Way,
+    parts: [&[u8]; 3],
+    held: &[u8],
+    block: usize,
+) -> Course {
+    let mut reader = make();
+    let mut other: Option<Box<dyn Reader + Send>> = None;
+    let mut curve = Vec::new();
+    let (mut work, mut kept, mut holds) = ([0.0; 3], [0.0; 2], [0; 2]);
+    for (part, text) in parts.iter().enumerate() {
+        match (part, way) {
+            (1, Way::Newborn) => reader = make(),
+            (1, Way::Told) => other = Some(std::mem::replace(&mut reader, make())),
+            (2, Way::Told) => reader = other.take().expect("the first one"),
+            _ => {}
+        }
+        let learns = !(way == Way::Stops && part > 0);
+        let mut sum = 0.0;
+        for (i, &letter) in text.iter().enumerate() {
+            work[part] += reader.work() as f64;
+            sum += bits(&reader.expects(), letter);
+            if learns {
+                reader.learns(letter);
+            } else {
+                reader.reads(letter);
+            }
+            if (i + 1) % block == 0 {
+                curve.push(sum / block as f32);
+                sum = 0.0;
+            }
+        }
+        work[part] /= text.len() as f64;
+        if part < 2 {
+            let first = other.as_deref().unwrap_or(reader.as_ref());
+            kept[part] = asked(first, held);
+            holds[part] = reader.holds() + other.as_ref().map_or(0, |o| o.holds());
+        }
     }
-
-    fn copy(&self) -> Box<dyn Reader + Send> {
-        Box::new(self.clone())
-    }
-
-    fn work(&self) -> usize {
-        // Forward twice, then back.
-        3 * self.hidden.len() * (self.sees + 2 * LETTERS)
+    Course {
+        curve,
+        kept,
+        holds,
+        work,
+        sorted: reader.sorted(),
     }
 }
 
@@ -605,7 +800,7 @@ impl Reader for Network {
 mod tests {
     use super::*;
 
-    fn read(reader: &mut impl Reader, text: &[u8], learns: bool) -> f32 {
+    fn read(reader: &mut (impl Reader + ?Sized), text: &[u8], learns: bool) -> f32 {
         let mut all = 0.0;
         for &letter in text {
             all += bits(&reader.expects(), letter);
@@ -665,12 +860,15 @@ mod tests {
     fn memories_belong_to_a_letter_and_are_bounded() {
         let mut body = Reads::new(Reading { most: 2, ..READING });
         read(&mut body, &repeated(50), true);
-        let memories = &body.kinds[0].memories;
-        assert!(memories.iter().all(|mine| mine.len() <= 2));
-        assert_eq!(memories[letters("z")[0] as usize].len(), 0);
+        assert!(body.memories.iter().all(|mine| mine.len() <= 2));
+        assert_eq!(body.memories[letters("z")[0] as usize].len(), 0);
+        assert_eq!(body.holds(), body.memories() * (LETTERS + 1) * INPUTS);
+        // Finding the memories is counted, then expecting and learning with the nearest.
+        body.reads(letters("e")[0]);
+        let mine = body.memories[body.last as usize].len();
         assert_eq!(
-            body.holds(),
-            body.memories() * (LETTERS + 1) * INPUTS + LETTERS
+            body.work(),
+            mine * INPUTS + 2 * mine.min(3) * LETTERS * INPUTS
         );
     }
 
@@ -709,46 +907,265 @@ mod tests {
         }
     }
 
+    fn other() -> Vec<u8> {
+        letters(&"wxyz kkk wqy. ".repeat(500))
+    }
+
     #[test]
-    fn a_body_finds_a_new_kind_of_text_and_the_old_one_again() {
-        let mut body = Reads::new(SORTING);
-        let (one, other) = (repeated(200), letters(&"wxyz kkk wqy. ".repeat(500)));
-        read(&mut body, &one, true);
-        assert_eq!(body.kinds(), (1, 0));
-        let before = body.kinds[0].clone();
-        read(&mut body, &other, true);
-        assert_eq!(body.kinds(), (2, 1));
-        let made = body.kinds[1].clone();
-        read(&mut body, &one, false);
-        assert_eq!(body.kinds(), (2, 0));
-        // The second kind started from what it knew of the first, then learned on its own.
-        assert!(made.memories[26].len() >= before.memories[26].len());
-        // One that only reads never makes a kind.
-        let mut idle = Reads::new(SORTING);
-        read(&mut idle, &one, true);
-        read(&mut idle, &other, false);
+    fn a_reader_that_sorts_finds_a_new_kind_of_text_and_the_old_one_again() {
+        for copies in [true, false] {
+            let p = Sorting { copies, ..SORTING };
+            let mut sorts = Sorts::new(p, Box::new(Reads::new(READING)));
+            read(&mut sorts, &repeated(200), true);
+            assert_eq!(sorts.kinds(), (1, 0));
+            let text = other();
+            let mut at = 0;
+            while sorts.kinds().0 < 2 {
+                sorts.learns(text[at]);
+                at += 1;
+            }
+            let known = read(sorts.readers[0].copy().as_mut(), &repeated(5), false);
+            let holds = sorts.readers[0].holds();
+            read(&mut sorts, &text[at..], true);
+            assert_eq!(sorts.kinds(), (2, 1));
+            // Once the new kind is made, the first reader only reads the other text: it learns nothing more of it.
+            let first = sorts.readers[0].copy();
+            assert_eq!(first.holds(), holds);
+            let mut first = first;
+            assert!((read(first.as_mut(), &repeated(5), false) - known).abs() < 0.05);
+            read(&mut sorts, &repeated(100), false);
+            assert_eq!(sorts.kinds(), (2, 0));
+        }
+    }
+
+    #[test]
+    fn a_new_kind_starts_from_a_copy_or_from_a_newborn() {
+        let unknown = (LETTERS as f32).log2();
+        for copies in [true, false] {
+            let mut sorts = Sorts::new(
+                Sorting { copies, ..SORTING },
+                Box::new(Counts::new(3, 0.7, None, None)),
+            );
+            read(&mut sorts, &repeated(200), true);
+            // The new kind is made while its letters were still like the old text's for a while: stop just then.
+            let text = other();
+            let mut at = 0;
+            while sorts.kinds().0 < 2 {
+                sorts.learns(text[at]);
+                at += 1;
+            }
+            assert!(at > SORTING.patience as usize && at < 3000, "{at}");
+            let made = read(sorts.readers[1].copy().as_mut(), &repeated(5), false);
+            if copies {
+                assert!(made < 0.5, "{made}");
+            } else {
+                assert!((made - unknown).abs() < 0.1, "{made}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_reader_that_only_reads_or_may_keep_one_kind_never_makes_one() {
+        let mut idle = Sorts::new(SORTING, Box::new(Reads::new(READING)));
+        read(&mut idle, &repeated(200), true);
+        read(&mut idle, &other(), false);
         assert_eq!(idle.kinds().0, 1);
-        let _ = before;
+        let p = Sorting {
+            kinds: 1,
+            ..SORTING
+        };
+        let mut one = Sorts::new(p, Box::new(Reads::new(READING)));
+        read(&mut one, &repeated(200), true);
+        read(&mut one, &other(), true);
+        assert_eq!(one.kinds(), (1, 0));
     }
 
     #[test]
-    fn one_kind_only_never_sorts() {
-        let mut body = Reads::new(READING);
-        read(&mut body, &repeated(200), true);
-        read(&mut body, &letters(&"wxyz kkk wqy. ".repeat(500)), true);
-        assert_eq!(body.kinds(), (1, 0));
+    fn a_reader_that_sorts_counts_all_its_readers_and_its_search() {
+        let mut sorts = Sorts::new(SORTING, Box::new(Counts::new(3, 0.7, None, None)));
+        read(&mut sorts, &repeated(200), true);
+        read(&mut sorts, &other(), true);
+        let held: usize = sorts.readers.iter().map(|r| r.holds()).sum();
+        assert_eq!(sorts.holds(), held + 2 * LETTERS);
+        assert_eq!(sorts.work(), 3 * LETTERS + sorts.readers[1].work());
     }
 
     #[test]
-    fn a_copy_leaves_the_reader_as_it_was() {
+    fn readers_that_only_read_learn_nothing() {
+        let text = repeated(50);
+        let readers: Vec<Box<dyn Reader + Send>> = vec![
+            Box::new(Reads::new(READING)),
+            Box::new(Counts::new(3, 0.7, None, Some(20))),
+            Box::new(Network::new(3, 8, 0.1, 1)),
+            Box::new(Network::new(3, 8, 0.1, 1).replaying(50)),
+            Box::new(Sorts::new(
+                SORTING,
+                Box::new(Counts::new(3, 0.7, None, None)),
+            )),
+        ];
+        let unknown = (LETTERS as f32).log2();
+        for mut reader in readers {
+            for &letter in &text {
+                reader.reads(letter);
+            }
+            assert!((read_box(&mut reader, &repeated(2)) - unknown).abs() < 0.3);
+            assert_eq!(reader.holds(), reader.copy().holds());
+        }
+    }
+
+    fn read_box(reader: &mut Box<dyn Reader + Send>, text: &[u8]) -> f32 {
+        let mut all = 0.0;
+        for &letter in text {
+            all += bits(&reader.expects(), letter);
+            reader.reads(letter);
+        }
+        all / text.len() as f32
+    }
+
+    #[test]
+    fn a_network_that_replays_keeps_moments_from_all_it_learned() {
+        let mut network = Network::new(3, 8, 0.05, 1).replaying(100);
+        let (old, new) = (letters(&"ab".repeat(2000)), letters(&"cd".repeat(2000)));
+        read(&mut network, &old, true);
+        read(&mut network, &new, true);
+        assert_eq!(network.kept.len(), 100);
+        let olds = network
+            .kept
+            .iter()
+            .filter(|(_, letter)| *letter < 2)
+            .count();
+        assert!((25..=75).contains(&olds), "{olds}");
+        let plain = Network::new(3, 8, 0.05, 1);
+        assert_eq!(network.work(), 2 * plain.work());
+    }
+
+    #[test]
+    fn a_copy_leaves_the_reader_as_it_was_and_expects_the_same() {
         let mut body = Reads::new(READING);
         read(&mut body, &repeated(20), true);
         let before = body.clone();
         let mut copy = body.copy();
+        assert_eq!(copy.expects(), body.expects());
         for &letter in &repeated(5) {
             copy.learns(letter);
         }
         assert_eq!(body, before);
+        let mut readers: Vec<Box<dyn Reader + Send>> = vec![
+            Box::new(Counts::new(3, 0.7, None, Some(20))),
+            Box::new(Network::new(3, 8, 0.1, 1).replaying(10)),
+            Box::new(Sorts::new(SORTING, Box::new(Reads::new(READING)))),
+        ];
+        for reader in &mut readers {
+            for &letter in &repeated(20) {
+                reader.learns(letter);
+            }
+            let mut copy = reader.copy();
+            assert_eq!(copy.expects(), reader.expects());
+            assert_eq!(copy.holds(), reader.holds());
+            for &letter in &repeated(2) {
+                reader.learns(letter);
+                copy.learns(letter);
+            }
+            assert_eq!(copy.expects(), reader.expects());
+        }
+    }
+
+    /// A reader that only writes down what is asked of it.
+    struct Spy {
+        born: usize,
+        log: std::sync::Arc<std::sync::Mutex<Vec<(usize, char, u8)>>>,
+    }
+
+    impl Reader for Spy {
+        fn expects(&mut self) -> Odds {
+            self.log.lock().unwrap().push((self.born, 'e', 0));
+            [1.0 / LETTERS as f32; LETTERS]
+        }
+        fn learns(&mut self, letter: u8) {
+            self.log.lock().unwrap().push((self.born, 'l', letter));
+        }
+        fn reads(&mut self, letter: u8) {
+            self.log.lock().unwrap().push((self.born, 'r', letter));
+        }
+        fn holds(&self) -> usize {
+            1
+        }
+        fn copy(&self) -> Box<dyn Reader + Send> {
+            Box::new(Spy {
+                born: 100 + self.born,
+                log: self.log.clone(),
+            })
+        }
+        fn work(&self) -> usize {
+            1
+        }
+    }
+
+    #[test]
+    fn a_course_scores_each_letter_before_learning_it_and_makes_newborns() {
+        let (first, second, back, held) = ([1, 2], [3, 4], [5], [9]);
+        for way in [Way::GoesOn, Way::Newborn, Way::Stops, Way::Told] {
+            let log = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+            let born = std::sync::atomic::AtomicUsize::new(0);
+            let make = || -> Box<dyn Reader + Send> {
+                let n = born.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                Box::new(Spy {
+                    born: n,
+                    log: log.clone(),
+                })
+            };
+            let done = course(&make, way, [&first, &second, &back], &held, 1);
+            assert_eq!(done.curve.len(), 5);
+            let log = log.lock().unwrap().clone();
+            // Only copies are asked the held part, and they only read it.
+            let asked: Vec<_> = log.iter().filter(|e| e.0 >= 100).collect();
+            assert!(asked.iter().all(|e| e.1 == 'e' || (e.1 == 'r' && e.2 == 9)));
+            let main: Vec<_> = log.iter().filter(|e| e.0 < 100).collect();
+            let seen: Vec<_> = main
+                .iter()
+                .filter(|e| e.1 != 'e')
+                .map(|e| (e.0, e.1, e.2))
+                .collect();
+            let expected: Vec<(usize, char, u8)> = match way {
+                Way::GoesOn => vec![
+                    (0, 'l', 1),
+                    (0, 'l', 2),
+                    (0, 'l', 3),
+                    (0, 'l', 4),
+                    (0, 'l', 5),
+                ],
+                Way::Newborn => vec![
+                    (0, 'l', 1),
+                    (0, 'l', 2),
+                    (1, 'l', 3),
+                    (1, 'l', 4),
+                    (1, 'l', 5),
+                ],
+                Way::Stops => vec![
+                    (0, 'l', 1),
+                    (0, 'l', 2),
+                    (0, 'r', 3),
+                    (0, 'r', 4),
+                    (0, 'r', 5),
+                ],
+                Way::Told => vec![
+                    (0, 'l', 1),
+                    (0, 'l', 2),
+                    (1, 'l', 3),
+                    (1, 'l', 4),
+                    (0, 'l', 5),
+                ],
+            };
+            assert_eq!(seen, expected, "{way:?}");
+            // Each letter is expected, by the reader that then sees it, just before.
+            for (i, e) in main.iter().enumerate() {
+                if e.1 != 'e' {
+                    assert_eq!((main[i - 1].0, main[i - 1].1), (e.0, 'e'));
+                }
+            }
+            let holds = if way == Way::Told { [1, 2] } else { [1, 1] };
+            assert_eq!(done.holds, holds);
+        }
     }
 
     #[test]
