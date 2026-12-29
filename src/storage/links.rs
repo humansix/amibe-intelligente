@@ -32,6 +32,9 @@ pub struct DiskUse {
     pub writes: u64,
     pub reading: Duration,
     pub writing: Duration,
+    /// Segments of a journal read to free them, and the time spent on it.
+    pub cleanings: u64,
+    pub cleaning: Duration,
 }
 
 /// All in RAM, as the reader keeps them today.
@@ -397,6 +400,277 @@ impl<D: Disk> Links for Cached<D> {
     }
 }
 
+/// Records in a journal on disk, read past the system's cache. The most recently used are kept in RAM; one that is
+/// pushed out and changed waits with others, and they are written together, one after the other, in a free segment
+/// of the file, instead of each at its place. When no segment is free, the one with fewest records still alive is read, and those are written again with the others.
+pub struct Logged {
+    size: usize,
+    count: usize,
+    file: File,
+    /// Records kept in RAM, the waiting ones counted.
+    room: usize,
+    /// Records written together.
+    batch: usize,
+    slots: Vec<f32>,
+    held: Vec<(usize, bool, u64)>,
+    at: HashMap<usize, usize>,
+    clock: u64,
+    /// Records pushed out and changed, waiting to be written.
+    waiting: Vec<(usize, Vec<f32>)>,
+    /// Where each record is on disk, in records from the start, if it is there.
+    place: Vec<Option<usize>>,
+    /// Which record each place on disk holds, if it is alive.
+    owner: Vec<Option<usize>>,
+    free: Vec<usize>,
+    used: DiskUse,
+    /// Records read again and written again to free a segment, segments read for it, and the time spent reading them.
+    pub cleaned: u64,
+    pub cleanings: u64,
+    pub cleaning: Duration,
+    /// How many times larger than the records alive the file may grow before segments are cleaned.
+    pub spare: usize,
+}
+
+impl Logged {
+    pub fn create(path: &Path, size: usize, room: usize, batch: usize) -> std::io::Result<Self> {
+        assert!(
+            room > 2 * batch,
+            "room for the records in RAM and those waiting"
+        );
+        let Plain { file } = Plain::create(path)?;
+        Ok(Self {
+            size,
+            count: 0,
+            file,
+            room,
+            batch,
+            slots: Vec::new(),
+            held: Vec::new(),
+            at: HashMap::new(),
+            clock: 0,
+            waiting: Vec::new(),
+            place: Vec::new(),
+            owner: Vec::new(),
+            free: Vec::new(),
+            used: DiskUse::default(),
+            cleaned: 0,
+            cleanings: 0,
+            cleaning: Duration::ZERO,
+            spare: 2,
+        })
+    }
+
+    /// Records the cache may hold: the room, less a batch for those waiting.
+    fn cache(&self) -> usize {
+        self.room - self.batch
+    }
+
+    fn segments(&self) -> usize {
+        self.owner.len() / self.batch
+    }
+
+    /// Puts a record in the cache, pushing out the one used longest ago; returns its slot.
+    fn insert(&mut self, id: usize, numbers: Option<&[f32]>, changed: bool) -> usize {
+        self.clock += 1;
+        let slot = if self.held.len() < self.cache() {
+            self.slots.resize(self.slots.len() + self.size, 0.0);
+            self.held.push((id, false, 0));
+            self.held.len() - 1
+        } else {
+            let slot = (0..self.held.len())
+                .min_by_key(|&slot| self.held[slot].2)
+                .expect("a slot");
+            let (old, dirty, _) = self.held[slot];
+            self.at.remove(&old);
+            if dirty {
+                let copy = self.slots[slot * self.size..(slot + 1) * self.size].to_vec();
+                self.waiting.push((old, copy));
+            }
+            slot
+        };
+        let place = slot * self.size..(slot + 1) * self.size;
+        match numbers {
+            Some(numbers) => self.slots[place].copy_from_slice(numbers),
+            None => self.slots[place].fill(0.0),
+        }
+        self.held[slot] = (id, changed, self.clock);
+        self.at.insert(id, slot);
+        if self.waiting.len() >= self.batch {
+            self.write_batch();
+        }
+        slot
+    }
+
+    pub fn with_spare(mut self, spare: usize) -> Self {
+        self.spare = spare;
+        self
+    }
+
+    /// The slot of a record, from the cache, from those waiting, or read from the disk.
+    fn slot(&mut self, id: usize) -> usize {
+        if let Some(&slot) = self.at.get(&id) {
+            self.clock += 1;
+            self.held[slot].2 = self.clock;
+            return slot;
+        }
+        if let Some(k) = self.waiting.iter().position(|(w, _)| *w == id) {
+            let (_, numbers) = self.waiting.swap_remove(k);
+            return self.insert(id, Some(&numbers), true);
+        }
+        let mut numbers = vec![0.0; self.size];
+        let at = Instant::now();
+        self.read_at(self.place[id].expect("a record on disk"), &mut numbers);
+        self.used.reading += at.elapsed();
+        self.used.reads += 1;
+        self.insert(id, Some(&numbers), false)
+    }
+
+    fn read_at(&self, place: usize, into: &mut [f32]) {
+        use std::os::unix::fs::FileExt;
+        let bytes = self.size * 4;
+        self.file
+            .read_exact_at(bytemuck::cast_slice_mut(into), (place * bytes) as u64)
+            .expect("record read");
+    }
+
+    fn alive(&self, segment: usize) -> usize {
+        self.owner[segment * self.batch..(segment + 1) * self.batch]
+            .iter()
+            .filter(|o| o.is_some())
+            .count()
+    }
+
+    /// A segment with no record alive, freeing one if none is.
+    fn free_segment(&mut self) -> usize {
+        if let Some(segment) = self.free.pop() {
+            return segment;
+        }
+        // The file may hold twice the records alive, and a little more, before segments are cleaned.
+        if self.segments() * self.batch < self.spare * self.count + 2 * self.batch {
+            self.owner.resize(self.owner.len() + self.batch, None);
+            return self.segments() - 1;
+        }
+        let segment = (0..self.segments())
+            .min_by_key(|&segment| self.alive(segment))
+            .expect("a segment");
+        // Reads it whole, and keeps those still alive to write them again.
+        let mut numbers = vec![0.0f32; self.batch * self.size];
+        let at = Instant::now();
+        {
+            use std::os::unix::fs::FileExt;
+            self.file
+                .read_exact_at(
+                    bytemuck::cast_slice_mut(&mut numbers),
+                    (segment * self.batch * self.size * 4) as u64,
+                )
+                .expect("segment read");
+        }
+        self.cleaning += at.elapsed();
+        self.cleanings += 1;
+        for k in 0..self.batch {
+            if let Some(id) = self.owner[segment * self.batch + k].take() {
+                self.place[id] = None;
+                self.cleaned += 1;
+                if let Some(&slot) = self.at.get(&id) {
+                    // Its copy in RAM is now the only one: it must be written when it is pushed out.
+                    self.held[slot].1 = true;
+                } else if !self.waiting.iter().any(|(w, _)| *w == id) {
+                    // A newer copy may already be waiting; if not, this one is kept to be written again.
+                    self.waiting
+                        .push((id, numbers[k * self.size..(k + 1) * self.size].to_vec()));
+                }
+            }
+        }
+        segment
+    }
+
+    /// Writes a batch of waiting records, one after the other, in a free segment.
+    fn write_batch(&mut self) {
+        use std::os::unix::fs::FileExt;
+        let segment = self.free_segment();
+        let take = self.waiting.len().min(self.batch);
+        let batch: Vec<(usize, Vec<f32>)> = self.waiting.drain(..take).collect();
+        let mut numbers = vec![0.0f32; take * self.size];
+        for (k, (id, record)) in batch.iter().enumerate() {
+            numbers[k * self.size..(k + 1) * self.size].copy_from_slice(record);
+            if let Some(old) = self.place[*id] {
+                self.owner[old] = None;
+                let segment_of_old = old / self.batch;
+                if segment_of_old != segment && self.alive(segment_of_old) == 0 {
+                    self.free.push(segment_of_old);
+                }
+            }
+            let place = segment * self.batch + k;
+            self.place[*id] = Some(place);
+            self.owner[place] = Some(*id);
+        }
+        let at = Instant::now();
+        self.file
+            .write_all_at(
+                bytemuck::cast_slice(&numbers),
+                (segment * self.batch * self.size * 4) as u64,
+            )
+            .expect("batch written");
+        self.used.writing += at.elapsed();
+        self.used.writes += take as u64;
+    }
+}
+
+impl Links for Logged {
+    fn size(&self) -> usize {
+        self.size
+    }
+
+    fn add(&mut self, from: Option<usize>) -> usize {
+        let id = self.count;
+        self.count += 1;
+        self.place.push(None);
+        let copy = from.map(|from| self.get(from).to_vec());
+        self.insert(id, copy.as_deref(), true);
+        id
+    }
+
+    fn get(&mut self, id: usize) -> &[f32] {
+        let slot = self.slot(id);
+        &self.slots[slot * self.size..(slot + 1) * self.size]
+    }
+
+    fn get_mut(&mut self, id: usize) -> &mut [f32] {
+        let slot = self.slot(id);
+        self.held[slot].1 = true;
+        &mut self.slots[slot * self.size..(slot + 1) * self.size]
+    }
+
+    fn flush(&mut self) {
+        // Freeing a segment may leave a record in RAM as its only copy again: go on until none is left.
+        while self.held.iter().any(|h| h.1) || !self.waiting.is_empty() {
+            for slot in 0..self.held.len() {
+                let (id, dirty, _) = self.held[slot];
+                if dirty {
+                    let copy = self.slots[slot * self.size..(slot + 1) * self.size].to_vec();
+                    self.waiting.push((id, copy));
+                    self.held[slot].1 = false;
+                }
+                while self.waiting.len() >= self.batch {
+                    self.write_batch();
+                }
+            }
+            while !self.waiting.is_empty() {
+                self.write_batch();
+            }
+        }
+        self.file.sync_data().ok();
+    }
+
+    fn disk(&self) -> Option<DiskUse> {
+        Some(DiskUse {
+            cleanings: self.cleanings,
+            cleaning: self.cleaning,
+            ..self.used
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -431,6 +705,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("links-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         keeps(&mut Ram::new(8));
+        keeps(&mut Logged::create(&dir.join("logged"), 8, 7, 3).unwrap());
         keeps(&mut Mapped::open(&dir.join("mapped"), 8, 32, 0).unwrap());
         keeps(&mut Cached::new(
             Plain::create(&dir.join("plain")).unwrap(),
@@ -443,6 +718,44 @@ mod tests {
             3,
         ));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_journal_cleans_its_segments_and_loses_nothing() {
+        let path = std::env::temp_dir().join(format!("links-journal-{}", std::process::id()));
+        let mut journal = Logged::create(&path, 4, 9, 3).unwrap();
+        let mut ram = Ram::new(4);
+        let mut x: u64 = 1;
+        let mut next = || {
+            x = x.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+            (x >> 33) as usize
+        };
+        for _ in 0..40 {
+            let from = (!ram.all.is_empty()).then(|| next() % (ram.all.len() / 4));
+            assert_eq!(journal.add(from), ram.add(from));
+        }
+        for step in 0..20_000 {
+            // Most changes go to a few records, so that segments keep a few cold ones alive.
+            let id = if next() % 10 < 8 {
+                next() % 6
+            } else {
+                next() % 40
+            };
+            let value = (next() % 1000) as f32;
+            journal.get_mut(id)[step % 4] += value;
+            ram.get_mut(id)[step % 4] += value;
+        }
+        assert!(journal.cleaned > 0, "segments were cleaned");
+        journal.flush();
+        assert!(journal.held.iter().all(|h| !h.1) && journal.waiting.is_empty());
+        assert!(
+            journal.place.iter().all(Option::is_some),
+            "every record is on disk"
+        );
+        for id in 0..40 {
+            assert_eq!(journal.get(id), ram.get(id), "record {id}");
+        }
+        std::fs::remove_file(&path).unwrap();
     }
 
     #[test]
