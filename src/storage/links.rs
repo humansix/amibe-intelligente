@@ -4,9 +4,10 @@
 use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use memmap2::MmapMut;
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 
 /// Records of `size` numbers each, found by their number.
 pub trait Links {
@@ -18,10 +19,19 @@ pub trait Links {
     fn get_mut(&mut self, id: usize) -> &mut [f32];
     /// Writes what is only in memory where it is kept.
     fn flush(&mut self);
-    /// Records read from disk and written to it, since it began.
-    fn disk(&self) -> (u64, u64) {
-        (0, 0)
+    /// What it read from disk and wrote to it, since it began; none if it does not count it.
+    fn disk(&self) -> Option<DiskUse> {
+        None
     }
+}
+
+/// Records read from disk and written to it, and the time spent on each.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct DiskUse {
+    pub reads: u64,
+    pub writes: u64,
+    pub reading: Duration,
+    pub writing: Duration,
 }
 
 /// All in RAM, as the reader keeps them today.
@@ -150,7 +160,8 @@ pub trait Disk {
     fn sync(&mut self);
 }
 
-/// A plain file, read and written past the system's cache, so that each read is a read from the disk.
+/// A plain file, read and written past the system's cache, so that nearly each read is a read from the disk: a read
+/// of a page the system still holds, as records share pages at their edges, is served from memory.
 pub struct Plain {
     file: File,
 }
@@ -167,7 +178,8 @@ impl Plain {
         {
             use std::os::fd::AsRawFd;
             // Safety: a flag on a file we own.
-            unsafe { libc::fcntl(file.as_raw_fd(), libc::F_NOCACHE, 1) };
+            let done = unsafe { libc::fcntl(file.as_raw_fd(), libc::F_NOCACHE, 1) };
+            assert_ne!(done, -1, "the file must be read past the system's cache");
         }
         Ok(Self { file })
     }
@@ -178,11 +190,18 @@ impl Disk for Plain {
         use std::os::unix::fs::FileExt;
         let bytes = into.len() * 4;
         let into: &mut [u8] = bytemuck::cast_slice_mut(into);
-        let got = self
-            .file
-            .read_at(into, (id * bytes) as u64)
-            .expect("record read");
-        // A record never written yet reads as zeros.
+        let mut got = 0;
+        while got < bytes {
+            let more = self
+                .file
+                .read_at(&mut into[got..], (id * bytes + got) as u64)
+                .expect("record read");
+            if more == 0 {
+                break;
+            }
+            got += more;
+        }
+        // Past the end of the file: a record never written yet reads as zeros.
         into[got..].fill(0);
     }
 
@@ -207,7 +226,11 @@ pub struct Sqlite {
 
 impl Sqlite {
     pub fn create(path: &Path) -> rusqlite::Result<Self> {
-        let _ = std::fs::remove_file(path);
+        for end in ["", "-wal", "-shm"] {
+            let mut name = path.as_os_str().to_owned();
+            name.push(end);
+            let _ = std::fs::remove_file(name);
+        }
         let conn = Connection::open(path)?;
         conn.execute_batch(
             "PRAGMA journal_mode = WAL;
@@ -227,9 +250,10 @@ impl Disk for Sqlite {
             .expect("query");
         let blob: Option<Vec<u8>> = statement
             .query_row(params![id as i64], |row| row.get(0))
-            .ok();
+            .optional()
+            .expect("record read");
         match blob {
-            Some(blob) => into.copy_from_slice(bytemuck::cast_slice(&blob)),
+            Some(blob) => bytemuck::cast_slice_mut::<f32, u8>(into).copy_from_slice(&blob),
             None => into.fill(0.0),
         }
     }
@@ -252,7 +276,8 @@ impl Disk for Sqlite {
     }
 }
 
-/// Records on a disk, with the most recently used ones kept in RAM, at most `room` of them.
+/// Records on a disk, with the most recently used ones kept in RAM, at most `room` of them. A record pushed out is
+/// written back if it changed. What is only in RAM is lost unless `flush` is called.
 pub struct Cached<D: Disk> {
     size: usize,
     count: usize,
@@ -263,8 +288,7 @@ pub struct Cached<D: Disk> {
     held: Vec<(usize, bool, u64)>,
     at: HashMap<usize, usize>,
     clock: u64,
-    reads: u64,
-    writes: u64,
+    used: DiskUse,
 }
 
 impl<D: Disk> Cached<D> {
@@ -279,8 +303,7 @@ impl<D: Disk> Cached<D> {
             held: Vec::new(),
             at: HashMap::new(),
             clock: 0,
-            reads: 0,
-            writes: 0,
+            used: DiskUse::default(),
         }
     }
 
@@ -302,17 +325,21 @@ impl<D: Disk> Cached<D> {
                 .expect("a slot");
             let (old, changed, _) = self.held[slot];
             if changed {
+                let at = Instant::now();
                 self.disk
                     .write(old, &self.slots[slot * self.size..(slot + 1) * self.size]);
-                self.writes += 1;
+                self.used.writing += at.elapsed();
+                self.used.writes += 1;
             }
             self.at.remove(&old);
             slot
         };
         let place = slot * self.size..(slot + 1) * self.size;
         if read {
+            let at = Instant::now();
             self.disk.read(id, &mut self.slots[place]);
-            self.reads += 1;
+            self.used.reading += at.elapsed();
+            self.used.reads += 1;
         } else {
             self.slots[place].fill(0.0);
         }
@@ -354,17 +381,19 @@ impl<D: Disk> Links for Cached<D> {
         for slot in 0..self.held.len() {
             let (id, changed, _) = self.held[slot];
             if changed {
+                let at = Instant::now();
                 self.disk
                     .write(id, &self.slots[slot * self.size..(slot + 1) * self.size]);
-                self.writes += 1;
+                self.used.writing += at.elapsed();
+                self.used.writes += 1;
                 self.held[slot].1 = false;
             }
         }
         self.disk.sync();
     }
 
-    fn disk(&self) -> (u64, u64) {
-        (self.reads, self.writes)
+    fn disk(&self) -> Option<DiskUse> {
+        Some(self.used)
     }
 }
 

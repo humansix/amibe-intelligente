@@ -4,6 +4,8 @@
 //!     python3 examples/reading/texts.py
 //!     cargo run --release --example memory -- [texts folder] [practice | official]
 //!
+//! Practice, the default, takes about 2.5 minutes; official, about 10.
+//!
 //! Each store reads each pair of books in a process of its own, one at a time, so that its memory and time are its
 //! own.
 
@@ -11,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Instant;
 
-use amibe_intelligente::storage::links::{Cached, Links, Mapped, Plain, Ram, Sqlite};
+use amibe_intelligente::storage::links::{Cached, DiskUse, Links, Mapped, Plain, Ram, Sqlite};
 use amibe_intelligente::texts::reading::{
     INPUTS, LETTERS, Odds, READING, Reader, Reads, bits, letters,
 };
@@ -101,14 +103,18 @@ fn main() {
                     .map_or("–".to_string(), |x| format!("{:.*}", digits, x * scale))
             };
             println!(
-                "{first} then {second}  {store:<10} {:>6} s {:>7} letters/s  bits {}  same as today: {}  peak RAM {:>6} MB  disk reads {:>7} writes {:>7}  sleep {:>6} ms  wake {:>6} ms  then {:>6} letters/s, same: {}",
+                "{first} then {second}  {store:<10} {:>6} s {:>7} letters/s  bits {}  same as today: {}  memories {}  peak RAM {:>6} MB, with sleep {:>6}  disk reads {:>7} in {:>5} s, writes {:>7} in {:>5} s  sleep {:>6} ms  wake {:>6} ms  then {:>6} letters/s, same: {}",
                 f("seconds", 1.0, 1),
                 f("speed", 1.0, 0),
                 f("bits", 1.0, 6),
                 value["hash"] == today["hash"],
+                value["memories"],
                 f("peak", 1e-6, 1),
-                value["reads"],
-                value["writes"],
+                f("peak after", 1e-6, 1),
+                f("reads", 1.0, 0),
+                f("reading", 1.0, 1),
+                f("writes", 1.0, 0),
+                f("writing", 1.0, 1),
                 f("sleep", 1e3, 1),
                 f("wake", 1e3, 1),
                 f("after", 1.0, 0),
@@ -139,7 +145,8 @@ trait Body {
     fn learns(&mut self, letter: u8);
     /// Saves it, and returns how to wake it.
     fn sleep(&mut self) -> Box<dyn FnOnce() -> Box<dyn Body>>;
-    fn disk(&self) -> (u64, u64);
+    fn disk(&self) -> Option<DiskUse>;
+    fn memories(&self) -> usize;
 }
 
 impl Body for Reads {
@@ -150,11 +157,12 @@ impl Body for Reads {
         Reader::learns(self, letter)
     }
     fn sleep(&mut self) -> Box<dyn FnOnce() -> Box<dyn Body>> {
-        // As the project saves bodies today: as text, in a row of SQLite.
+        // Nearly as the project saves bodies today: as text, in a row of SQLite, with the same pragmas, but without
+        // reading the row back to check it. The file is removed before the timing begins and after it ends.
         let path = std::env::temp_dir().join(format!("memory-today-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);
         let conn = Connection::open(&path).expect("a database");
-        conn.execute_batch("PRAGMA journal_mode = WAL; CREATE TABLE kept (name TEXT PRIMARY KEY, state TEXT NOT NULL);")
+        conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; CREATE TABLE kept (name TEXT PRIMARY KEY, state TEXT NOT NULL);")
             .expect("a table");
         let state = serde_json::to_string(self).expect("as text");
         conn.execute("INSERT INTO kept VALUES ('body', ?1)", params![state])
@@ -169,12 +177,14 @@ impl Body for Reads {
                 .expect("the row");
             let body: Reads = serde_json::from_str(&state).expect("the body");
             drop(conn);
-            let _ = std::fs::remove_file(&path);
             Box::new(body)
         })
     }
-    fn disk(&self) -> (u64, u64) {
-        (0, 0)
+    fn disk(&self) -> Option<DiskUse> {
+        None
+    }
+    fn memories(&self) -> usize {
+        Reads::memories(self)
     }
 }
 
@@ -209,8 +219,11 @@ impl<L: Links + 'static> Body for OnStore<L> {
             })
         })
     }
-    fn disk(&self) -> (u64, u64) {
+    fn disk(&self) -> Option<DiskUse> {
         self.body.links().disk()
+    }
+    fn memories(&self) -> usize {
+        self.body.memories()
     }
 }
 
@@ -279,7 +292,8 @@ fn one(store: &str, folder: &str, first: &str, second: &str, scratch: &Path) -> 
         body.learns(letter);
     }
     let seconds = start.elapsed().as_secs_f64();
-    let (reads, writes) = body.disk();
+    let disk = body.disk();
+    let memories = body.memories();
     let peak_reading = peak();
     // Only the stores that can wake from where they are kept are put to sleep: RAM through the store and the cached
     // files are left out, as their head and records were not written to be found again.
@@ -302,7 +316,11 @@ fn one(store: &str, folder: &str, first: &str, second: &str, scratch: &Path) -> 
             }
             woken.learns(letter);
         }
-        (sleep, wake, AFTER as f64 / at.elapsed().as_secs_f64())
+        let speed = AFTER as f64 / at.elapsed().as_secs_f64();
+        let _ = std::fs::remove_file(
+            std::env::temp_dir().join(format!("memory-today-{}.db", std::process::id())),
+        );
+        (sleep, wake, speed)
     } else {
         (f64::NAN, f64::NAN, f64::NAN)
     };
@@ -313,7 +331,10 @@ fn one(store: &str, folder: &str, first: &str, second: &str, scratch: &Path) -> 
         "hash": format!("{hash:016x}"),
         "bits after": if sleep.is_nan() { Value::Null } else { json!(after_bits / AFTER as f64) },
         "hash after": if sleep.is_nan() { Value::Null } else { json!(format!("{after_hash:016x}")) },
-        "peak": peak_reading, "peak after": peak(), "reads": reads, "writes": writes,
+        "memories": memories,
+        "peak": peak_reading, "peak after": if sleep.is_nan() { Value::Null } else { json!(peak()) },
+        "reads": disk.map(|d| d.reads), "writes": disk.map(|d| d.writes),
+        "reading": disk.map(|d| d.reading.as_secs_f64()), "writing": disk.map(|d| d.writing.as_secs_f64()),
         "sleep": nan_null(sleep), "wake": nan_null(wake), "after": nan_null(after_speed),
     })
 }
