@@ -485,9 +485,16 @@ fn main() {
 
     // Last, many sleeping peers made from one body.
     let book = books[0][0];
-    let many = child(&["--many", folder, book, "1000"]);
-    println!("Many: {many}");
-    data.lock().expect("data")["many"] = many;
+    // 1,000, then 100, which the system's cache can still hold the second time.
+    let many: Vec<Value> = ["1000", "100"]
+        .iter()
+        .map(|count| {
+            let many = child(&["--many", folder, book, count]);
+            println!("Many: {many}");
+            many
+        })
+        .collect();
+    data.lock().expect("data")["many"] = json!(many);
     save(true);
     println!("Written to {page}");
 }

@@ -32,7 +32,7 @@ function table(head, rows) {
 }
 if (data) {
   document.getElementById('state').textContent = 'Books: ' + data.set + '. ' +
-    (data.many ? 'Done.' : 'Running: this page reloads every 15 s.');
+    (data.many && data.many.length === 2 ? 'Done.' : 'Running: this page reloads every 15 s.');
   let html = '';
   if (data.control) {
     const c = data.control;
@@ -71,14 +71,14 @@ if (data) {
        'Footprint, RAM', 'Footprint, files', 'RAM', 'Files', 'Awake',
        'Wakes', 'ms a wake', 'Sleeps', 'ms a sleep', 'Same numbers, no file left'], rows);
   }
-  if (data.many) {
-    const m = data.many, [cold, warm] = m.rounds;
+  for (const m of data.many || []) {
+    const [cold, warm] = m.rounds;
     html += '<h2>' + m.count + ' sleeping peers made from one body of ' + m.records + ' records</h2>' + table(
       ['Moment', 'Resident MB', 'Footprint MB'],
       [['The body asleep, no peer yet', mb(m.start[0]), mb(m.start[1])]].concat(
         m.steps.map(s => [s.peers + ' peers asleep', mb(s.resident), mb(s.footprint)]),
         [['Most while each wakes, tastes 500 letters and sleeps, first time', mb(cold.most[0]), mb(cold.most[1])],
-         ['The same, second time', mb(warm.most[0]), mb(warm.most[1])],
+         ['The same, second time (its pages perhaps still in the system\'s cache)', mb(warm.most[0]), mb(warm.most[1])],
          ['After', mb(m.end[0]), mb(m.end[1])]]));
     const per = (x, k) => (1000 * x[k] / m.count).toFixed(2);
     html += table(['Each peer, in ms', 'First time', 'Second time'],
