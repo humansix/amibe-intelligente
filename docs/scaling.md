@@ -99,6 +99,7 @@ short list of numbers, and scoring it is a separate function.
 - Done in [experiment 29](experiments.md) for two meanings per situation: a world that comes back is found again rather than learned once more. Still to do: many meanings, a quicker way back, and a new meaning that profits from the others.
 - Done in [experiment 30](experiments.md): a body foresees what it will smell and what its pushes change. Still to do: choose acts by what they will bring, keep versions of the laws, and memories that do not grow with all that can be met at once.
 - Done in [experiment 31](experiments.md): few genes that set how a whole body is made, instead of one per link. Still to do: a selection less misled by luck, genes that make new kinds of cells, and bodies that die.
+- Done in [experiment 32](experiments.md): given a way to sort texts, a body reads a second language as fast as a newborn and keeps the first; its cost per letter is capped by design. Still to do: find kinds of text without being told how, read as well as simple counts, at a cost closer to theirs, and go from letters to words.
 
 - Profile the 10,000-compound case before optimising anything.
 - Reduce the number of signals per stimulus: most are duplicates in a dense network.

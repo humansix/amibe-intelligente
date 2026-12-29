@@ -3405,3 +3405,115 @@ About 25 minutes on 18 cores when nothing else runs. `target/species.html` follo
 ```sh
 cargo run --release --example species
 ```
+
+## 32. Can a body that reads learn a second language as fast as a newborn, and keep the first?
+
+*Run on 29 December 2026.*
+
+### Question
+
+A language model learns all it knows once, then stops. Learning more afterwards is hard: what is new is learned slowly, or wipes out what was known. Here a reader reads a book in one language, letter by letter, then a book in another, with nothing to tell it that the book changed. Does it learn the second one as fast as a newborn would? Does it keep the first? Does each letter cost more as it knows more?
+
+This is not about understanding a text. A reader only says, before each letter, how likely each letter is to come. It is the first step of what a language model does, on a much smaller scale.
+
+### Setup
+
+**Texts**: twenty books from Project Gutenberg, all in the public domain (their authors died between 1874 and 1930), listed in `examples/reading/texts.py`, which downloads and cleans them. They are not stored in this repository. Two themes in two languages: adventure (Jules Verne in French, Arthur Conan Doyle in English) and children's books (Comtesse de Ségur in French; Frances Hodgson Burnett and E. Nesbit in English). Four books, one of each, are for practice: all settings were chosen on them. Eight more were used by a reviewer to try rivals, then for a rehearsal of the whole run, after which these predictions were written. The last eight were read only once they were. Letters are lower-case, accents kept, with a space and three signs: 43 in all.
+
+**A course**: 160,000 letters of a first book, then 160,000 of a second, then 40,000 more of the first. The last 20,000 letters of the first book are kept apart: they are never learned, and are asked at the end of each book, on a copy that learns nothing. Four kinds of course, each on 4 pairs of books (two books of each group, each with each):
+
+- French adventure, then English children's book: both language and theme change;
+- French adventure, then French children's book: the theme only;
+- French adventure, then English adventure: the language only;
+- English children's book, then French adventure: the first, the other way.
+
+**The score**: before each letter, a reader gives the odds of each letter, and pays the bits it takes to tell the letter that came with these odds. Fewer is better: 5.4 is knowing nothing. No letter is given less than 1 chance in 43,000. Each letter is scored before the reader learns from it.
+
+**The body** keeps memories of the contexts it meets, as the one of experiment 30 does of what it smells. Each memory belongs to the last letter read; its context is the two letters before it, and a fading trace of those before them. When a context is unlike all memories of its letter, a new one is made, up to 64 per letter, starting from what the nearest one knows. The 3 nearest memories give the odds, through links from the context to each letter that may come; each of these corrects its links by its own error.
+
+Compared with:
+
+- **counts**: for each context of up to 5 letters, how often each letter came after it, longer contexts mixed with shorter ones (absolute discounting). An old and strong way to model text;
+- **counts that fade**: the same, but the counts of a context are halved when they add up to more than 64, so that what came lately weighs more;
+- a **small network** of the usual kind: the last 5 letters, 128 hidden units, learning online by backpropagation, its first links drawn with another seed for each pair of books; and the same network that also **learns old moments again**: it keeps 20,000 moments drawn evenly from all it learned, and learns one of them again at each letter.
+
+The body, counts, counts that fade and the network are also run **newborn** on the second book, and all but counts that fade are run **told**: a newborn reads the second book, and the first reader comes back with the first book, which is the best that keeping the first can do. The body is also run when it **stops learning** after the first book.
+
+**Sorting texts** is given to the body, to counts and to the network in the same way, as a wrapper around the reader. It follows how often each letter came lately, over about the last 1,000 letters. When this has been, for 300 letters in a row, farther than 0.2 from all kinds of text it knows (adding the differences of all letters), it makes a new kind, with a reader of its own; it then uses the reader of the nearest kind, if one is within 0.2. Only that reader expects and learns; the others read along, without learning, so that they know the last letters when their kind comes back. A copy that is asked without learning still chooses its kind from what it reads. A new kind starts **from a copy** of the reader that was in use, or **from a newborn**: both are run for each reader, as which one is better depends on the reader. It is not told how many kinds there are (at most 4), nor when the text changes. As in [experiment 28](#28-can-a-body-find-by-itself-which-situation-it-is-in), the way to sort is given; which kinds exist is found.
+
+| Given | Learned |
+|---|---|
+| The alphabet; the texts; how memories are made, asked and taught; that a kind of text shows in how often its letters come; how far apart two kinds must be, how long to wait, and whether a new kind starts from a copy or a newborn; all settings | Memories and their links; which kinds of text exist |
+
+Settings were chosen on the practice books, with the mean bits over all letters of the four courses as the only aim: 14 tries for the body, 8 for counts, 13 for the network, 5 for counts that fade. The network that learns old moments again was not tuned. A first body, with a learning rate 20 times lower, learned much worse. The way to sort was not tuned either: its settings were set from how far apart the letter frequencies of the practice books are. French and English are about 0.33 apart, two themes of the same language 0.05 to 0.11. On the 12 practice and rehearsal books, the last 1,000 letters or so are within 0.16 of their whole book at least 99% of the time in 9 books, about 99% in two by Ségur (12993, 15059) and 95% in the third (12783); they stray up to 0.22, for a few hundred letters at a time: hence the 300 letters of patience. The official French children's books are by Ségur too. Its other settings are fixed: a kind follows its texts fast for its first 3,000 letters (3 times the weight of a letter), then by 1 in 10,000 at each letter; nothing is sorted in the first 3,000 letters read. The body without sorting lost about half of what it knew of the first language (it read the part kept apart 1.2 bits worse, where a newborn of the second book reads it 2.3 bits worse), which is why sorting was added, after the practice runs.
+
+Margins are over the 4 pairs of books of each course (Student's), which are few. They are also narrower than they should be: the 4 pairs cross two books with two, and three of the four courses share the same two first books, so they are not 4 independent draws. The program prints the value of each pair, and the predictions are about each pair where they can be. The body and counts draw nothing at random.
+
+### Predictions
+
+Written after the rehearsal on the eight rehearsal books, before the official ones were read. "Where the language changes" means the three courses where it does, 12 pairs in all.
+
+1. Readers that sort find 2 kinds of text in each pair where the language changes, and 1 in each pair where only the theme does. Which kinds are made depends only on the letters, not on the reader, so this is one test per pair, not one per reader.
+2. The body that sorts from a copy reads the first 40,000 letters of the second book at most 0.10 bits worse than the body newborn, in each pair where the language changes; where only the theme changes, better by at least 0.3 in each pair. The body that does not sort gives the same numbers, as the new kind is a copy and learns the second book exactly as the plain body does: this tests the body, not the sorting.
+3. In each pair where the language changes, the body that sorts from a copy loses less than 0.15 bits on the part of the first book kept apart, while the body that does not sort, and the network, lose more than 0.7. The network that sorts, from a copy or from a newborn, and the one that learns old moments again lose at least 0.2 more than the body that sorts.
+4. In each pair where the language changes, when the first book comes back the body that sorts from a copy reads its first 10,000 letters at most 0.15 bits worse than the body that is told.
+5. In each pair where the language changes, counts, and counts that sort from a copy, read the start of the second book worse than counts newborn by at least 0.3; counts that fade by at least 0.15. Counts that sort from a newborn are within 0.15 of counts newborn, but when the first book comes back they are worse than counts that are told by at least 0.1. Counts that sort from a copy read the second book exactly as counts do, by construction.
+6. Counts that sort from a newborn read better than the body that sorts from a copy, at the end of the first book, at the start of the second and at its end, by at least 0.1 bits on the mean of each course where the language changes. The network reads worse than the body that sorts from a copy at the end of the first book and of the second.
+
+These are facts of the design, not predictions: the body never holds more than 64 memories per letter, and has about 81% of them after the first book, nearly all of those of the letters that come often, so it does about as many products per letter in the second book as in the first (about 42,000); counts do 264 to 522, the network about 18,000, and twice that when it learns old moments again. The body that sorts from a copy holds about twice the numbers of the body that does not sort, once it found the second kind.
+
+### Results
+
+The 8 official books, 4 pairs per course. Bits per letter, fewer is better; ± is the 95% margin over the 4 pairs, too narrow as said above. French adventure, then English children's book:
+
+| Reader | End of book 1 | Start of book 2 | Than its newborn | End of book 2 | Book 1 kept apart, at its end, then lost | Book 1 back | Numbers held | Products per letter, book 2 |
+|---|---|---|---|---|---|---|---|---|
+| Body | 2.36 | 2.78 | -0.02 ±0.04 | 2.15 | 2.36, +1.26 ±0.05 | 2.80 | 13.2 M | 41,858 |
+| Body, newborn | | 2.80 | | 2.18 | +2.43 | 3.58 | 10.4 M | |
+| Body, told | | 2.80 | | 2.18 | 0 | 2.29 | 23.2 M | |
+| **Body that sorts** | 2.36 | 2.78 | -0.02 ±0.04 | 2.15 | 2.36, +0.07 ±0.02 | 2.39 | 26.1 M | 41,987 |
+| Body that sorts, from a newborn | 2.36 | 2.86 | +0.06 ±0.00 | 2.18 | +0.11 | 2.47 | 23.4 M | 41,891 |
+| Counts | 2.11 | 2.95 | +0.47 ±0.01 | 2.07 | 2.02, +0.09 | 2.14 | 4.0 M | 264 |
+| Counts, told | | 2.48 | | 1.98 | 0 | 2.05 | 4.6 M | |
+| Counts that sort | 2.11 | 2.95 | +0.47 ±0.01 | 2.07 | +0.00 | 2.06 | 6.6 M | 393 |
+| **Counts that sort, from a newborn** | 2.11 | 2.57 | +0.09 ±0.02 | 1.98 | +0.14 ±0.01 | 2.30 | 4.7 M | 393 |
+| Counts that fade | 2.10 | 2.75 | +0.28 ±0.01 | 2.02 | 2.02, +0.15 | 2.14 | 4.0 M | 522 |
+| Network | 2.88 | 3.04 | -0.14 ±0.03 | 2.61 | 2.89, +1.54 ±0.17 | 3.24 | 33 k | 17,835 |
+| Network, told | | 3.18 | | 2.68 | 0 | 2.80 | 66 k | |
+| Network that sorts | 2.88 | 3.04 | -0.14 ±0.03 | 2.61 | +0.46 ±0.05 | 2.91 | 66 k | 17,964 |
+| Network that sorts, from a newborn | 2.88 | 3.21 | +0.03 ±0.00 | 2.69 | +0.47 | 2.94 | 66 k | 17,964 |
+| Network that learns old moments again | 2.74 | 3.19 | | 2.65 | 2.72, +0.48 ±0.02 | 2.92 | 153 k | 35,670 |
+
+The two other courses where the language changes give the same picture. In each of their 8 pairs, and the 4 above, the body that sorts from a copy reads the start of book 2 between 0.09 better and 0.00 worse than the body newborn; it loses 0.04 to 0.09 on the part kept apart; and when book 1 comes back it is 0.07 to 0.12 behind the body that is told. Where only the theme changes, it reads the start of the children's book 0.47 to 0.52 better than a newborn, loses 0.11 to 0.24 of the adventure book, and finds no second kind, like every reader.
+
+**All six predictions hold, in each pair where they are about pairs.** The closest: in prediction 3, the network that sorts lost 0.20 more than the body that sorts in one pair (0.203, for at least 0.2). This threshold was 0.25 until the review before the official run; at 0.25 this pair would have failed, as would one of the network that sorts from a newborn (0.216). In prediction 4, the body that sorts came back 0.12 behind the body that is told in one pair (for at most 0.15). In prediction 6, counts that sort from a newborn read the end of book 2 0.16 better than the body that sorts on one course (for at least 0.1).
+
+What this shows:
+
+- **Sorting texts by how often their letters come lets the body and counts learn a second language while losing little of the first**; the network that sorts still loses 0.25 to 0.50, against 1.3 to 1.8 without. It finds a second kind in each of the 12 pairs where the language changes (in the review, on practice and rehearsal books, 1,064 to 1,290 letters after the change), and in none of the 4 where only the theme does. It is given, and works around any reader.
+- **Measured against its own newborn and its own told reader, the body that sorts from a copy is the only reader that, in every pair, is within 0.1 of its newborn on the new language, loses less than 0.1 bit of the old one, and comes back within 0.12 of the told reader.** In absolute bits, counts that sort from a newborn still read better. It does so because a copy of what it knew learns the new language as fast as a newborn would. Counts that start from a copy are 0.46 to 0.63 slower than a newborn; counts that start from a newborn lose 0.09 to 0.16 of the first book, and are 0.18 to 0.29 behind counts that are told when it comes back. The network that sorts, from a copy or not, loses 0.25 to 0.50 of the first book in the thousand letters or so before the new kind is found; the network that learns old moments again, which does not sort, loses 0.42 to 0.54. The body loses 0.04 to 0.09, probably because each of its memories learns on its own.
+- **Its cost per letter does not grow, by design** (at most 64 memories per letter, about 81% of them filled after book 1): about 42,000 products per letter in each book. The numbers it holds double with the second kind.
+- **Without sorting, the body is as fast as a newborn but loses about half of the first language** (1.1 to 1.3 bits on the part kept apart), and the network loses more (1.3 to 1.8). Learning in a new language does not slow it down; what it lacks on its own is a way to keep the old.
+
+What does not go as hoped:
+
+- **Counts that sort from a newborn read better than the body everywhere**, by 0.16 to 0.26 bits at the end of book 1 and at the start and end of book 2, and by 0.06 to 0.12 when book 1 comes back, with about 100 times fewer products per letter and 5 times fewer numbers. On these texts, the body is not the better reader; its gain is in how it moves from one language to the other, not in how well it reads either.
+- **The keeping comes from the sorting, which I gave.** Which kinds exist is found, but that kinds show in letter frequencies, how far apart they must be and how long to wait were chosen by me, from the practice books.
+
+### What this does not show
+
+- That it understands anything: it foresees letters, with contexts of a few letters. It has no words, no meaning, and no notion of a theme. Two themes of the same language are, for it, the same kind of text.
+- That it would work with languages that share most of their letters and their frequencies, or with many languages: one pair was tried here (a reviewer saw a third language, German, found and kept apart, on two other books, its umlauts written as ae, oe, ue, ss, as the alphabet has none).
+- That it is good at reading: a small model of 5 letters, counts, does better, and real language models do far better with far more text.
+- That kinds are found well in short texts: in a review, a second book of 1,000 letters made no kind, and one of 2,000 letters made a kind that then drifted back and came to duplicate the first (37 switches when the first came back); and texts that come back make it switch a few times in their first hundreds of letters.
+- That margins are honest: 4 pairs crossing two books with two, with first books shared between courses, are not 4 independent draws. Values pair by pair are printed by the program, and were close to each other.
+
+### Run it again
+
+About 1.5 minutes on 18 cores, once the books are downloaded from Project Gutenberg. `target/reading.html` shows the curves and the tables.
+
+```sh
+python3 examples/reading/texts.py
+cargo run --release --example reading
+```
+

@@ -1,0 +1,328 @@
+//! Can a body that reads learn a second language and theme as fast as a newborn, keep the first, and not slow down?
+//! Writes target/reading.html.
+//!
+//!     python3 examples/reading/texts.py
+//!     cargo run --release --example reading -- [texts folder] [practice | rehearsal]
+//!
+//! The texts are those listed in `examples/reading/texts.py`, which downloads and cleans them.
+
+use amibe_intelligente::lab::in_parallel;
+use amibe_intelligente::reading::{
+    Counts, Course, Network, READING, Reader, Reading, Reads, SORTING, Sorting, Sorts, Way, course,
+    letters,
+};
+use serde_json::json;
+
+/// Letters of the first text, of the second, then of the first again.
+const FIRST: usize = 160_000;
+const SECOND: usize = 160_000;
+const BACK: usize = 40_000;
+/// Kept apart at the end of the first text, to ask what it knows of it without learning.
+const HELD: usize = 20_000;
+/// Letters in a point of the curves, and in the first and last part of each text that are compared.
+const BLOCK: usize = 10_000;
+const PART: usize = 40_000;
+
+#[derive(Clone, Copy)]
+enum Kind {
+    Body(Reading),
+    Counts(usize, f32, Option<u32>),
+    /// Letters seen, hidden units, rate, moments kept to learn again.
+    Network(usize, usize, f32, usize),
+    Sorts(Sorting, &'static Kind),
+}
+
+impl Kind {
+    fn make(self, seed: u64) -> Box<dyn Reader + Send> {
+        match self {
+            Kind::Body(p) => Box::new(Reads::new(p)),
+            Kind::Counts(order, discount, most) => {
+                Box::new(Counts::new(order, discount, None, most))
+            }
+            Kind::Network(sees, units, rate, kept) => {
+                Box::new(Network::new(sees, units, rate, seed).replaying(kept))
+            }
+            Kind::Sorts(p, inner) => Box::new(Sorts::new(p, inner.make(seed))),
+        }
+    }
+}
+
+const BODY: Kind = Kind::Body(READING);
+const COUNTS: Kind = Kind::Counts(5, 0.8, None);
+const FADING: Kind = Kind::Counts(5, 0.8, Some(64));
+const NETWORK: Kind = Kind::Network(5, 128, 0.01, 0);
+const COPIES: Sorting = SORTING;
+const EMPTY: Sorting = Sorting {
+    copies: false,
+    ..SORTING
+};
+
+fn mean(values: &[f32]) -> f32 {
+    values.iter().sum::<f32>() / values.len() as f32
+}
+
+/// Mean, and half the width of its 95% interval (Student's).
+fn margin(values: &[f32]) -> [f32; 2] {
+    let n = values.len();
+    let m = mean(values);
+    if n < 2 {
+        return [m, f32::NAN];
+    }
+    let spread = values.iter().map(|v| (v - m).powi(2)).sum::<f32>() / (n - 1) as f32;
+    let t = [12.71, 4.30, 3.18, 2.78, 2.57, 2.45, 2.36, 2.31][(n - 2).min(7)];
+    [m, t * (spread / n as f32).sqrt()]
+}
+
+fn main() {
+    let mut args = std::env::args().skip(1);
+    let folder = args.next().unwrap_or_else(|| "target/texts".into());
+    let set = args.next().unwrap_or_else(|| "official".into());
+    let text = |ids: &str| -> Vec<u8> {
+        let all: String = ids
+            .split('+')
+            .map(|id| std::fs::read_to_string(format!("{folder}/{id}.txt")).expect("cleaned texts"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        letters(&all)
+    };
+    // French adventure, French children, English adventure, English children.
+    let books: [Vec<&str>; 4] = match set.as_str() {
+        "practice" => [vec!["4791"], vec!["12993"], vec!["2852"], vec!["1874"]],
+        "rehearsal" => [
+            vec!["799", "5126"],
+            vec!["15059", "12783"],
+            vec!["2097", "3289"],
+            vec!["479", "778"],
+        ],
+        "official" => [
+            vec!["800", "4548"],
+            vec!["15058", "15057"],
+            vec!["139", "903"],
+            vec!["113", "146"],
+        ],
+        _ => panic!("practice, rehearsal or official"),
+    };
+    let switches = [
+        ("French adventure, then English children", 0, 3),
+        ("French adventure, then French children", 0, 1),
+        ("French adventure, then English adventure", 0, 2),
+        ("English children, then French adventure", 3, 0),
+    ];
+    static S_BODY: Kind = BODY;
+    static S_COUNTS: Kind = COUNTS;
+    static S_NETWORK: Kind = NETWORK;
+    let rows: Vec<(&str, Kind, Way)> = vec![
+        ("body", BODY, Way::GoesOn),
+        ("body, newborn", BODY, Way::Newborn),
+        ("body, stops", BODY, Way::Stops),
+        ("body, told", BODY, Way::Told),
+        ("body that sorts", Kind::Sorts(COPIES, &S_BODY), Way::GoesOn),
+        (
+            "body that sorts, from newborn",
+            Kind::Sorts(EMPTY, &S_BODY),
+            Way::GoesOn,
+        ),
+        ("counts", COUNTS, Way::GoesOn),
+        ("counts, newborn", COUNTS, Way::Newborn),
+        ("counts, told", COUNTS, Way::Told),
+        (
+            "counts that sort",
+            Kind::Sorts(COPIES, &S_COUNTS),
+            Way::GoesOn,
+        ),
+        (
+            "counts that sort, from newborn",
+            Kind::Sorts(EMPTY, &S_COUNTS),
+            Way::GoesOn,
+        ),
+        ("counts that fade", FADING, Way::GoesOn),
+        ("counts that fade, newborn", FADING, Way::Newborn),
+        ("network", NETWORK, Way::GoesOn),
+        ("network, newborn", NETWORK, Way::Newborn),
+        ("network, told", NETWORK, Way::Told),
+        (
+            "network that sorts",
+            Kind::Sorts(COPIES, &S_NETWORK),
+            Way::GoesOn,
+        ),
+        (
+            "network that sorts, from newborn",
+            Kind::Sorts(EMPTY, &S_NETWORK),
+            Way::GoesOn,
+        ),
+        (
+            "network that replays",
+            Kind::Network(5, 128, 0.01, 20_000),
+            Way::GoesOn,
+        ),
+    ];
+    let mut jobs = Vec::new();
+    for (s, &(_, a, b)) in switches.iter().enumerate() {
+        for (pair, (first, second)) in books[a]
+            .iter()
+            .flat_map(|f| books[b].iter().map(move |s| (*f, *s)))
+            .enumerate()
+        {
+            for (r, &(_, kind, way)) in rows.iter().enumerate() {
+                // Networks draw their first links with another seed for each pair of books.
+                jobs.push((s, r, first, second, kind, way, pair as u64 + 1));
+            }
+        }
+    }
+    let texts: std::collections::HashMap<&str, Vec<u8>> =
+        books.iter().flatten().map(|id| (*id, text(id))).collect();
+    let done: Vec<Course> = in_parallel(&jobs, |&(_, _, first, second, kind, way, seed)| {
+        let (first, second) = (&texts[first], &texts[second]);
+        // No letter of the first text is both learned and kept apart.
+        assert!(first.len() >= FIRST + BACK + HELD && second.len() >= SECOND);
+        let held = &first[first.len() - HELD..];
+        let parts = [
+            &first[..FIRST],
+            &second[..SECOND],
+            &first[FIRST..FIRST + BACK],
+        ];
+        course(&|| kind.make(seed), way, parts, held, BLOCK)
+    });
+
+    let b = FIRST / BLOCK;
+    let (s0, s1) = (b, b + SECOND / BLOCK);
+    let p = PART / BLOCK;
+    println!(
+        "Bits per letter ({set} texts). First text: its last {}k letters. Second text: its first {}k, more than the same reader newborn,",
+        PART / 1000,
+        PART / 1000
+    );
+    println!(
+        "its last {}k. Held part of the first text, asked without learning: at the end of the first text, then more after the second.",
+        PART / 1000
+    );
+    println!(
+        "First text again: its first 10k, more than at the end of the first text. Then numbers held, products per letter in the first and second text, kinds found. Below: each pair of books."
+    );
+    // The same reader, newborn or told: for counts that fade, their own; for the others, the plain one.
+    let find = |row: &str, way: &str| -> Option<usize> {
+        if row.contains("replays") {
+            return None;
+        }
+        let base = if row.starts_with("counts that fade") {
+            "counts that fade"
+        } else {
+            row.split([' ', ',']).next().expect("a name")
+        };
+        rows.iter()
+            .position(|(n, ..)| *n == format!("{base}, {way}"))
+    };
+    let mut data = Vec::new();
+    for (s, (name, ..)) in switches.iter().enumerate() {
+        println!("\n{name}");
+        let of = |r: usize| -> Vec<&Course> {
+            jobs.iter()
+                .zip(&done)
+                .filter(|((js, jr, ..), _)| *js == s && *jr == r)
+                .map(|(_, d)| d)
+                .collect()
+        };
+        let mut table = Vec::new();
+        let mut pairs: Vec<(String, Vec<Vec<f32>>)> = Vec::new();
+        for (r, (row, _, way)) in rows.iter().enumerate() {
+            let mine = of(r);
+            let newborn = match way {
+                Way::GoesOn => find(row, "newborn"),
+                _ => None,
+            };
+            let at = |read: &Course, from: usize, to: usize| mean(&read.curve[from..to]);
+            let mut columns: Vec<Vec<f32>> = vec![
+                mine.iter().map(|d| at(d, s0 - p, s0)).collect(),
+                mine.iter().map(|d| at(d, s0, s0 + p)).collect(),
+                match newborn {
+                    Some(n) => mine
+                        .iter()
+                        .zip(of(n))
+                        .map(|(d, nb)| at(d, s0, s0 + p) - at(nb, s0, s0 + p))
+                        .collect(),
+                    None => vec![f32::NAN; mine.len()],
+                },
+                mine.iter().map(|d| at(d, s1 - p, s1)).collect(),
+                mine.iter().map(|d| d.kept[0]).collect(),
+                mine.iter().map(|d| d.kept[1] - d.kept[0]).collect(),
+                mine.iter().map(|d| at(d, s1, s1 + 1)).collect(),
+                mine.iter()
+                    .map(|d| at(d, s1, s1 + 1) - at(d, s0 - p, s0))
+                    .collect(),
+            ];
+            columns.push(mine.iter().map(|d| d.holds[1] as f32).collect());
+            columns.push(mine.iter().map(|d| d.work[0] as f32).collect());
+            columns.push(mine.iter().map(|d| d.work[1] as f32).collect());
+            columns.push(mine.iter().map(|d| d.sorted as f32).collect());
+            print!("   {row:<33}");
+            let numbers: Vec<[f32; 2]> = columns.iter().map(|c| margin(c)).collect();
+            for (i, [m, e]) in numbers.iter().enumerate() {
+                match i {
+                    8 => print!("{:>10.0}", m),
+                    9 | 10 => print!("{:>8.0}", m),
+                    11 => print!("{:>5.1}", m),
+                    _ if m.is_nan() => print!("{:>13}", "–"),
+                    _ => print!("{:>7.2} ±{:<4.2}", m, e),
+                }
+            }
+            println!();
+            let curve: Vec<f32> = (0..mine[0].curve.len())
+                .map(|i| mean(&mine.iter().map(|d| d.curve[i]).collect::<Vec<_>>()))
+                .collect();
+            pairs.push((row.to_string(), columns.clone()));
+            table
+                .push(json!({ "name": row, "numbers": numbers, "pairs": columns, "curve": curve }));
+        }
+        println!(
+            "   Each pair: start of the second text than newborn | lost on the first | first again than told | kinds"
+        );
+        for (row, columns) in &pairs {
+            let told = find(row, "told");
+            let back: Vec<String> = match told {
+                Some(t) => columns[6]
+                    .iter()
+                    .zip(&pairs[t].1[6])
+                    .map(|(a, b)| format!("{:+.2}", a - b))
+                    .collect(),
+                None => vec!["–".into(); columns[6].len()],
+            };
+            let show = |c: &Vec<f32>| {
+                c.iter()
+                    .map(|v| {
+                        if v.is_nan() {
+                            "–".into()
+                        } else {
+                            format!("{v:+.2}")
+                        }
+                    })
+                    .collect::<Vec<String>>()
+                    .join(" ")
+            };
+            println!(
+                "   {row:<33} {} | {} | {} | {}",
+                show(&columns[2]),
+                show(&columns[5]),
+                back.join(" "),
+                columns[11]
+                    .iter()
+                    .map(|v| format!("{v:.0}"))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            );
+        }
+        data.push(json!({ "name": name, "rows": table }));
+    }
+    std::fs::create_dir_all("target").expect("target");
+    let page = include_str!("page.html").replace(
+        "/* data */ null",
+        &serde_json::to_string(&data).expect("json"),
+    );
+    std::fs::write(
+        match set.as_str() {
+            "official" => "target/reading.html".to_string(),
+            other => format!("target/reading-{other}.html"),
+        },
+        page,
+    )
+    .expect("page");
+}
