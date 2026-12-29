@@ -21,6 +21,17 @@ pub struct Head {
 }
 
 impl Head {
+    /// The letter each record follows, by record.
+    pub fn letters(&self) -> Vec<usize> {
+        let mut letters = vec![0; self.count];
+        for (letter, memories) in self.memories.iter().enumerate() {
+            for &(_, id) in memories {
+                letters[id] = letter;
+            }
+        }
+        letters
+    }
+
     /// Memories it holds, and so records in its store.
     pub fn count(&self) -> usize {
         self.count
@@ -176,7 +187,7 @@ impl<L: Links> Stored<L> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::storage::links::{Cached, Mapped, Plain, Ram, Sqlite};
+    use crate::storage::links::{Cached, Logged, Mapped, Plain, Ram, Sqlite};
     use crate::texts::reading::{READING, Reader, Reads, letters};
 
     fn text() -> Vec<u8> {
@@ -202,6 +213,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let size = LETTERS * INPUTS;
         same(Ram::new(size));
+        same(Logged::create(&dir.join("logged"), size, 9, 4).unwrap());
         same(Mapped::open(&dir.join("mapped"), size, READING.most * LETTERS, 0).unwrap());
         same(Cached::new(
             Plain::create(&dir.join("plain")).unwrap(),
