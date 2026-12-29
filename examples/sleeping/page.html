@@ -53,30 +53,41 @@ if (data) {
     const by = {};
     for (const r of data.runs) (by[key(r)] ||= {})[r.store] = r;
     const rows = Object.values(by).map(p => {
-      const r = p.ram, f = p.files, any = r || f;
+      const r = p.ram, f = p.files, w = p.awake, any = r || f || w;
       const cell = (x, g) => x ? g(x) : '…';
+      const sec = x => x.seconds.toFixed(2);
+      const ok = [r, f, w].every(x => !x || (x.as_above && x.left === 0));
       return [data.switches[any.switch], any.first + ' / ' + any.second, any.row, cell(any, x => x.peers),
-        cell(r, x => mb(x.footprint)), cell(f, x => mb(x.footprint)), cell(f, x => mb(x.resident)),
-        cell(r, x => x.seconds.toFixed(0)), cell(f, x => x.seconds.toFixed(0)),
+        cell(r, x => mb(x.resident)), cell(f, x => mb(x.resident)), cell(w, x => mb(x.resident)),
+        cell(r, x => mb(x.footprint)), cell(f, x => mb(x.footprint)),
+        cell(r, sec), cell(f, sec), cell(w, sec),
         cell(f, x => x.naps.wakes), cell(f, x => (1000 * x.naps.waking / Math.max(1, x.naps.wakes)).toFixed(2)),
-        cell(f, x => (1000 * x.naps.sleeping / Math.max(1, x.naps.sleeps)).toFixed(1)),
-        cell(f, x => x.as_above && (!r || r.as_above) ? 'yes' : '<span class="bad">no</span>')];
+        cell(f, x => x.naps.sleeps), cell(f, x => (1000 * x.naps.sleeping / Math.max(1, x.naps.sleeps)).toFixed(1)),
+        ok ? 'yes' : '<span class="bad">no</span>'];
     });
-    html += '<h2>Each course alone: most memory held, and time</h2>' + table(
-      ['Course', 'Books', 'New peer from', 'Peers', 'RAM: footprint MB', 'Files: footprint MB', 'Files: resident MB',
-       'RAM: s', 'Files: s', 'Wakes', 'ms a wake', 'ms a sleep', 'Same numbers'], rows);
+    html += '<h2>Each course alone: most memory held (MB), and time (s)</h2>' +
+      '<p class="note">RAM: peers in RAM. Files: peers that sleep in files. Awake: peers in files that never sleep, the control.</p>' + table(
+      ['Course', 'Books', 'New peer from', 'Peers', 'Resident, RAM', 'Resident, files', 'Resident, awake',
+       'Footprint, RAM', 'Footprint, files', 'RAM', 'Files', 'Awake',
+       'Wakes', 'ms a wake', 'Sleeps', 'ms a sleep', 'Same numbers, no file left'], rows);
   }
   if (data.many) {
-    const m = data.many;
+    const m = data.many, [cold, warm] = m.rounds;
     html += '<h2>' + m.count + ' sleeping peers made from one body of ' + m.records + ' records</h2>' + table(
       ['Moment', 'Resident MB', 'Footprint MB'],
       [['The body asleep, no peer yet', mb(m.start[0]), mb(m.start[1])]].concat(
         m.steps.map(s => [s.peers + ' peers asleep', mb(s.resident), mb(s.footprint)]),
-        [['Most while each wakes, tastes ' + 500 + ' letters, sleeps', mb(m.most[0]), mb(m.most[1])],
+        [['Most while each wakes, tastes 500 letters and sleeps, first time', mb(cold.most[0]), mb(cold.most[1])],
+         ['The same, second time', mb(warm.most[0]), mb(warm.most[1])],
          ['After', mb(m.end[0]), mb(m.end[1])]]));
-    html += '<p>Made in ' + m.making.toFixed(1) + ' s, using ' + mb(m.disk) + ' MB more of the disk. Each one woken in ' +
-      (1000 * m.waking / m.count).toFixed(2) + ' ms, put to sleep in ' + (1000 * m.sleeping / m.count).toFixed(2) +
-      ' ms, all tasted in ' + m.tasting.toFixed(1) + ' s. Each tasted as the body: ' + (m.alike ? 'yes' : 'no') + '.</p>';
+    const per = (x, k) => (1000 * x[k] / m.count).toFixed(2);
+    html += table(['Each peer, in ms', 'First time', 'Second time'],
+      [['Wake: its contexts read, its file mapped', per(cold, 'waking'), per(warm, 'waking')],
+       ['Wake, taste 500 letters, sleep', per(cold, 'seconds'), per(warm, 'seconds')],
+       ['Sleep', per(cold, 'sleeping'), per(warm, 'sleeping')]]);
+    html += '<p>Made in ' + m.making.toFixed(2) + ' s. Free space of the whole disk went down by ' + mb(m.disk_made) +
+      ' MB once they were made, and by ' + mb(m.disk_tasted) + ' MB after they all tasted (other programs count too). ' +
+      'Each tasted as the body: ' + (m.alike ? 'yes' : '<span class="bad">no</span>') + '. Files left: ' + m.left + '.</p>';
   }
   out.innerHTML = html;
 }

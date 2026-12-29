@@ -30,6 +30,8 @@ pub struct Sleeps {
     /// While it sleeps: its records, the numbers it holds, and products to expect then learn, or only expect.
     count: usize,
     costs: (usize, usize, usize),
+    /// Whether it sleeps when told to: one that never does is the control.
+    naps: bool,
 }
 
 impl Sleeps {
@@ -43,7 +45,14 @@ impl Sleeps {
             awake: Some(Stored::new(p, links)),
             count: 0,
             costs: (0, 0, 0),
+            naps: true,
         })
+    }
+
+    /// The same body, which stays awake when told to sleep, its file always mapped: the control.
+    pub fn never_sleeping(mut self) -> Self {
+        self.naps = false;
+        self
     }
 
     fn named(folder: &Path) -> PathBuf {
@@ -122,6 +131,7 @@ impl Sleeps {
             awake: None,
             count,
             costs,
+            naps: self.naps,
         })
     }
 }
@@ -164,7 +174,9 @@ impl Reader for Sleeps {
     }
 
     fn sleeps(&mut self) {
-        self.sleep();
+        if self.naps {
+            self.sleep();
+        }
     }
 }
 

@@ -4,8 +4,8 @@
 //!     python3 examples/reading/texts.py
 //!     cargo run --release --example sleeping -- [texts folder] [practice | official]
 //!
-//! The texts are those listed in `examples/reading/texts.py`, which downloads and cleans them. About 25 minutes for
-//! the official books, 8 for practice. Files go to target/sleeping-files and are removed as each run ends.
+//! The texts are those listed in `examples/reading/texts.py`, which downloads and cleans them. About 10 minutes for
+//! the official books, 4 for practice. Files go to target/sleeping-files and are removed as each run ends.
 //!
 //! One course alone, as the runs above start it:
 //!
@@ -42,6 +42,8 @@ const BLOCK: usize = 10_000;
 const TASTE: usize = 500;
 /// Runs alone at a time, for RAM and time.
 const AT_ONCE: usize = 6;
+/// Peers on bodies in RAM, on bodies that sleep in files, and on bodies in files that never sleep: the control.
+const STORES: [&str; 3] = ["ram", "files", "awake"];
 
 const FROM_NEWBORN: Asking = Asking {
     copies: false,
@@ -61,6 +63,11 @@ fn reader(store: &str, row: &str, folder: &Path) -> Box<dyn Reader + Send> {
     let inner: Box<dyn Reader + Send> = match store {
         "ram" => Box::new(Reads::new(READING)),
         "files" => Box::new(Sleeps::new(READING, folder).expect("a folder for files")),
+        "awake" => Box::new(
+            Sleeps::new(READING, folder)
+                .expect("a folder for files")
+                .never_sleeping(),
+        ),
         _ => panic!("ram or files"),
     };
     Box::new(Peers::new(p, inner))
@@ -87,8 +94,8 @@ fn run(store: &str, row: &str, first: &[u8], second: &[u8], folder: &Path) -> Co
     )
 }
 
-/// Bytes the program holds now: all its resident pages, and its footprint, which leaves out file pages it has not
-/// written.
+/// Bytes the program holds now: all its resident pages, and its footprint, which leaves out the pages of mapped files,
+/// written or not.
 fn memory() -> (u64, u64) {
     let mut info: libc::rusage_info_v4 = unsafe { std::mem::zeroed() };
     // Safety: the call only writes into the struct given, of the flavour asked.
@@ -193,39 +200,53 @@ fn many(folder: &str, book: &str, count: usize) {
         }
     }
     let making = made.elapsed().as_secs_f64();
-    let disk_used = disk.saturating_sub(free(&files));
-    // Each peer in turn wakes, tastes the next letters of the book, and sleeps again.
-    let before = (
-        WAKING.load(Ordering::Relaxed),
-        SLEEPING.load(Ordering::Relaxed),
-    );
-    let start = Instant::now();
-    let (sums, most) = watched(|| {
-        let mut sums = Vec::with_capacity(count);
-        for peer in &mut peers {
-            let mut sum = 0.0;
-            for &letter in tasted {
-                sum += bits(&peer.expects(), letter);
-                peer.reads(letter);
+    let disk_made = disk as i64 - free(&files) as i64;
+    // Each peer in turn wakes, tastes the next letters of the book, and sleeps again: twice. The first time, a copy's
+    // pages are read from the disk, as the system's cache holds them only for the body's own file; the second time,
+    // they may still be in that cache.
+    let mut rounds = Vec::new();
+    let mut sums = Vec::new();
+    for _ in 0..2 {
+        let before = (
+            WAKING.load(Ordering::Relaxed),
+            SLEEPING.load(Ordering::Relaxed),
+        );
+        let start = Instant::now();
+        let (round, most) = watched(|| {
+            let mut sums = Vec::with_capacity(count);
+            for peer in &mut peers {
+                let mut sum = 0.0;
+                for &letter in tasted {
+                    sum += bits(&peer.expects(), letter);
+                    peer.reads(letter);
+                }
+                peer.sleeps();
+                sums.push(sum / TASTE as f32);
             }
-            peer.sleeps();
-            sums.push(sum / TASTE as f32);
-        }
-        sums
-    });
-    let tasting = start.elapsed().as_secs_f64();
-    let waking = (WAKING.load(Ordering::Relaxed) - before.0) as f64 / 1e9;
-    let sleeping = (SLEEPING.load(Ordering::Relaxed) - before.1) as f64 / 1e9;
-    let at_end = memory();
-    // The body itself, woken, tastes the same letters: each copy must say the same.
-    let mut sum = 0.0;
-    for &letter in tasted {
-        sum += bits(&body.expects(), letter);
-        body.reads(letter);
+            sums
+        });
+        rounds.push(json!({
+            "seconds": start.elapsed().as_secs_f64(),
+            "waking": (WAKING.load(Ordering::Relaxed) - before.0) as f64 / 1e9,
+            "sleeping": (SLEEPING.load(Ordering::Relaxed) - before.1) as f64 / 1e9,
+            "most": most,
+        }));
+        sums.push(round);
     }
-    let alike = sums
-        .iter()
-        .all(|s| s.to_bits() == (sum / TASTE as f32).to_bits());
+    let disk_tasted = disk as i64 - free(&files) as i64;
+    let at_end = memory();
+    // The body itself, woken, tastes the same letters twice: each copy must say the same, each time.
+    let mut alike = true;
+    for round in &sums {
+        let mut sum = 0.0;
+        for &letter in tasted {
+            sum += bits(&body.expects(), letter);
+            body.reads(letter);
+        }
+        body.sleep();
+        let sum = (sum / TASTE as f32).to_bits();
+        alike &= round.iter().all(|s| s.to_bits() == sum);
+    }
     let records = body.holds() / ((LETTERS + 1) * INPUTS);
     drop(peers);
     drop(body);
@@ -237,11 +258,9 @@ fn many(folder: &str, book: &str, count: usize) {
         "start": [at_start.0, at_start.1],
         "steps": steps,
         "making": making,
-        "disk": disk_used,
-        "tasting": tasting,
-        "waking": waking,
-        "sleeping": sleeping,
-        "most": most,
+        "disk_made": disk_made,
+        "disk_tasted": disk_tasted,
+        "rounds": rounds,
         "end": [at_end.0, at_end.1],
         "alike": alike,
         "left": left,
@@ -385,7 +404,7 @@ fn main() {
     let mut jobs = Vec::new();
     for &(s, first, second) in &pairs {
         for row in ["copy", "newborn"] {
-            for store in ["ram", "files"] {
+            for store in STORES {
                 jobs.push((s, first, second, row, store));
             }
         }
@@ -395,25 +414,27 @@ fn main() {
         .flatten()
         .map(|id| (*id, text(folder, id)))
         .collect();
-    let done: Vec<(String, f32)> = in_parallel(&jobs, |&(_, first, second, row, store)| {
+    let done: Vec<(String, f32, usize)> = in_parallel(&jobs, |&(_, first, second, row, store)| {
         let files = files_folder().join(format!("same-{first}-{second}-{row}-{store}"));
         std::fs::create_dir_all(&files).expect("folder");
         let course = run(store, row, &texts[first], &texts[second], &files);
+        let left = std::fs::read_dir(&files).expect("folder").count();
         std::fs::remove_dir_all(&files).ok();
-        (format!("{course:?}"), course.kept[1] - course.kept[0])
+        (format!("{course:?}"), course.kept[1] - course.kept[0], left)
     });
     let mut same = Vec::new();
-    for (k, job) in jobs.iter().enumerate().step_by(2) {
+    for (k, job) in jobs.iter().enumerate().step_by(STORES.len()) {
         let (s, first, second, row, _) = *job;
-        let equal = done[k].0 == done[k + 1].0;
+        let equal = (1..STORES.len()).all(|i| done[k].0 == done[k + i].0);
+        let left: usize = (0..STORES.len()).map(|i| done[k + i].2).sum();
         // Bits of the part of book 1 kept apart lost while reading book 2, as in experiment 33.
         let lost = done[k].1;
         println!(
-            "{} {first}/{second} {row}: {}, lost {lost:+.3}",
+            "{} {first}/{second} {row}: {}, lost {lost:+.3}, files left {left}",
             names[s],
             if equal { "same" } else { "DIFFERENT" }
         );
-        same.push(json!({ "switch": s, "first": first, "second": second, "row": row, "same": equal, "lost": lost }));
+        same.push(json!({ "switch": s, "first": first, "second": second, "row": row, "same": equal, "lost": lost, "left": left }));
     }
     println!("Same numbers: {:.0} s", started.elapsed().as_secs_f64());
     data.lock().expect("data")["same"] = json!(same);
@@ -438,14 +459,15 @@ fn main() {
                     let out = child(&["--one", store, row, &folder_s, first, second]);
                     let equal = out["course"].as_str() == Some(done[k].0.as_str());
                     println!(
-                        "{} {first}/{second} {row} {store}: {:.1} s, resident {:.0} MB, footprint {:.0} MB, wakes {}, sleeps {}, as above {}",
+                        "{} {first}/{second} {row} {store}: {:.2} s, resident {:.0} MB, footprint {:.0} MB, wakes {}, sleeps {}, as above {}, files left {}",
                         names[s],
                         out["seconds"].as_f64().unwrap_or(0.0),
                         out["resident"].as_f64().unwrap_or(0.0) / 1e6,
                         out["footprint"].as_f64().unwrap_or(0.0) / 1e6,
                         out["naps"]["wakes"],
                         out["naps"]["sleeps"],
-                        equal
+                        equal,
+                        out["left"]
                     );
                     std::io::stdout().flush().ok();
                     let mut d = data.lock().expect("data");
