@@ -1,4 +1,4 @@
-"""Downloads the books of experiment 32 from Project Gutenberg and cleans them into target/texts.
+"""Downloads the books of experiments 32 and 33 from Project Gutenberg and cleans them into target/texts.
 
     python3 examples/reading/texts.py [book numbers]
 
@@ -36,6 +36,15 @@ BOOKS = {
     "903": "Arthur Conan Doyle, The White Company",
     "113": "Frances Hodgson Burnett, The Secret Garden",
     "146": "Frances Hodgson Burnett, A Little Princess",
+    # Official for experiment 33, which used all the books above for practice and rehearsal.
+    "5097": "Jules Verne, Vingt mille lieues sous les mers",
+    "14287": "Jules Verne, L'île mystérieuse",
+    "13456": "Comtesse de Ségur, Les deux nigauds",
+    "12979": "Comtesse de Ségur, Le général Dourakine",
+    "244": "Arthur Conan Doyle, A Study in Scarlet",
+    "108": "Arthur Conan Doyle, The Return of Sherlock Holmes",
+    "770": "E. Nesbit, The Story of the Treasure Seekers",
+    "836": "E. Nesbit, The Phoenix and the Carpet",
 }
 ALPHABET = "abcdefghijklmnopqrstuvwxyzéèêàâçùûîôëïœ .,'"
 

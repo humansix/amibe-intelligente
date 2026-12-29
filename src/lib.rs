@@ -21,6 +21,7 @@ pub mod listening;
 pub mod nerves;
 pub mod offspring;
 pub mod organism;
+pub mod peers;
 pub mod persistence;
 pub mod phrase;
 pub mod physics;

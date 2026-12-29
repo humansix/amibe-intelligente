@@ -52,9 +52,21 @@ pub trait Reader {
     fn copy(&self) -> Box<dyn Reader + Send>;
     /// Products it takes to expect, then learn, the next letter, as it is now.
     fn work(&self) -> usize;
+    /// Products it takes to expect the next letter without learning it, as it is now.
+    fn tastes(&self) -> usize {
+        self.work()
+    }
     /// Kinds of text it found.
     fn sorted(&self) -> usize {
         1
+    }
+    /// Letters and answers its parts sent each other, since it began.
+    fn messages(&self) -> u64 {
+        0
+    }
+    /// Which of its parts reads now.
+    fn speaking(&self) -> usize {
+        0
     }
 }
 
@@ -242,6 +254,11 @@ impl Reader for Reads {
         // To find the memories, then to expect, then to learn.
         mine * INPUTS + 2 * asked * LETTERS * INPUTS
     }
+
+    fn tastes(&self) -> usize {
+        let mine = self.memories[self.last as usize].len();
+        mine * INPUTS + self.p.asks.min(mine) * LETTERS * INPUTS
+    }
 }
 
 /// How a reader finds by itself which kind of text it reads, from how often each letter came lately.
@@ -425,6 +442,10 @@ impl Reader for Sorts {
     fn sorted(&self) -> usize {
         self.readers.len()
     }
+
+    fn speaking(&self) -> usize {
+        self.now
+    }
 }
 
 /// Counts what came after each of the last few letters, and mixes the longer contexts with the shorter ones.
@@ -524,6 +545,10 @@ impl Reader for Counts {
         // To mix the odds of each context, then to count; and to add the counts, if they may be halved.
         let lengths = self.order + 1;
         lengths * LETTERS + lengths + self.most.map_or(0, |_| lengths * LETTERS)
+    }
+
+    fn tastes(&self) -> usize {
+        (self.order + 1) * LETTERS
     }
 }
 
@@ -673,6 +698,11 @@ impl Reader for Network {
             units * self.sees + LETTERS * (units + 1) + 2 * LETTERS * units + units * self.sees;
         once * if self.replay > 0 { 2 } else { 1 }
     }
+
+    fn tastes(&self) -> usize {
+        let units = self.hidden.len();
+        units * self.sees + LETTERS * (units + 1)
+    }
 }
 
 impl Network {
@@ -733,6 +763,13 @@ pub struct Course {
     pub work: [f64; 3],
     /// Kinds of text found by the end.
     pub sorted: usize,
+    /// Messages per letter, on average, in each of the three parts.
+    pub messages: [f64; 3],
+    /// Letters into each part before another of its parts reads than the one reading when the part began.
+    pub turns: [Option<usize>; 3],
+    /// Times the part that reads changed in each part, and the one reading at the end of each.
+    pub changes: [usize; 3],
+    pub ends: [usize; 3],
 }
 
 /// Bits per letter of a copy of this reader, which only reads.
@@ -758,6 +795,8 @@ pub fn course(
     let mut other: Option<Box<dyn Reader + Send>> = None;
     let mut curve = Vec::new();
     let (mut work, mut kept, mut holds) = ([0.0; 3], [0.0; 2], [0; 2]);
+    let (mut messages, mut turns) = ([0.0; 3], [None; 3]);
+    let (mut changes, mut ends) = ([0; 3], [0; 3]);
     for (part, text) in parts.iter().enumerate() {
         match (part, way) {
             (1, Way::Newborn) => reader = make(),
@@ -766,6 +805,8 @@ pub fn course(
             _ => {}
         }
         let learns = !(way == Way::Stops && part > 0);
+        let (sent, speaking) = (reader.messages(), reader.speaking());
+        ends[part] = speaking;
         let mut sum = 0.0;
         for (i, &letter) in text.iter().enumerate() {
             work[part] += reader.work() as f64;
@@ -775,12 +816,20 @@ pub fn course(
             } else {
                 reader.reads(letter);
             }
+            if turns[part].is_none() && reader.speaking() != speaking {
+                turns[part] = Some(i + 1);
+            }
+            if reader.speaking() != ends[part] {
+                changes[part] += 1;
+                ends[part] = reader.speaking();
+            }
             if (i + 1) % block == 0 {
                 curve.push(sum / block as f32);
                 sum = 0.0;
             }
         }
         work[part] /= text.len() as f64;
+        messages[part] = (reader.messages() - sent) as f64 / text.len() as f64;
         if part < 2 {
             let first = other.as_deref().unwrap_or(reader.as_ref());
             kept[part] = asked(first, held);
@@ -793,6 +842,10 @@ pub fn course(
         holds,
         work,
         sorted: reader.sorted(),
+        messages,
+        turns,
+        changes,
+        ends,
     }
 }
 
