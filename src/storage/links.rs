@@ -400,11 +400,16 @@ impl<D: Disk> Links for Cached<D> {
     }
 }
 
+/// How many times larger than the records alive a journal's file may grow before segments are freed: so the
+/// emptiest segment is at most about half full.
+const SPARE: usize = 2;
+
 /// Records in a journal on disk, read past the system's cache. The most recently used are kept in RAM; one that is
 /// pushed out and changed waits with others, and they are written together, one after the other, in a free segment
-/// of the file, instead of each at its place. When no segment is free, the one with fewest records still alive is
-/// read, and those are written again with the others. Where each record is, is kept in RAM only: the file cannot be
-/// opened again by another process.
+/// of the file, instead of each at its place. The file grows until it holds twice the records alive (and two
+/// segments more); then, when no segment is free, the one with fewest records still alive is read, and those are
+/// written again with the others. Where each record is, is kept in RAM only: the file cannot be opened again by
+/// another process.
 pub struct Logged {
     size: usize,
     count: usize,
@@ -425,15 +430,12 @@ pub struct Logged {
     owner: Vec<Option<usize>>,
     free: Vec<usize>,
     used: DiskUse,
-    /// Records read again and written again to free a segment, segments read for it, and the time spent reading them.
+    /// Records still alive in the segments read to free them, segments read for it, and the time spent reading them.
     pub cleaned: u64,
     pub cleanings: u64,
     pub cleaning: Duration,
-    /// How many times larger than the records alive the file may grow before segments are cleaned: at least 2, so
-    /// that the emptiest segment is at most half full.
-    spare: usize,
-    /// While flushing, the file grows instead of freeing segments: freeing one could leave a record in RAM as its
-    /// only copy again, and the flush would not end.
+    /// While flushing, a record in RAM whose segment is freed is written again at once, instead of being marked as
+    /// changed: else the flush could find it changed again, and not end.
     flushing: bool,
 }
 
@@ -462,7 +464,6 @@ impl Logged {
             cleaned: 0,
             cleanings: 0,
             cleaning: Duration::ZERO,
-            spare: 2,
             flushing: false,
         })
     }
@@ -548,8 +549,7 @@ impl Logged {
             return segment;
         }
         // The file may hold twice the records alive, and a little more, before segments are cleaned.
-        if self.flushing || self.segments() * self.batch < self.spare * self.count + 2 * self.batch
-        {
+        if self.segments() * self.batch < SPARE * self.count + 2 * self.batch {
             self.owner.resize(self.owner.len() + self.batch, None);
             // The whole segment is in the file, even if a short batch is written in it.
             self.file
@@ -581,8 +581,15 @@ impl Logged {
                 if self.waiting.iter().any(|(w, _)| *w == id) {
                     // A copy as new is already waiting to be written.
                 } else if let Some(&slot) = self.at.get(&id) {
-                    // Its copy in RAM is now the only one: it must be written when it is pushed out.
-                    self.held[slot].1 = true;
+                    if self.flushing {
+                        // Written again with the flush, from RAM, which may be newer than the disk.
+                        let copy = self.slots[slot * self.size..(slot + 1) * self.size].to_vec();
+                        self.waiting.push((id, copy));
+                        self.held[slot].1 = false;
+                    } else {
+                        // Its copy in RAM is now the only one: it must be written when it is pushed out.
+                        self.held[slot].1 = true;
+                    }
                 } else {
                     self.waiting
                         .push((id, numbers[k * self.size..(k + 1) * self.size].to_vec()));
@@ -742,7 +749,7 @@ mod tests {
             assert_eq!(journal.add(from), ram.add(from));
         }
         for step in 0..20_000 {
-            if step % 500 == 499 {
+            if step % 50 == 49 {
                 // Flushing often, and writing on after it, must neither hang nor lose a record.
                 journal.flush();
             }
@@ -757,6 +764,11 @@ mod tests {
             ram.get_mut(id)[step % 4] += value;
         }
         assert!(journal.cleaned > 0, "segments were cleaned");
+        assert!(
+            journal.owner.len() <= SPARE * journal.count + 3 * 3,
+            "the file stays within twice the records, flushed often: {} places",
+            journal.owner.len()
+        );
         journal.flush();
         assert!(journal.held.iter().all(|h| !h.1) && journal.waiting.is_empty());
         assert!(

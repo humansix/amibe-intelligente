@@ -447,10 +447,10 @@ fn peak() -> f64 {
     }
 }
 
-/// Records asked for, in order, and whether each is changed.
+/// Records asked for, in order.
 struct Traced {
     ram: Ram,
-    asked: Vec<(u32, bool)>,
+    asked: Vec<u32>,
 }
 
 impl Links for Traced {
@@ -459,18 +459,18 @@ impl Links for Traced {
     }
     fn add(&mut self, from: Option<usize>) -> usize {
         if let Some(from) = from {
-            self.asked.push((from as u32, false));
+            self.asked.push(from as u32);
         }
         let id = self.ram.add(from);
-        self.asked.push((id as u32, true));
+        self.asked.push(id as u32);
         id
     }
     fn get(&mut self, id: usize) -> &[f32] {
-        self.asked.push((id as u32, false));
+        self.asked.push(id as u32);
         self.ram.get(id)
     }
     fn get_mut(&mut self, id: usize) -> &mut [f32] {
-        self.asked.push((id as u32, true));
+        self.asked.push(id as u32);
         self.ram.get_mut(id)
     }
     fn flush(&mut self) {}
@@ -479,9 +479,11 @@ impl Links for Traced {
 /// The rank of a record asked for at a step: the cache pushes out the lowest.
 type Rank<'a> = dyn Fn(usize, u32, &mut std::collections::HashMap<u32, usize>) -> usize + 'a;
 
-/// Records read from disk per letter, from the records the body asks for, by four caches of the same room:
+/// Records read from disk per letter, from the records the body asks for, by five caches of the same room:
 /// - one that pushes out the record used longest ago, as the stores of experiments 34 and 35;
-/// - one that keeps the records asked for most often, those of frequent letters ("keep the frequent letters");
+/// - one that keeps the records asked for most often since the start, never forgotten;
+/// - one that keeps in RAM all the records of the letters asked for most often over the whole course, given in
+///   advance, up to three quarters of the room, the others used longest ago out ("keep the frequent letters");
 /// - one that keeps the records of a letter side by side and reads and pushes them out together;
 /// - one that knows the future and pushes out the record that will be asked for last: no cache of that room
 ///   that reads one record at a time can read fewer.
@@ -508,7 +510,7 @@ fn bound(folder: &str, first: &str, second: &str) -> Vec<Value> {
         body.learns(letter);
     }
     let letter_of = body.sleep().letters();
-    let asked: Vec<u32> = body.links().asked.iter().map(|&(id, _)| id).collect();
+    let asked: Vec<u32> = body.links().asked.clone();
     let made = body.memories();
     let mut next = vec![usize::MAX; asked.len()];
     let mut seen: HashMap<u32, usize> = HashMap::new();
