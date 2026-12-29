@@ -55,7 +55,7 @@ flowchart TD
     Born -- "from a newborn (counts)" --> Nb["A newborn tastes the last 500 letters,<br/>then learns beside the reading peer;<br/>given up after 20,000 letters"]
 ```
 
-The first peer is never young: it starts as if it had read 20,000 letters, so it does not compare every 2,000 letters. A peer born or given the text starts its count of letters again. Numbers are the settings of experiment 33, chosen on practice books. Messages are counted: each letter sent, each answer, each hand-over.
+The first peer is never young: it starts as if it had read 20,000 letters, so it does not compare every 2,000 letters unless a newborn is on trial. A copy, or a newborn given the text, starts its count of letters again; a peer handed the text back keeps its count. Numbers are the settings of experiment 33, chosen on practice books. Messages are counted: each letter sent, each answer, each hand-over.
 
 **Peers that all taste every letter** are a variant, run for comparison. Every other peer is sent every letter, tastes it and answers (2 messages per letter for each peer), and peers compare at every letter on the last 500, with the same thresholds. The rules of surprise and patience are not used.
 

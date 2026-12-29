@@ -13,7 +13,7 @@ The code is split into folders by what it is about, like modules in a web framew
 | `storage/` | `persistence.rs` (SQLite thread) |
 | `lab.rs` | Reproducible simulator without actors, for experiments |
 
-`base/` holds what the rest is built on, though some of it, such as the engine, uses worlds and bodies. Some folder names avoid a file of the same name (`worlds/world.rs`, not `world/world.rs`) and Rust's own `core`.
+`base/` holds what the rest is built on, though some of it uses other folders: the engine uses bodies, and compounds use the environment, bodies and storage. Some folder names avoid a file of the same name (`worlds/world.rs`, not `world/world.rs`) and Rust's own `core`.
 
 ## 1. Biology is separate from the actor
 
