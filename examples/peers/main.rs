@@ -51,6 +51,17 @@ const EMPTY: Sorting = Sorting {
     copies: false,
     ..SORTING
 };
+/// Sorting that follows letter frequencies over about 500 letters instead of 1,000, and so lets them stray farther
+/// from a kind: proposed in review.
+const FASTER: Sorting = Sorting {
+    lately: 0.002,
+    apart: 0.28,
+    ..SORTING
+};
+const FASTER_EMPTY: Sorting = Sorting {
+    copies: false,
+    ..FASTER
+};
 const ASKED: Asking = ASKING;
 const ASKED_EMPTY: Asking = Asking {
     copies: false,
@@ -131,6 +142,11 @@ fn main() {
         ("body, newborn", BODY, Way::Newborn),
         ("body, told", BODY, Way::Told),
         ("body that sorts", Kind::Sorts(COPIES, &S_BODY), Way::GoesOn),
+        (
+            "body that sorts faster",
+            Kind::Sorts(FASTER, &S_BODY),
+            Way::GoesOn,
+        ),
         ("body peers", Kind::Peers(ASKED, &S_BODY), Way::GoesOn),
         (
             "body peers, from newborn",
@@ -150,7 +166,16 @@ fn main() {
             Kind::Sorts(EMPTY, &S_COUNTS),
             Way::GoesOn,
         ),
-        ("counts peers", Kind::Peers(ASKED, &S_COUNTS), Way::GoesOn),
+        (
+            "counts that sort faster, from newborn",
+            Kind::Sorts(FASTER_EMPTY, &S_COUNTS),
+            Way::GoesOn,
+        ),
+        (
+            "counts peers, from a copy",
+            Kind::Peers(ASKED, &S_COUNTS),
+            Way::GoesOn,
+        ),
         (
             "counts peers, from newborn",
             Kind::Peers(ASKED_EMPTY, &S_COUNTS),
@@ -202,7 +227,7 @@ fn main() {
         PART / 1000
     );
     println!(
-        "First text again: its first 10k, more than at the end of the first text. Then numbers held, products per letter in the first and second text, kinds found. Below: each pair of books."
+        "First text again: its first 10k, more than at the end of the first text. Then numbers held, products per letter in the first and second text, peers or kinds at the end, messages per letter in the second text (– if not peers), and letters into the second text, then into the first again, before another peer or kind reads (– if none). Below: each pair of books."
     );
     // The same reader, newborn or told: for counts that fade, their own; for the others, the plain one.
     let find = |row: &str, way: &str| -> Option<usize> {
@@ -252,10 +277,27 @@ fn main() {
             columns.push(mine.iter().map(|d| d.work[0] as f32).collect());
             columns.push(mine.iter().map(|d| d.work[1] as f32).collect());
             columns.push(mine.iter().map(|d| d.sorted as f32).collect());
-            columns.push(mine.iter().map(|d| d.messages[1] as f32).collect());
+            let peers = row.contains("peers");
+            columns.push(
+                mine.iter()
+                    .map(|d| {
+                        if peers {
+                            d.messages[1] as f32
+                        } else {
+                            f32::NAN
+                        }
+                    })
+                    .collect(),
+            );
             let turn = |d: &Course, part: usize| d.turns[part].map_or(f32::NAN, |t| t as f32);
             columns.push(mine.iter().map(|d| turn(d, 1)).collect());
             columns.push(mine.iter().map(|d| turn(d, 2)).collect());
+            for part in 0..3 {
+                columns.push(mine.iter().map(|d| d.changes[part] as f32).collect());
+            }
+            for part in 1..3 {
+                columns.push(mine.iter().map(|d| d.ends[part] as f32).collect());
+            }
             print!("   {row:<38}");
             let numbers: Vec<[f32; 2]> = columns.iter().map(|c| margin(c)).collect();
             for (i, [m, e]) in numbers.iter().enumerate() {
@@ -263,8 +305,11 @@ fn main() {
                     8 => print!("{:>10.0}", m),
                     9 | 10 => print!("{:>8.0}", m),
                     11 => print!("{:>5.1}", m),
+                    12 if m.is_nan() => print!("{:>7}", "–"),
                     12 => print!("{:>7.3}", m),
+                    13 | 14 if m.is_nan() => print!("{:>8}", "–"),
                     13 | 14 => print!("{:>8.0}", m),
+                    15.. => {}
                     _ if m.is_nan() => print!("{:>13}", "–"),
                     _ => print!("{:>7.2} ±{:<4.2}", m, e),
                 }
@@ -278,7 +323,7 @@ fn main() {
                 .push(json!({ "name": row, "numbers": numbers, "pairs": columns, "curve": curve }));
         }
         println!(
-            "   Each pair: start of the second text than newborn | lost on the first | first again than told | peers or kinds | letters before another reads, in the second text, then the first again"
+            "   Each pair: start of the second text than newborn | lost on the first | first again than told | peers or kinds | letters before another reads, in the second text, then the first again | changes of reader in each part, then which one reads at the end of the second text and of the first again"
         );
         for (row, columns) in &pairs {
             let told = find(row, "told");
@@ -286,7 +331,7 @@ fn main() {
                 Some(t) => columns[6]
                     .iter()
                     .zip(&pairs[t].1[6])
-                    .map(|(a, b)| format!("{:+.2}", a - b))
+                    .map(|(a, b)| format!("{:+.3}", a - b))
                     .collect(),
                 None => vec!["–".into(); columns[6].len()],
             };
@@ -296,7 +341,7 @@ fn main() {
                         if v.is_nan() {
                             "–".into()
                         } else {
-                            format!("{v:+.2}")
+                            format!("{v:+.3}")
                         }
                     })
                     .collect::<Vec<String>>()
@@ -314,8 +359,20 @@ fn main() {
                     .collect::<Vec<String>>()
                     .join(" ")
             };
+            let changes: Vec<String> = (0..columns[15].len())
+                .map(|k| {
+                    format!(
+                        "{}/{}/{}>{},{}",
+                        columns[15][k],
+                        columns[16][k],
+                        columns[17][k],
+                        columns[18][k],
+                        columns[19][k]
+                    )
+                })
+                .collect();
             println!(
-                "   {row:<38} {} | {} | {} | {} | {} | {}",
+                "   {row:<38} {} | {} | {} | {} | {} | {} | {}",
                 show(&columns[2]),
                 show(&columns[5]),
                 back.join(" "),
@@ -325,7 +382,8 @@ fn main() {
                     .collect::<Vec<_>>()
                     .join(" "),
                 turns(&columns[13]),
-                turns(&columns[14])
+                turns(&columns[14]),
+                changes.join(" ")
             );
         }
         data.push(json!({ "name": name, "rows": table }));

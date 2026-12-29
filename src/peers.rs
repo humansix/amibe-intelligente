@@ -7,7 +7,6 @@
 //! The peers live in one program and talk through counted messages. Nothing is sent over a network, and there is no
 //! delay.
 
-use std::cell::Cell;
 use std::collections::VecDeque;
 
 use serde::{Deserialize, Serialize};
@@ -153,8 +152,9 @@ pub struct Peers {
     since: u64,
     newborn: Box<dyn Reader + Send>,
     messages: u64,
-    /// Products spent by peers other than the reading one, not yet counted in `work`.
-    owed: Cell<usize>,
+    /// Products spent by peers other than the reading one while it read this letter, and the last letter.
+    owed: usize,
+    spent: usize,
 }
 
 impl Peers {
@@ -174,7 +174,8 @@ impl Peers {
             wait: p.patience,
             since: 0,
             messages: 0,
-            owed: Cell::new(0),
+            owed: 0,
+            spent: 0,
         }
     }
 
@@ -193,8 +194,8 @@ impl Peers {
         (3.0 / self.p.lately) as u64
     }
 
-    fn owes(&self, work: usize) {
-        self.owed.set(self.owed.get() + work);
+    fn owes(&mut self, work: usize) {
+        self.owed += work;
     }
 
     fn reads_letter(&mut self, letter: u8, learns: bool) {
@@ -220,7 +221,7 @@ impl Peers {
                 peer.keeps(surprise, p.taste);
             } else if p.everyone {
                 // Is sent the letter, tastes it, and answers how surprised it was.
-                spent += peer.reader.work();
+                spent += peer.reader.tastes();
                 peer.takes(letter, false, p.taste);
                 self.messages += 2;
             }
@@ -298,7 +299,8 @@ impl Peers {
                 self.peers[i].window()
             } else {
                 self.messages += self.last.len() as u64 + 1;
-                self.owes(self.last.len() * self.peers[i].reader.work());
+                let work = self.last.len() * self.peers[i].reader.tastes();
+                self.owes(work);
                 self.peers[i].tastes(&self.last, p.taste)
             };
             if best.is_none_or(|(_, b)| tasted < b) {
@@ -358,7 +360,7 @@ impl Peers {
                 // The newborn is sent the last letters, then learns beside the reading peer.
                 let mut born = Peer::new(self.newborn.copy());
                 self.messages += self.last.len() as u64;
-                self.owes(self.last.len() * born.reader.work());
+                self.owes(self.last.len() * born.reader.tastes());
                 born.tastes(&self.last, p.taste);
                 self.trying = Some(born);
             }
@@ -387,10 +389,12 @@ impl Reader for Peers {
 
     fn learns(&mut self, letter: u8) {
         self.reads_letter(letter, true);
+        self.spent = std::mem::take(&mut self.owed);
     }
 
     fn reads(&mut self, letter: u8) {
         self.reads_letter(letter, false);
+        self.spent = std::mem::take(&mut self.owed);
     }
 
     fn holds(&self) -> usize {
@@ -420,13 +424,14 @@ impl Reader for Peers {
             since: self.since,
             newborn: self.newborn.copy(),
             messages: self.messages,
-            owed: Cell::new(self.owed.get()),
+            owed: self.owed,
+            spent: self.spent,
         })
     }
 
     fn work(&self) -> usize {
-        // The reading peer, and what the others spent since the last letter.
-        self.peers[self.now].reader.work() + self.owed.replace(0)
+        // The reading peer, and what the others spent on the last letter.
+        self.peers[self.now].reader.work() + self.spent
     }
 
     fn sorted(&self) -> usize {
@@ -551,8 +556,18 @@ mod tests {
         peers.expects();
         peers.learns(0);
         assert_eq!(peers.messages() - sent, 2);
-        // The work of the reading peer, and of the other, which tasted the letter.
-        assert!(peers.work() > alone);
+        // The work of the reading peer, and of the other, which tasted the letter; asked twice, the same.
+        assert_eq!(peers.work(), alone + peers.peers[0].reader.tastes());
+        assert_eq!(peers.work(), alone + peers.peers[0].reader.tastes());
+    }
+
+    #[test]
+    fn tasting_costs_less_than_reading_for_the_body() {
+        let mut body = crate::reading::Reads::new(crate::reading::READING);
+        for &letter in &french(5_000) {
+            body.learns(letter);
+        }
+        assert!(body.tastes() < body.work());
     }
 
     #[test]

@@ -52,6 +52,10 @@ pub trait Reader {
     fn copy(&self) -> Box<dyn Reader + Send>;
     /// Products it takes to expect, then learn, the next letter, as it is now.
     fn work(&self) -> usize;
+    /// Products it takes to expect the next letter without learning it, as it is now.
+    fn tastes(&self) -> usize {
+        self.work()
+    }
     /// Kinds of text it found.
     fn sorted(&self) -> usize {
         1
@@ -249,6 +253,11 @@ impl Reader for Reads {
         let asked = self.p.asks.min(mine);
         // To find the memories, then to expect, then to learn.
         mine * INPUTS + 2 * asked * LETTERS * INPUTS
+    }
+
+    fn tastes(&self) -> usize {
+        let mine = self.memories[self.last as usize].len();
+        mine * INPUTS + self.p.asks.min(mine) * LETTERS * INPUTS
     }
 }
 
@@ -537,6 +546,10 @@ impl Reader for Counts {
         let lengths = self.order + 1;
         lengths * LETTERS + lengths + self.most.map_or(0, |_| lengths * LETTERS)
     }
+
+    fn tastes(&self) -> usize {
+        (self.order + 1) * LETTERS
+    }
 }
 
 /// A small network of the usual kind, for comparison: the last few letters, a layer of hidden units, then the odds
@@ -685,6 +698,11 @@ impl Reader for Network {
             units * self.sees + LETTERS * (units + 1) + 2 * LETTERS * units + units * self.sees;
         once * if self.replay > 0 { 2 } else { 1 }
     }
+
+    fn tastes(&self) -> usize {
+        let units = self.hidden.len();
+        units * self.sees + LETTERS * (units + 1)
+    }
 }
 
 impl Network {
@@ -749,6 +767,9 @@ pub struct Course {
     pub messages: [f64; 3],
     /// Letters into each part before another of its parts reads than the one reading when the part began.
     pub turns: [Option<usize>; 3],
+    /// Times the part that reads changed in each part, and the one reading at the end of each.
+    pub changes: [usize; 3],
+    pub ends: [usize; 3],
 }
 
 /// Bits per letter of a copy of this reader, which only reads.
@@ -775,6 +796,7 @@ pub fn course(
     let mut curve = Vec::new();
     let (mut work, mut kept, mut holds) = ([0.0; 3], [0.0; 2], [0; 2]);
     let (mut messages, mut turns) = ([0.0; 3], [None; 3]);
+    let (mut changes, mut ends) = ([0; 3], [0; 3]);
     for (part, text) in parts.iter().enumerate() {
         match (part, way) {
             (1, Way::Newborn) => reader = make(),
@@ -784,6 +806,7 @@ pub fn course(
         }
         let learns = !(way == Way::Stops && part > 0);
         let (sent, speaking) = (reader.messages(), reader.speaking());
+        ends[part] = speaking;
         let mut sum = 0.0;
         for (i, &letter) in text.iter().enumerate() {
             work[part] += reader.work() as f64;
@@ -795,6 +818,10 @@ pub fn course(
             }
             if turns[part].is_none() && reader.speaking() != speaking {
                 turns[part] = Some(i + 1);
+            }
+            if reader.speaking() != ends[part] {
+                changes[part] += 1;
+                ends[part] = reader.speaking();
             }
             if (i + 1) % block == 0 {
                 curve.push(sum / block as f32);
@@ -817,6 +844,8 @@ pub fn course(
         sorted: reader.sorted(),
         messages,
         turns,
+        changes,
+        ends,
     }
 }
 
