@@ -35,6 +35,7 @@ The other modules are worlds and bodies made for one experiment or a few, with n
 | `physics.rs` | A ball that rolls and is pushed, and a body that learns to foresee it |
 | `species.rs` | Whole bodies that reproduce: genes for how many cells and memories, and how to learn |
 | `reading.rs` | Readers that foresee the next letter: the body, counts and a small network, and a wrapper that sorts kinds of text for any of them |
+| `peers.rs` | Peers that read (SPIN): any reader, several times; the one that reads asks the others, by sending its last letters, when it is surprised or young, and the least surprised takes the text, or a new peer is born |
 | `jobs.rs` | Bodies whose cells have different jobs, doubt, and settling elsewhere |
 
 ## 1. Biology is separate from the actor

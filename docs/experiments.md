@@ -3517,3 +3517,51 @@ python3 examples/reading/texts.py
 cargo run --release --example reading
 ```
 
+
+## 33. Can peers find by their own surprise which of them should read?
+
+*Predictions written on 29 December 2026, before the official books were read.*
+
+### Question
+
+In [experiment 32](#32-can-a-body-that-reads-learn-a-second-language-as-fast-as-a-newborn-and-keep-the-first), a reader kept a reader of its own for each kind of text, and chose among them by how often each letter came: a way to sort that I gave. The model this project aims at, which we call **SPIN** (*Surprise-routed Peer Intelligence Network*), is made of many peers, each with what it learned, and no one above them. Here, can peers find among themselves which one should read a text, from nothing but how surprised each one is, as well as the reader given how to sort, and with few messages?
+
+### Setup
+
+**Texts, courses and score**: as in experiment 32: 160,000 letters of a first book, 160,000 of a second, 40,000 more of the first; the last 20,000 letters of the first book kept apart, never learned, asked at the end of each book on a copy that learns nothing; bits per letter, fewer is better; four kinds of course, 4 pairs of books each. The books of experiment 32 (20 in all) were used here for practice and rehearsal; eight new books, by the same authors, are the official ones: Jules Verne (*Vingt mille lieues sous les mers*, *L'île mystérieuse*), Comtesse de Ségur (*Les deux nigauds*, *Le général Dourakine*), Arthur Conan Doyle (*A Study in Scarlet*, *The Return of Sherlock Holmes*) and E. Nesbit (*The Story of the Treasure Seekers*, *The Phoenix and the Carpet*). The first 200 letters of each were looked at, to check its language, before the predictions; nothing else.
+
+**Peers** (`src/peers.rs`) wrap any reader, as the sorting of experiment 32 does. There is one peer at first. One peer reads at a time: it alone expects and learns. It follows how surprised it was lately (over about the last 100 letters) and how surprised it usually is. Peers compare themselves on the last 500 letters: the reading peer sends them to the others, who taste them without learning and answer with their bits per letter; the reading peer knows its own on these same letters. The text goes to the least surprised other peer if it took at least 0.2 bit fewer. They compare when the reading peer has been surprised (0.5 bit above its usual) for 300 letters in a row, waiting twice as long after each time comparing changed nothing; and, while the reading peer is young (its first 20,000 letters), every 2,000 letters, as a young peer does not yet know what it usually feels. A young peer gives the text away only to one 1.5 bits better. If no other peer does better and the reading peer, not young, took 1.5 bits more than usual, a new peer is born, at most 4 in all: either **from a copy** of the least surprised peer, which reads at once; or **from a newborn**, which learns beside the reading peer and is given the text once it does as well while the reading peer is still surprised, or is given up after 20,000 letters. A peer that is not reading learns nothing, and reads nothing unless it is sent letters to taste. A copy that is asked without learning still compares and chooses a peer, but gives birth to no one.
+
+All peers live in one program. Messages are counted: each letter sent, each answer, each hand-over. There is no network and no delay: what a delay costs is for a later experiment.
+
+**Peers that all taste every letter** are run too: every peer is sent every letter, tastes it, and the text goes to the least surprised on the last 500 letters as soon as one does 0.2 bit better. This shows what asking only when surprised costs.
+
+Run for the body and for counts (the readers of experiment 32), each **from a copy** and **from a newborn**, and peers that all taste every letter (from a copy for the body, from a newborn for counts, the better of the two for each in experiment 32). Compared with the **reader that sorts** of experiment 32, with its settings (from a copy for the body, from a newborn for counts), and with each reader plain, newborn on the second book, and told. The network of experiment 32 is not run here.
+
+| Given | Learned |
+|---|---|
+| The alphabet; the texts; each reader; that a peer reads, is surprised, and asks; how long a peer is young, how surprised it must be to ask or give birth, how much better another must do, how many letters are tasted; whether a new peer is a copy or a newborn; all settings | What each peer knows; how many peers there are; which one reads |
+
+Settings were chosen on the 4 practice books and on the 8 official books of experiment 32, read once more (12 courses with one pair and 16 with four), in about twelve rounds of changes to the rules, each judged on how much of the first book was lost, how far the first book was read from the told reader when it came back, and how many peers were made. The first rules failed in several ways, which shaped the ones above: a peer judging itself against its own usual could never notice it was the wrong one when it was a newborn (it is surprised by everything); comparing a reader's recent surprise with another's on other letters gave wrong hand-overs; two twins compared every few hundred letters handed the text back and forth. Peers that all taste every letter were judged on the same rounds. In the practice books, a passage of another language within a book raises a peer's surprise by up to about 1.1 bits, a change of language by about 2 or more, a change of theme by less than 0.5: hence the 1.5 bits to give birth.
+
+The reader that sorts was given three other settings on the same books, to see if it would do better with a faster sense of letter frequencies (over 500 or 250 letters instead of 1,000, waiting 100 to 300 letters): it then found a new kind sooner and lost a little less of the first book with the body, but made 3 or 4 kinds where there are 2, split themes, and was farther from the told reader when the first book came back. Its settings of experiment 32 are kept.
+
+The rules were then frozen and run once on the 8 rehearsal books of experiment 32 (twice, to check that it gives exactly the same numbers), after which these predictions were written. Margins are over the 4 pairs of each course, too narrow, as in experiment 32. Nothing is drawn at random.
+
+### Predictions
+
+"Where the language changes" means the three courses where it does, 12 pairs. "Body peers" are the body's peers from a copy; "counts peers" are counts' peers from a newborn, unless said.
+
+1. Body peers and counts peers end with 2 peers in each pair where the language changes, and 1 in each pair where only the theme does.
+2. In each pair where the language changes, body peers and counts peers give the second book to another peer sooner than the body that sorts makes its new kind. When the first book comes back, counts peers give it back to the first peer within 400 letters, body peers within 1,200.
+3. In each pair where the language changes, the body's peers that all taste every letter lose less of the part kept apart than the body that sorts, and read the first book, when it comes back, closer to the told body.
+4. In each pair where the language changes, body peers lose within 0.03 bit of what the body that sorts loses on the part kept apart, and read the first book, when it comes back, at most 0.06 bit farther from the told body than it.
+5. In each pair where the language changes, counts peers read the first book, when it comes back, at least 0.05 bit closer to the told counts than counts that sort from a newborn; and lose at least 0.02 bit less of the part kept apart, on the mean of each course.
+6. In each pair where the language changes, body peers read the start of the second book at most 0.10 bit worse than the body newborn, and counts peers at most 0.10 worse than counts newborn.
+7. On the mean of each course where the language changes, body peers and counts peers send at most 0.15 message per letter during the second book; peers that all taste every letter at least 1.9.
+8. On the mean of each course where the language changes, body peers do at most 1.1 times the products per letter of the body that sorts during the second book, and the body's peers that all taste every letter at least 1.9 times; counts peers do fewer than counts that sort from a newborn.
+9. Body peers from a newborn fail to give the second book to the newborn in at least one pair where the language changes: a body newborn does not learn a new language faster than a body that goes on, so it is seldom less surprised than the reading peer.
+
+### Results
+
+*To be filled in after the official run.*

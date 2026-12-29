@@ -56,6 +56,14 @@ pub trait Reader {
     fn sorted(&self) -> usize {
         1
     }
+    /// Letters and answers its parts sent each other, since it began.
+    fn messages(&self) -> u64 {
+        0
+    }
+    /// Which of its parts reads now.
+    fn speaking(&self) -> usize {
+        0
+    }
 }
 
 /// How the body reads.
@@ -425,6 +433,10 @@ impl Reader for Sorts {
     fn sorted(&self) -> usize {
         self.readers.len()
     }
+
+    fn speaking(&self) -> usize {
+        self.now
+    }
 }
 
 /// Counts what came after each of the last few letters, and mixes the longer contexts with the shorter ones.
@@ -733,6 +745,10 @@ pub struct Course {
     pub work: [f64; 3],
     /// Kinds of text found by the end.
     pub sorted: usize,
+    /// Messages per letter, on average, in each of the three parts.
+    pub messages: [f64; 3],
+    /// Letters into each part before another of its parts reads than the one reading when the part began.
+    pub turns: [Option<usize>; 3],
 }
 
 /// Bits per letter of a copy of this reader, which only reads.
@@ -758,6 +774,7 @@ pub fn course(
     let mut other: Option<Box<dyn Reader + Send>> = None;
     let mut curve = Vec::new();
     let (mut work, mut kept, mut holds) = ([0.0; 3], [0.0; 2], [0; 2]);
+    let (mut messages, mut turns) = ([0.0; 3], [None; 3]);
     for (part, text) in parts.iter().enumerate() {
         match (part, way) {
             (1, Way::Newborn) => reader = make(),
@@ -766,6 +783,7 @@ pub fn course(
             _ => {}
         }
         let learns = !(way == Way::Stops && part > 0);
+        let (sent, speaking) = (reader.messages(), reader.speaking());
         let mut sum = 0.0;
         for (i, &letter) in text.iter().enumerate() {
             work[part] += reader.work() as f64;
@@ -775,12 +793,16 @@ pub fn course(
             } else {
                 reader.reads(letter);
             }
+            if turns[part].is_none() && reader.speaking() != speaking {
+                turns[part] = Some(i + 1);
+            }
             if (i + 1) % block == 0 {
                 curve.push(sum / block as f32);
                 sum = 0.0;
             }
         }
         work[part] /= text.len() as f64;
+        messages[part] = (reader.messages() - sent) as f64 / text.len() as f64;
         if part < 2 {
             let first = other.as_deref().unwrap_or(reader.as_ref());
             kept[part] = asked(first, held);
@@ -793,6 +815,8 @@ pub fn course(
         holds,
         work,
         sorted: reader.sorted(),
+        messages,
+        turns,
     }
 }
 
