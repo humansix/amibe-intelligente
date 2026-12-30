@@ -70,6 +70,10 @@ pub trait Reader {
     }
     /// It will not be asked for a while: it may put away what it holds, and wake when it is asked again.
     fn sleeps(&mut self) {}
+    /// Notes its parts sent on a wire, their bytes, and bytes of parts moved whole, since it began.
+    fn traffic(&self) -> [u64; 3] {
+        [0; 3]
+    }
 }
 
 /// How the body reads.
@@ -772,6 +776,8 @@ pub struct Course {
     /// Times the part that reads changed in each part, and the one reading at the end of each.
     pub changes: [usize; 3],
     pub ends: [usize; 3],
+    /// Notes sent on a wire, their bytes, and bytes moved whole, in each of the three parts.
+    pub traffic: [[u64; 3]; 3],
 }
 
 /// Bits per letter of a copy of this reader, which only reads.
@@ -799,6 +805,7 @@ pub fn course(
     let (mut work, mut kept, mut holds) = ([0.0; 3], [0.0; 2], [0; 2]);
     let (mut messages, mut turns) = ([0.0; 3], [None; 3]);
     let (mut changes, mut ends) = ([0; 3], [0; 3]);
+    let mut traffic = [[0; 3]; 3];
     for (part, text) in parts.iter().enumerate() {
         match (part, way) {
             (1, Way::Newborn) => reader = make(),
@@ -807,7 +814,7 @@ pub fn course(
             _ => {}
         }
         let learns = !(way == Way::Stops && part > 0);
-        let (sent, speaking) = (reader.messages(), reader.speaking());
+        let (sent, speaking, wired) = (reader.messages(), reader.speaking(), reader.traffic());
         ends[part] = speaking;
         let mut sum = 0.0;
         for (i, &letter) in text.iter().enumerate() {
@@ -832,6 +839,7 @@ pub fn course(
         }
         work[part] /= text.len() as f64;
         messages[part] = (reader.messages() - sent) as f64 / text.len() as f64;
+        traffic[part] = std::array::from_fn(|k| reader.traffic()[k] - wired[k]);
         if part < 2 {
             let first = other.as_deref().unwrap_or(reader.as_ref());
             kept[part] = asked(first, held);
@@ -848,6 +856,7 @@ pub fn course(
         turns,
         changes,
         ends,
+        traffic,
     }
 }
 
