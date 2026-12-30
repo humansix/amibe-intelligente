@@ -184,10 +184,10 @@ flowchart LR
 ```
 
 On 8 books in ciphers, as 8, 16 and 32 kinds of text, with up to twice as many peers as kinds:
-- **Asking all costs more as peers grow**: about 15 messages per letter at 32 kinds.
-- **3 neighbours alone lose much**: 0.36 to 0.39 bit per letter worse than asking all at 32 kinds, and more peers are made for the same kinds.
-- **Word of mouth and asking all before a birth together** ask about 3 times fewer peers at 32 kinds, for 0.11 to 0.16 bit per letter lost; the loss grew each time the kinds doubled.
-- **Neighbours learned from who took the text read no better than neighbours drawn at random**, though they asked fewer peers.
+- **Asking all costs more as peers grow**: 13 to 15 messages per letter at 32 kinds.
+- **3 neighbours alone lose much**: 0.36 to 0.39 bit per letter worse than asking all at 32 kinds, and more peers are made on average for the same kinds.
+- **Word of mouth and asking all before a birth together** ask 3.2 to 3.6 times fewer peers at 32 kinds, for 0.11 to 0.16 bit per letter lost; on the means, the loss grew each time the kinds doubled.
+- **Neighbours learned from who took the text read about as well as neighbours drawn at random** at 16 and 32 kinds, though they asked fewer peers; this may come from the shape of the graph, not from learning.
 
 Settings here differ from experiment 33's, for short visits. Details: [experiment 39](experiments.md#39-can-many-peers-find-which-of-them-should-read-by-asking-only-a-few-neighbours).
 
