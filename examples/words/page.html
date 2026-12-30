@@ -33,7 +33,7 @@ if (data) {
   let html = '';
   for (const b of data.books) {
     html += '<h2>Book ' + esc(b.book) + ' <span class="note">' + b.letters.toLocaleString('en') + ' letters, ' + f(b.per_word, 2) + ' a word</span></h2>';
-    html += '<div class="wrap"><table><tr><th>Reader of letters</th><th>Cut by</th><th>Cuts per letter</th><th>Precision</th><th>Recall</th><th>F1</th><th>Whole words</th><th>Random at that rate: F1</th><th>Whole words</th></tr>';
+    html += '<div class="wrap"><table><tr><th>Reader of letters</th><th>Cut by</th><th>Cuts per letter</th><th>Precision</th><th>Recall</th><th>F1</th><th>Chunks that are a word</th><th>Random at that rate: F1</th><th>Chunks that are a word</th></tr>';
     for (const r of b.rows) for (const c of (r.cuts || [])) {
       html += '<tr><td>' + esc(c.reader) + '</td><td>' + c.rule + '</td><td>' + f(c.rate) + '</td><td>' + f(c.precision) + '</td><td>' + f(c.recall) +
         '</td><td><b>' + f(c.f1) + '</b></td><td>' + f(c.words) + '</td><td class="note">' + f(c.random.f1) + '</td><td class="note">' + f(c.random.words) + '</td></tr>';
@@ -44,7 +44,7 @@ if (data) {
       const d = r.bits - alone;
       html += '<tr><td>' + esc(r.reader) + '</td><td>' + (r.stage === 'alone' ? '<span class="note">none</span>' : r.stage) + '</td><td>' + f(r.bits) + '</td><td class="' +
         (r.stage === 'alone' ? '' : d < 0 ? 'good' : 'bad') + '">' + (r.stage === 'alone' ? '' : (d >= 0 ? '+' : '') + f(d)) + '</td><td>' +
-        (r.chunks ?? '') + '</td><td>' + (r.cells ?? '') + '</td><td>' + (r.cells === undefined ? '' : f(r.real100, 2) + ' | ' + f(r.real1000, 2)) +
+        (r.chunks ? r.chunks : '') + '</td><td>' + (r.cells ?? '') + '</td><td>' + (r.cells === undefined || r.cells === null ? '' : f(r.real100, 2) + ' | ' + f(r.real1000, 2)) +
         '</td><td class="cells">' + esc(r.top ?? '') + '</td></tr>';
     }
     html += '</table></div>';

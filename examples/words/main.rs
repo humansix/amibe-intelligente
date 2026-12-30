@@ -89,58 +89,82 @@ fn book(folder: &str, id: &str) -> Value {
         .map(String::from)
         .collect();
     let words = starts[WARM..].iter().filter(|&&s| s).count();
-    let mut jobs = Vec::new();
-    for inner in [Letters::Body, Letters::Counts(5), Letters::Counts(8)] {
-        let mut stages: Vec<(&str, Option<Chunking>)> = vec![("alone", None)];
-        if !matches!(inner, Letters::Counts(8)) {
-            stages.push(("surprise", Some(Chunking::Signal(SURPRISE))));
-            stages.push(("surprise, no cell before", Some(Chunking::Signal(SURPRISE))));
-            stages.push(("unsure", Some(Chunking::Signal(UNSURE))));
-            stages.push(("random", Some(Chunking::Random(CHANCE, 1))));
-            stages.push(("told", Some(Chunking::Told(starts.clone()))));
-        }
-        for (stage, chunking) in stages {
-            let (heard, starts, real) = (heard.clone(), starts.clone(), real.clone());
-            jobs.push(thread::spawn(move || {
-                let Some(chunking) = chunking else {
-                    let mut reader = inner.make();
-                    let (surprise, doubt) = read(reader.as_mut(), &heard);
-                    let mut cut_rows = Vec::new();
-                    for (rule, p, signal) in [("surprise", SURPRISE, &surprise), ("unsure", UNSURE, &doubt)] {
-                        let cut = cuts(p, signal);
-                        let rate = cut[WARM..].iter().filter(|&&c| c).count() as f64 / (heard.len() - WARM) as f64;
-                        let chance = random(heard.len(), rate, 7);
-                        let ([pr, rc, f], [_, _, w]) = (scored(&cut, &starts, WARM), whole(&cut, &starts, WARM));
-                        let ([rp, rr, rf], [_, _, rw]) =
-                            (scored(&chance, &starts, WARM), whole(&chance, &starts, WARM));
-                        cut_rows.push(json!({"reader": inner.name(), "rule": rule, "rate": rate,
-                            "precision": pr, "recall": rc, "f1": f, "words": w,
-                            "random": {"precision": rp, "recall": rr, "f1": rf, "words": rw}}));
-                    }
-                    return json!({"reader": inner.name(), "stage": "alone", "bits": mean(&surprise),
-                        "holds": reader.holds(), "work": reader.work(), "cuts": cut_rows});
-                };
-                // Without cells, no chunk counts what follows it.
-                let p = if stage.ends_with("no cell before") { Wording { born: u32::MAX, ..WORDING } } else { WORDING };
-                let mut words = Words::new(p, inner.make(), chunking);
-                let (surprise, _) = read(&mut words, &heard);
-                let cells = words.cells();
-                let long: Vec<&(Vec<u8>, u32)> = cells.iter().filter(|(c, _)| c.len() >= 2).collect();
-                let share = |k: usize| {
-                    let k = k.min(long.len());
-                    long[..k].iter().filter(|(c, _)| real.contains(&spelled(c))).count() as f64 / k.max(1) as f64
-                };
-                let top: Vec<String> = cells.iter().take(40).map(|(c, _)| spelled(c)).collect();
-                json!({"reader": inner.name(), "stage": stage, "bits": mean(&surprise),
-                    "holds": words.holds(), "work": words.work(), "chunks": words.chunked(),
-                    "cells": cells.len(), "real100": share(100), "real1000": share(1000), "top": top.join(" ")})
+    let (heard, starts, real) = (&heard, &starts, &real);
+    let rows: Vec<Value> = thread::scope(|scope| {
+        let mut jobs = Vec::new();
+        for inner in [Letters::Body, Letters::Counts(5), Letters::Counts(8)] {
+            jobs.push(scope.spawn(move || {
+                // The reader of letters alone, then its stages, some of which need where it cut.
+                let mut reader = inner.make();
+                let (surprise, doubt) = read(reader.as_mut(), heard);
+                let mut cut_rows = Vec::new();
+                for (rule, p, signal) in [("surprise", SURPRISE, &surprise), ("unsure", UNSURE, &doubt)] {
+                    let cut = cuts(p, signal);
+                    let rate = cut[WARM..].iter().filter(|&&c| c).count() as f64 / (heard.len() - WARM) as f64;
+                    let chance = random(heard.len(), rate, 7);
+                    let ([pr, rc, f], [w, _, _]) = (scored(&cut, starts, WARM), whole(&cut, starts, WARM));
+                    let ([rp, rr, rf], [rw, _, _]) = (scored(&chance, starts, WARM), whole(&chance, starts, WARM));
+                    cut_rows.push(json!({"reader": inner.name(), "rule": rule, "rate": rate,
+                        "precision": pr, "recall": rc, "f1": f, "words": w,
+                        "random": {"precision": rp, "recall": rr, "f1": rf, "words": rw}}));
+                }
+                let mut rows = vec![json!({"reader": inner.name(), "stage": "alone", "bits": mean(&surprise),
+                    "holds": reader.holds(), "work": reader.work(), "cuts": cut_rows})];
+                if matches!(inner, Letters::Counts(8)) {
+                    return rows;
+                }
+                // Cuts by surprise, one letter later: as many, as far apart, in the wrong place.
+                let cut = cuts(SURPRISE, &surprise);
+                let shifted: Vec<bool> = (0..cut.len()).map(|i| i > 0 && cut[i - 1]).collect();
+                let stages: Vec<(&str, Chunking)> = vec![
+                    ("surprise", Chunking::Signal(SURPRISE)),
+                    ("surprise, no cell before", Chunking::Signal(SURPRISE)),
+                    ("unsure", Chunking::Signal(UNSURE)),
+                    ("random", Chunking::Random(CHANCE, 1)),
+                    ("surprise, one letter later", Chunking::Told(shifted)),
+                    ("counts of 5 over it, no chunks", Chunking::Sliding(5)),
+                    ("told", Chunking::Told(starts.clone())),
+                ];
+                let stage_rows: Vec<Value> = thread::scope(|scope| {
+                    let jobs: Vec<_> = stages
+                        .into_iter()
+                        .map(|(stage, chunking)| {
+                            scope.spawn(move || {
+                                // Without cells, no chunk counts what follows it.
+                                let p = if stage.ends_with("no cell before") {
+                                    Wording { born: u32::MAX, ..WORDING }
+                                } else {
+                                    WORDING
+                                };
+                                let has_cells = p.born != u32::MAX && !matches!(chunking, Chunking::Sliding(_));
+                                let mut words = Words::new(p, inner.make(), chunking);
+                                let (bits, _) = read(&mut words, heard);
+                                let cells = words.cells();
+                                let long: Vec<&(Vec<u8>, u32)> = cells.iter().filter(|(c, _)| c.len() >= 2).collect();
+                                let share = |k: usize| {
+                                    let k = k.min(long.len());
+                                    long[..k].iter().filter(|(c, _)| real.contains(&spelled(c))).count() as f64
+                                        / k.max(1) as f64
+                                };
+                                let top: Vec<String> = cells.iter().take(40).map(|(c, _)| spelled(c)).collect();
+                                json!({"reader": inner.name(), "stage": stage, "bits": mean(&bits),
+                                    "holds": words.holds(), "work": words.work(), "chunks": words.chunked(),
+                                    "cells": has_cells.then_some(cells.len()),
+                                    "real100": has_cells.then(|| share(100)), "real1000": has_cells.then(|| share(1000)),
+                                    "top": top.join(" ")})
+                            })
+                        })
+                        .collect();
+                    jobs.into_iter().map(|job| job.join().expect("a stage")).collect()
+                });
+                rows.extend(stage_rows);
+                rows
             }));
         }
-    }
-    let rows: Vec<Value> = jobs
-        .into_iter()
-        .map(|job| job.join().expect("a reader"))
-        .collect();
+        jobs.into_iter()
+            .flat_map(|job| job.join().expect("a reader"))
+            .collect()
+    });
     json!({"book": id, "letters": heard.len(), "per_word": (heard.len() - WARM) as f64 / words as f64, "rows": rows})
 }
 
@@ -182,7 +206,7 @@ fn main() {
                 r["stage"].as_str().unwrap(),
                 r["bits"].as_f64().unwrap()
             );
-            if let Some(cells) = r.get("cells") {
+            if let Some(cells) = r.get("cells").filter(|c| !c.is_null()) {
                 print!(
                     "; {cells} cells, real {:.2} of 100, {:.2} of 1000",
                     r["real100"].as_f64().unwrap(),
