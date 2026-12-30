@@ -2,7 +2,7 @@
 
 SPIN (*Surprise-routed Peer Intelligence Network*) is the kind of model this project aims at. Instead of one big model, it has many peers, each with what it has learned, and no one above them. Peers find among themselves which one should act, from nothing but how surprised each one is.
 
-This page shows what exists in the code. It is updated with each step. **Last updated: experiment 37, then the chat** (`src/texts/peers.rs`, settings in `ASKING`; the chat in `examples/chat`; bodies that sleep in files in `src/texts/sleeping.rs`; messages and wires in `src/texts/wire.rs`).
+This page shows what exists in the code. It is updated with each step. **Last updated: experiment 38** (`src/texts/peers.rs`, settings in `ASKING`; the chat in `examples/chat`; words found by surprise in `src/texts/words.rs`; bodies that sleep in files in `src/texts/sleeping.rs`; messages and wires in `src/texts/wire.rs`).
 
 ## What exists: peers that read
 
@@ -146,10 +146,33 @@ A reader that sorts by letter frequencies faster, set in review, did better than
 
 It is not an assistant: it babbles in the language of the reading peer. A short message does not change the reading peer by itself: peers compare only after more than 300 surprised letters in a row, though several surprising messages in a row add up. On a try, 6,000 letters of a French book not read before made the English peer hand the text to the French peer after 833 letters; SPIN then babbled in French. What it learns is lost when the server stops.
 
+## From letters to words (experiment 38)
+
+Not peers yet: one reader at a time. A reader of letters reads a book with its spaces and signs removed, and cuts it where its own surprise rises by more than 2 bits and does not rise again at the next letter. A second stage (`Words`, settings in `WORDING`) keeps a **cell** for each chunk met at least twice. It counts what follows the letters of each chunk, alone and after the cell before, and corrects the reader's odds with these counts.
+
+```mermaid
+flowchart LR
+    T(["Text without spaces"]) --> L["Reader of letters<br/>its surprise at each letter"]
+    L -- "surprise rises by more than 2 bits:<br/>a chunk begins" --> C["Chunks"]
+    C -- "met at least twice" --> K["Cells"]
+    K -- "the cell before,<br/>the letters of the chunk begun" --> W["Second stage<br/>counts what came next"]
+    L -- "its odds" --> W
+    W --> O(["Odds of the next letter"])
+```
+
+On 8 books:
+- **Its cuts find where words begin.** F1 0.57 to 0.62, about 2.6 to 2.9 times random cuts; a quarter to a third of chunks are exactly a word.
+- **The cells met most are often words.** About 4 in 10 of the 1,000 cells met most are real words: `de et le … vous que`, `the in and … you his`.
+- **The second stage reads a little better.** Over counts of 5, it reads 0.02 to 0.08 bit per letter better, and most of the gain comes from knowing the cell before. Over the body, the gain shows counts on top of it, not words.
+- **Far from words told.** Told where words begin, it would read 0.36 to 0.40 bit per letter better than with its own cuts, over counts of 5.
+
+Details: [experiment 38](experiments.md#38-can-a-reader-find-words-by-its-own-surprise-in-a-text-without-spaces-and-read-better-with-them).
+
 ## Not yet
 
 - Peers on several machines. Experiment 37 ran peers with delays in one program, every message also checked through TCP on one machine; still to do: separate programs, delays that change, lost messages, and the cost of moving body copies.
 - Peers that learn from each other, not only from what they read.
 - More kinds of text, more peers, and peers that find skills, not only languages.
 - Peers that act in a world, not only read.
+- Words that peers share, a stage that reads words and not only letters, and words with a meaning: experiment 38 only found chunks and counted what follows them.
 - Peers that sleep in files on several machines, woken cold, and many of them working together: the 1,000 sleeping peers of experiment 36 were made only to be counted.

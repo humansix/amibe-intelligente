@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Words by surprise</title>
+<style>
+:root { --bg: #fafaf8; --ink: #1d1d1b; --soft: #6b6b66; --line: #e2e1dc; --bad: #b3261e; --good: #2f7d4f; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1b1b1a; --ink: #ecebe6; --soft: #a3a29c; --line: #3a3936; --bad: #f28b82; --good: #6fcf97; } }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; margin: 0 auto; padding: 16px; max-width: 1200px; }
+h1 { font-size: 22px; } h2 { font-size: 17px; margin-top: 28px; }
+.note { color: var(--soft); }
+.wrap { overflow-x: auto; }
+table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { border-bottom: 1px solid var(--line); padding: 4px 9px; text-align: right; white-space: nowrap; }
+th:first-child, td:first-child, td.cells { text-align: left; }
+td.cells { white-space: normal; min-width: 320px; font-family: ui-monospace, monospace; font-size: 13px; }
+th { color: var(--soft); font-weight: 600; }
+.bad { color: var(--bad); } .good { color: var(--good); }
+</style>
+</head>
+<body>
+<h1>Words by surprise <span lang="fr" class="note">· des mots par la surprise</span></h1>
+<p class="note" id="state"></p>
+<div id="out"></div>
+<script>
+const data = /* data */ null;
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+if (data) {
+  document.getElementById('state').textContent = 'Books: ' + data.set + ', read without spaces or signs, in ' +
+    Math.round(data.seconds) + ' s. Bits and cuts are scored after the first 50,000 letters; cells are counted from the start. Bits per letter: fewer is better.';
+  const f = (x, d = 3) => x.toFixed(d);
+  let html = '';
+  for (const b of data.books) {
+    html += '<h2>Book ' + esc(b.book) + ' <span class="note">' + b.letters.toLocaleString('en') + ' letters, ' + f(b.per_word, 2) + ' a word</span></h2>';
+    html += '<div class="wrap"><table><tr><th>Reader of letters</th><th>Cut by</th><th>Cuts per letter</th><th>Precision</th><th>Recall</th><th>F1</th><th>Chunks that are a word</th><th>Random at that rate: F1</th><th>Chunks that are a word</th></tr>';
+    for (const r of b.rows) for (const c of (r.cuts || [])) {
+      html += '<tr><td>' + esc(c.reader) + '</td><td>' + c.rule + '</td><td>' + f(c.rate) + '</td><td>' + f(c.precision) + '</td><td>' + f(c.recall) +
+        '</td><td><b>' + f(c.f1) + '</b></td><td>' + f(c.words) + '</td><td class="note">' + f(c.random.f1) + '</td><td class="note">' + f(c.random.words) + '</td></tr>';
+    }
+    html += '</table></div><div class="wrap"><table><tr><th>Reader of letters</th><th>Second stage, chunks cut by</th><th>Bits per letter</th><th>Than alone</th><th>Chunks</th><th>Cells</th><th>Real words, top 100 | 1,000</th><th>Most met cells</th></tr>';
+    for (const r of b.rows) {
+      const alone = b.rows.find(o => o.reader === r.reader && o.stage === 'alone').bits;
+      const d = r.bits - alone;
+      html += '<tr><td>' + esc(r.reader) + '</td><td>' + (r.stage === 'alone' ? '<span class="note">none</span>' : r.stage) + '</td><td>' + f(r.bits) + '</td><td class="' +
+        (r.stage === 'alone' ? '' : d < 0 ? 'good' : 'bad') + '">' + (r.stage === 'alone' ? '' : (d >= 0 ? '+' : '') + f(d)) + '</td><td>' +
+        (r.chunks ? r.chunks : '') + '</td><td>' + (r.cells ?? '') + '</td><td>' + (r.cells === undefined || r.cells === null ? '' : f(r.real100, 2) + ' | ' + f(r.real1000, 2)) +
+        '</td><td class="cells">' + esc(r.top ?? '') + '</td></tr>';
+    }
+    html += '</table></div>';
+  }
+  document.getElementById('out').innerHTML = html;
+}
+</script>
+</body>
+</html>
