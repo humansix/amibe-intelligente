@@ -330,8 +330,18 @@ fn main() {
     for (s, (name, ..)) in switches.iter().enumerate() {
         println!("\n{name}");
         println!(
-            "   {:<44} {:>7} {:>7} {:>7} {:>13} {:>6} {:>9} {:>9} {:>9}  same as queue",
-            "", "lost", "start", "back", "turns", "peers", "msg/l", "notes/l", "bytes/l"
+            "   {:<50} {:>7} {:>7} {:>7} {:>7} {:>6} {:>13} {:>6} {:>7} {:>7} {:>7}  same as queue",
+            "",
+            "lost",
+            "forgot",
+            "start",
+            "back",
+            "book1",
+            "turns",
+            "peers",
+            "msg/l",
+            "notes/l",
+            "bytes/l"
         );
         let of = |r: usize| -> Vec<&Course> {
             jobs.iter()
@@ -351,6 +361,12 @@ fn main() {
                 .map(|(k, c)| {
                     json!({
                         "lost": c.kept[1] - c.kept[0],
+                        // What the first peer, alone, lost: what it forgot, not how long peers took to find it.
+                        "forgot": match c.first {
+                            [Some(a), Some(b)] => Some(b - a),
+                            _ => None,
+                        },
+                        "first turn": c.turns[0],
                         "start": at(c, s0, s0 + p) - at(newborn[k], s0, s0 + p),
                         "back": at(c, s1, s1 + 1) - at(told[k], s1, s1 + 1),
                         "turns": [c.turns[1], c.turns[2]],
@@ -387,11 +403,13 @@ fn main() {
                     .join(",")
             };
             println!(
-                "   {:<44} {:>+7.3} {:>+7.3} {:>+7.3} {:>13} {:>6.1} {:>9.3} {:>9.3} {:>9.1}  {}",
+                "   {:<50} {:>+7.3} {:>+7.3} {:>+7.3} {:>+7.3} {:>6} {:>13} {:>6.1} {:>7.3} {:>7.3} {:>7.1}  {}",
                 row.name,
                 avg("lost"),
+                avg("forgot"),
                 avg("start"),
                 avg("back"),
+                pairs.iter().filter(|x| !x["first turn"].is_null()).count(),
                 format!("{}|{}", turns(0), turns(1)),
                 avg("peers"),
                 avg("messages"),

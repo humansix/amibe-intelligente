@@ -74,6 +74,10 @@ pub trait Reader {
     fn traffic(&self) -> [u64; 3] {
         [0; 3]
     }
+    /// A copy of the part that read first, if it has parts.
+    fn first(&self) -> Option<Box<dyn Reader + Send>> {
+        None
+    }
 }
 
 /// How the body reads.
@@ -778,6 +782,8 @@ pub struct Course {
     pub ends: [usize; 3],
     /// Notes sent on a wire, their bytes, and bytes moved whole, in each of the three parts.
     pub traffic: [[u64; 3]; 3],
+    /// As `kept`, asked of the part that read first alone, if it has parts.
+    pub first: [Option<f32>; 2],
 }
 
 /// Bits per letter of a copy of this reader, which only reads.
@@ -806,6 +812,7 @@ pub fn course(
     let (mut messages, mut turns) = ([0.0; 3], [None; 3]);
     let (mut changes, mut ends) = ([0; 3], [0; 3]);
     let mut traffic = [[0; 3]; 3];
+    let mut first_alone = [None; 2];
     for (part, text) in parts.iter().enumerate() {
         match (part, way) {
             (1, Way::Newborn) => reader = make(),
@@ -843,6 +850,7 @@ pub fn course(
         if part < 2 {
             let first = other.as_deref().unwrap_or(reader.as_ref());
             kept[part] = asked(first, held);
+            first_alone[part] = first.first().map(|alone| asked(alone.as_ref(), held));
             holds[part] = reader.holds() + other.as_ref().map_or(0, |o| o.holds());
         }
     }
@@ -857,6 +865,7 @@ pub fn course(
         changes,
         ends,
         traffic,
+        first: first_alone,
     }
 }
 

@@ -94,6 +94,8 @@ struct Peer {
     bits: VecDeque<(u64, f32)>,
     /// The last letter of the text its reader has seen.
     seen: u64,
+    /// How surprised it usually was, by letter, while it read: kept for as long as its bits.
+    usuals: VecDeque<(u64, f32)>,
 }
 
 impl Peer {
@@ -106,6 +108,7 @@ impl Peer {
             age: 0,
             bits: VecDeque::new(),
             seen: 0,
+            usuals: VecDeque::new(),
         }
     }
 
@@ -118,6 +121,7 @@ impl Peer {
             age: self.age,
             bits: self.bits.clone(),
             seen: self.seen,
+            usuals: self.usuals.clone(),
         }
     }
 
@@ -128,22 +132,44 @@ impl Peer {
         }
     }
 
-    /// Bits per letter on the last `taste` letters it read or tasted by this letter of the text.
-    fn window_by(&self, taste: usize, by: u64) -> f32 {
-        let known = self.bits.len()
+    /// How surprised it usually was by this letter of the text, while it read.
+    fn usual_by(&self, by: u64) -> Option<f32> {
+        self.usuals
+            .iter()
+            .rev()
+            .find(|(at, _)| *at <= by)
+            .map(|&(_, u)| u)
+    }
+
+    /// Letters whose surprise it knew by this letter of the text.
+    fn known_by(&self, by: u64) -> usize {
+        self.bits.len()
             - self
                 .bits
                 .iter()
                 .rev()
                 .take_while(|(at, _)| *at > by)
-                .count();
+                .count()
+    }
+
+    /// Bits per letter on the last `taste` letters it read or tasted by this letter of the text, if it had a whole
+    /// window of them by then.
+    fn window_by(&self, taste: usize, by: u64) -> Option<f32> {
+        let known = self.known_by(by);
+        if known < taste {
+            return None;
+        }
+        let from = known - taste;
+        let all: f32 = self.bits.range(from..known).map(|(_, b)| b).sum();
+        Some(all / taste as f32)
+    }
+
+    /// Bits per letter on the last `taste` letters, or on as many as it has.
+    fn window(&self, taste: usize) -> f32 {
+        let known = self.bits.len();
         let from = known.saturating_sub(taste);
         let all: f32 = self.bits.range(from..known).map(|(_, b)| b).sum();
         all / (known - from).max(1) as f32
-    }
-
-    fn window(&self, taste: usize) -> f32 {
-        self.window_by(taste, u64::MAX)
     }
 
     /// Tastes these letters without learning, and keeps what each cost it.
@@ -176,6 +202,7 @@ enum Pending {
     /// surprised so far, and whether the reading peer learns and asked because it was surprised.
     Comparing {
         mine: f32,
+        usual: f32,
         waiting: usize,
         best: Option<(usize, f32)>,
         learns: bool,
@@ -214,6 +241,8 @@ pub struct Peers {
     pending: Option<Pending>,
     /// Bytes of bodies moved to machines of their own.
     moved: u64,
+    /// Whether the letter being read is learned.
+    learning: bool,
 }
 
 impl Peers {
@@ -248,6 +277,7 @@ impl Peers {
             wire,
             pending: None,
             moved: 0,
+            learning: true,
         }
     }
 
@@ -272,9 +302,10 @@ impl Peers {
         (3.0 / self.p.lately) as u64
     }
 
-    /// Bits kept by each peer: enough for the last letters as they were known a few deliveries ago.
+    /// Bits kept by each peer: enough for the last letters as they were known two delays ago, and for the letters a
+    /// peer given the text catches up on.
     fn room(&self) -> usize {
-        2 * self.p.taste + 2 * self.p.delay as usize + 1
+        2 * self.p.taste + 4 * self.p.delay as usize + 1
     }
 
     fn owes(&mut self, work: usize) {
@@ -302,6 +333,7 @@ impl Peers {
     fn reads_letter(&mut self, letter: u8, learns: bool) {
         let p = self.p;
         self.clock += 1;
+        self.learning = learns;
         let t = self.clock;
         let room = self.room();
         let odds = match self.given.take() {
@@ -352,8 +384,11 @@ impl Peers {
         if reading.age > warm {
             reading.known = true;
         }
+        reading.usuals.push_back((t, reading.usual));
+        if reading.usuals.len() > room {
+            reading.usuals.pop_front();
+        }
         let lately = reading.lately > reading.usual + p.worse;
-        let young_reader = reading.age <= p.trial;
         if p.everyone {
             for i in 0..self.peers.len() {
                 if i != now {
@@ -387,9 +422,13 @@ impl Peers {
         if self.pending.is_some() {
             return;
         }
+        // The peer reading now, which may have been given the text by a message just arrived.
+        let young_reader = self.peers[self.now].age <= p.trial;
         let young = young_reader || self.trying.is_some() || self.coming;
         let full = self.last.len() >= p.taste;
         if p.everyone {
+            // Its own window, as known two delays ago, is whole.
+            let full = self.peers[self.now].known_by(t - (2 * p.delay).min(t)) >= p.taste;
             if full {
                 self.compares(learns, false, p.taste);
             }
@@ -462,6 +501,7 @@ impl Peers {
             Message::Tasted { from, bits } => {
                 if let Some(Pending::Comparing {
                     mine,
+                    usual,
                     waiting,
                     best,
                     learns,
@@ -475,6 +515,7 @@ impl Peers {
                     if waiting > 1 {
                         self.pending = Some(Pending::Comparing {
                             mine,
+                            usual,
                             waiting: waiting - 1,
                             best,
                             learns,
@@ -482,7 +523,8 @@ impl Peers {
                         });
                     } else {
                         self.pending = None;
-                        self.decided(mine, best, learns, surprised);
+                        let learns = learns && self.learning;
+                        self.decided(mine, usual, best, learns, surprised);
                     }
                 }
             }
@@ -495,15 +537,16 @@ impl Peers {
                 self.trying = Some(born);
                 self.coming = false;
             }
-            Message::Text { to, .. } => {
+            Message::Text { to, letters } => {
                 if to == self.peers.len() {
                     let born = self.arriving.take().expect("a peer on its way");
                     self.peers.push(born);
                 }
-                // Reads, without learning, the letters it has not seen.
-                let behind = self.after(self.peers[to].seen);
-                self.messages += behind.len() as u64;
-                for letter in behind {
+                // Reads, without learning, the letters it had not seen when the text was sent, which came with it,
+                // then those read since, forwarded by the peer that gave the text away.
+                let since = self.after(sent);
+                self.messages += (letters.len() + since.len()) as u64;
+                for letter in letters.into_iter().chain(since) {
                     let work = self.peers[to].reader.tastes();
                     self.owes(work);
                     self.peers[to].takes(t, letter, false, room);
@@ -530,27 +573,35 @@ impl Peers {
         if p.everyone {
             // What the others tasted is known as they answered: up to a delay ago, on letters sent two delays ago.
             let t = self.clock;
-            let mine = self.peers[now].window_by(p.taste, t - (2 * p.delay).min(t));
+            let then = t - (2 * p.delay).min(t);
+            let reading = &self.peers[now];
+            let (Some(mine), Some(usual)) =
+                (reading.window_by(p.taste, then), reading.usual_by(then))
+            else {
+                return;
+            };
             let mut best: Option<(usize, f32)> = None;
             for (i, peer) in self.peers.iter().enumerate() {
-                if i != now {
-                    let tasted = peer.window_by(p.taste, t - p.delay.min(t));
-                    if best.is_none_or(|(_, b)| tasted < b) {
-                        best = Some((i, tasted));
-                    }
+                if i != now
+                    && let Some(tasted) = peer.window_by(p.taste, t - p.delay.min(t))
+                    && best.is_none_or(|(_, b)| tasted < b)
+                {
+                    best = Some((i, tasted));
                 }
             }
-            self.decided(mine, best, learns, surprised);
+            self.decided(mine, usual, best, learns, surprised);
             return;
         }
         let mine = self.peers[now].window(taste);
+        let usual = self.peers[now].usual;
         let others = self.peers.len() - 1;
         if others == 0 {
-            self.decided(mine, None, learns, surprised);
+            self.decided(mine, usual, None, learns, surprised);
             return;
         }
         self.pending = Some(Pending::Comparing {
             mine,
+            usual,
             waiting: others,
             best: None,
             learns,
@@ -571,9 +622,19 @@ impl Peers {
 
     /// What peers do once they know how surprised each was; and the reading peer waits longer before it asks again
     /// if it asked because it was surprised and nothing changed.
-    fn decided(&mut self, mine: f32, best: Option<(usize, f32)>, learns: bool, surprised: bool) {
-        let changed = self.weighs(mine, best, learns);
+    fn decided(
+        &mut self,
+        mine: f32,
+        usual: f32,
+        best: Option<(usize, f32)>,
+        learns: bool,
+        surprised: bool,
+    ) {
+        let changed = self.weighs(mine, usual, best, learns);
+        // Letters and surprises are counted again from when the answers are known.
+        self.since = 0;
         if surprised {
+            self.strange = 0;
             self.wait = if changed {
                 self.p.patience
             } else {
@@ -591,7 +652,9 @@ impl Peers {
         }
     }
 
-    fn weighs(&mut self, mine: f32, best: Option<(usize, f32)>, learns: bool) -> bool {
+    /// `mine` is how surprised the reading peer was on the letters compared, and `usual` how surprised it usually was
+    /// then.
+    fn weighs(&mut self, mine: f32, usual: f32, best: Option<(usize, f32)>, learns: bool) -> bool {
         let p = self.p;
         let now = self.now;
         let t = self.clock;
@@ -599,12 +662,12 @@ impl Peers {
         let trying = self
             .trying
             .as_ref()
-            .map(|peer| peer.window_by(p.taste, t - p.delay.min(t)));
+            .and_then(|peer| peer.window_by(p.taste, t - p.delay.min(t)));
         let others = best.map_or(f32::INFINITY, |(_, b)| b);
         let warm = self.warm();
         // A newborn learning beside the reading peer is given the text once it does as well, if the reading peer is
         // surprised: so the reading peer keeps what it knew.
-        let surprised = mine > self.peers[now].usual + p.worse;
+        let surprised = mine > usual + p.worse;
         if let Some(tried) = trying
             && surprised
             && tried <= mine
@@ -636,7 +699,7 @@ impl Peers {
             && !self.coming
             && reading.age > p.trial
             && reading.known
-            && mine > reading.usual + p.born
+            && mine > usual + p.born
         {
             if p.copies {
                 // From the least surprised peer, which may be the one reading.
@@ -744,6 +807,7 @@ impl Reader for Peers {
             wire: self.wire.copy(),
             pending: self.pending,
             moved: self.moved,
+            learning: self.learning,
         })
     }
 
@@ -754,6 +818,10 @@ impl Reader for Peers {
 
     fn sorted(&self) -> usize {
         self.peers.len()
+    }
+
+    fn first(&self) -> Option<Box<dyn Reader + Send>> {
+        Some(self.peers[0].reader.copy())
     }
 
     fn messages(&self) -> u64 {
@@ -924,6 +992,38 @@ mod tests {
         assert_ne!(m0, m1);
         assert_eq!(w0.2, 0);
         assert!(w1.2 > 0, "a body moved");
+    }
+
+    #[test]
+    fn with_a_long_delay_no_peer_is_compared_before_its_answers_are_known() {
+        // Every peer tasting every letter: the reading peer's window, as known two delays ago, is empty for a while.
+        let p = Asking {
+            delay: 3_000,
+            everyone: true,
+            ..ASKING
+        };
+        let mut peers = Peers::new(p, counts());
+        read(&mut peers, &french(40_000), true);
+        assert_eq!(peers.peers(), (1, 0), "no peer born on one kind of text");
+        // A newborn whose answers are not back yet is not given the text.
+        let p = Asking {
+            delay: 3_000,
+            copies: false,
+            ..ASKING
+        };
+        let mut peers = Peers::new(p, counts());
+        read(&mut peers, &french(40_000), true);
+        for &letter in english(40_000).iter() {
+            peers.expects();
+            peers.learns(letter);
+            if let Some(trying) = &peers.trying {
+                assert!(trying.bits.len() >= p.taste, "a newborn with a window");
+            }
+            if peers.peers().0 > 1 {
+                let born = &peers.peers[1];
+                assert!(born.known_by(peers.clock - p.delay) >= p.taste || peers.peers().1 == 0);
+            }
+        }
     }
 
     #[test]

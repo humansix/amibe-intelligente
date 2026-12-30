@@ -34,14 +34,15 @@ if (data) {
   const sign = x => (x >= 0 ? '+' : '') + x.toFixed(3);
   let html = '';
   for (const sw of data.switches) {
-    html += '<h2>' + sw.name + '</h2><div class="wrap"><table><tr><th>Reader</th><th>Book 1 kept apart, lost</th>' +
+    html += '<h2>' + sw.name + '</h2><div class="wrap"><table><tr><th>Reader</th><th>Book 1 kept apart, lost</th><th>Lost by the first peer alone</th>' +
       '<th>Start of book 2, than its newborn</th><th>Book 1 back, than told</th><th>Letters before another reads: book 2 | book 1 back</th>' +
       '<th>Peers</th><th>Messages per letter, book 2</th><th>Notes per letter, book 2</th><th>Bytes per letter, book 2</th><th>MB moved</th><th>TCP as queue</th></tr>';
     for (const r of sw.rows) {
       const k = key => r.pairs.map(p => p[key]);
-      const cell = key => '<b>' + sign(mean(k(key))) + '</b> <span class="note">' + k(key).map(sign).join(' ') + '</span>';
+      const cell = key => k(key).some(x => x === null) ? '' :
+        '<b>' + sign(mean(k(key))) + '</b> <span class="note">' + k(key).map(sign).join(' ') + '</span>';
       const turns = i => r.pairs.map(p => p.turns[i] === null ? '–' : p.turns[i]).join(', ');
-      html += '<tr><td>' + r.name + '</td><td>' + cell('lost') + '</td><td>' + cell('start') + '</td><td>' + cell('back') +
+      html += '<tr><td>' + r.name + '</td><td>' + cell('lost') + '</td><td>' + cell('forgot') + '</td><td>' + cell('start') + '</td><td>' + cell('back') +
         '</td><td>' + turns(0) + ' | ' + turns(1) + '</td><td>' + k('peers').join(' ') + '</td><td>' + mean(k('messages')).toFixed(3) +
         '</td><td>' + mean(k('notes')).toFixed(3) + '</td><td>' + mean(k('bytes')).toFixed(1) + '</td><td>' +
         (mean(k('moved')) / 1e6).toFixed(0) + '</td><td>' +
