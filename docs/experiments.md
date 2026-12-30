@@ -3986,7 +3986,11 @@ Both were fixed, along with smaller faults:
 - The young age of a reader just given the text was ignored on that letter.
 - A copy asked on the part kept apart could have a peer born from a comparison it inherited.
 
-The review also showed that "lost" mostly counts the letters read before peers give the text back to the first peer, so what the first peer alone loses is now scored too. Every threshold was taken again from a practice run on the fixed code. Predictions 4 to 9 were rewritten, and the TCP check was moved out of the predictions, since the wire stops if a note read differs from the one sent. The first predictions are in the first commit of this experiment.
+The review also showed that "lost" mostly counts the letters read before peers give the text back to the first peer, so what the first peer alone loses is now scored too. Every threshold was taken again from a practice run on the fixed code. The predictions were renumbered:
+- the first prediction 1 (no delay as in experiment 33) and the first prediction 2 (TCP as the queue) became checks, the second because the wire stops if a note read differs from the one sent;
+- the first predictions 3 to 9 became 1 to 8, with 4 new and 5 to 8 rewritten.
+
+The first predictions are in the first commit of this experiment. A second look, still before the run, found that a peer given the text read again the letters it had tasted while the text was on its way. That was fixed too; it changed no number on practice, only the work counted.
 
 ### Question
 
@@ -3997,7 +4001,7 @@ In [experiment 33](#33-can-peers-find-by-their-own-surprise-which-of-them-should
 **A wire under the peers** (`src/texts/wire.rs`; `src/texts/peers.rs`):
 - **Delays are in letters.** Each message arrives `delay` letters after it was sent. Delays are counted in letters, not in time, so that a run gives the same numbers on any machine and under any load. The reading peer goes on reading and learning meanwhile.
 - **Comparing takes two delays.** The messages are those of experiment 33. When peers compare, the reading peer sends its last letters to each other peer. Each tastes them on arrival, and its answer comes back a delay later.
-- **Handing the text takes one delay.** When the text is given to a peer, it arrives a delay later with the letters that peer has not seen. The peer first reads them without learning, then reads the letters read since, which the old reader forwards. Until then the old reader goes on.
+- **Handing the text takes one delay.** When the text is given to a peer, it arrives a delay later with the letters that peer has not seen. The peer first reads them without learning, skipping those it tasted meanwhile, then reads the letters read since, which the old reader forwards. Until then the old reader goes on.
 - **A newborn learns a delay late.** A newborn learning beside the reading peer is sent each letter, so it learns a delay late, and its surprise is known a delay later still.
 - **All tasting.** When every peer tastes every letter, each answer is known two delays after its letter, and the reading peer is compared with them on the same letters.
 - **What counts.** A peer's surprise counts only once a whole window of it (500 letters) is known, and it is compared with how surprised the reading peer usually was when it read those letters.
@@ -4062,15 +4066,17 @@ Odds, work, messages, numbers held and peers were the same, bit for bit, on ever
 - On TCP, peers give the same numbers as on the queue, bit for bit, in each course. The wire stops if a note read is not the one sent.
 
 **Predictions:**
-1. Where only the theme changes, body peers and counts peers, as before, recent and pausing, keep 1 peer at every delay, and the same numbers as with no delay.
+1. Where only the theme changes, body peers and counts peers, as before, recent and pausing, keep 1 peer at every delay, and the same numbers as with no delay. (With one peer nothing is sent, so for the rows as before and pausing this follows from how peers are built; only "recent" could fail.)
 2. A delay of 30 letters costs little: in each pair where the language changes, body peers lose at most 0.02 more than with no delay, and counts peers at most 0.04 more.
 3. A delay of 300 letters costs more: in each pair where the language changes, body peers lose 0.04 to 0.15 more than with no delay, and counts peers 0.10 to 0.30 more.
 4. Most of that is the time taken to give the text back, not forgetting. Up to a delay of 300, in each pair where the language changes:
-   - the first peer of counts peers forgets within 0.01 of what it forgets with no delay;
+   - the first peer of counts peers forgets within 0.01 of what it forgets with no delay (counts forget little: on practice, read alone through all of book 2, the first peer forgot 0.09);
    - the first peer of body peers forgets at most 0.05 in all.
 5. A delay of 3,000 letters makes the body forget. In each pair where the language changes, the first peer of body peers forgets more than 0.2, and body peers lose more than 0.5.
 6. Recent letters help the body. With delays of 0, 30 and 300, body peers sending recent letters lose less than body peers in each pair where the language changes. With the same delays, counts peers sending recent letters lose within 0.01 of counts peers in each of them.
-7. Pausing keeps the first peer from forgetting, and does not help the rest. At every delay, in each pair where the language changes, the first peer of body peers that pause forgets within 0.02 of what it forgets with no delay. With a delay of 300, they read book 1 back farther from the told body than body peers in at least 9 of the 12 pairs.
+7. Pausing keeps the first peer from forgetting, and does not help the rest. At delays of 30 to 10,000, in each pair where the language changes, the first peer of body peers that pause forgets within 0.02 of what the first peer of body peers forgets with no delay. (It stops learning at its first surprised question, which comes at the same letter at any delay, so this mostly follows from how pausing is built.) With a delay of 300, they read book 1 back farther from the told body than body peers in at least 9 of the 12 pairs.
 8. Up to a delay of 300, in each pair where the language changes:
    - body peers send at most 0.08 message per letter during book 2, and less than 1 byte per letter on the wire;
-   - body peers that all taste every letter send 1.9 to 2.0 messages and 37 to 39 bytes per letter.
+   - body peers that all taste every letter send 1.9 to 2.0 messages and 37 to 39 bytes per letter. (Two messages and one note per letter for each other peer: this mostly checks that there are 2 peers through book 2.)
+
+**Not predicted:** when every peer tastes every letter, at delays of 3,000 and 10,000, the text went back and forth between peers on practice: 5 to 11 changes in a book, from decisions on windows two or three delays old, with no wait after a hand-over.

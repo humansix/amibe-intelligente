@@ -544,9 +544,13 @@ impl Peers {
                 }
                 // Reads, without learning, the letters it had not seen when the text was sent, which came with it,
                 // then those read since, forwarded by the peer that gave the text away.
-                let since = self.after(sent);
+                // Letters it tasted while the text was on its way are not read again.
+                let seen = self.peers[to].seen;
+                let from = sent - letters.len() as u64;
+                let skip = (seen.saturating_sub(from) as usize).min(letters.len());
+                let since = self.after(sent.max(seen));
                 self.messages += (letters.len() + since.len()) as u64;
-                for letter in letters.into_iter().chain(since) {
+                for letter in letters.into_iter().skip(skip).chain(since) {
                     let work = self.peers[to].reader.tastes();
                     self.owes(work);
                     self.peers[to].takes(t, letter, false, room);
