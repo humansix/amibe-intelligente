@@ -2,7 +2,7 @@
 
 SPIN (*Surprise-routed Peer Intelligence Network*) is the kind of model this project aims at. Instead of one big model, it has many peers, each with what it has learned, and no one above them. Peers find among themselves which one should act, from nothing but how surprised each one is.
 
-This page shows what exists in the code. It is updated with each step. **Last updated: experiment 36** (`src/texts/peers.rs`, settings in `ASKING`; bodies that sleep in files in `src/texts/sleeping.rs`).
+This page shows what exists in the code. It is updated with each step. **Last updated: experiment 37** (`src/texts/peers.rs`, settings in `ASKING`; bodies that sleep in files in `src/texts/sleeping.rs`; messages and wires in `src/texts/wire.rs`).
 
 ## What exists: peers that read
 
@@ -88,6 +88,39 @@ flowchart LR
 
 Details: [experiment 36](experiments.md#36-can-peers-sleep-in-files-holding-nothing-in-ram-while-they-do-not-read).
 
+## Peers whose messages take time (experiment 37)
+
+Peers can send their messages on a wire that brings each one `delay` letters later, while the reading peer goes on reading and learning. The delay is counted in letters, so a run gives the same numbers anywhere.
+
+```mermaid
+sequenceDiagram
+    participant R as Reading peer
+    participant W as Wire (delay d)
+    participant O as Other peer
+    Note over R: surprised for long
+    R->>W: Taste: its last letters (up to 500)
+    Note over R: goes on reading
+    W->>O: after d letters
+    O->>W: Tasted: its surprise on them
+    W->>R: after d more letters
+    Note over R: decides: gives the text, or a peer is born
+    R->>W: Text, with the letters O has not seen
+    Note over R: goes on reading until it arrives
+    W->>O: after d letters: O catches up and reads
+```
+
+- **One thing at a time**: while a comparison or a hand-over is on its way, peers do not compare again.
+- **Surprise counts once a whole window of it is known**, and is compared with how surprised the reading peer usually was when it read those letters.
+- **A copy is born on a machine of its own**: its body (42 to 51 MB here) is counted as moved, not sent on the wire.
+- **Two wires**: a queue in memory, and the same through TCP on one machine, each note read back and checked. The two give the same numbers, bit for bit.
+- **What it gave**, on 12 pairs where the language changes:
+  - at 30 letters (about 0.4 ms of reading), peers lose at most 0.022 bit more than with no delay;
+  - up to 300, the first peer forgets nothing more; what is lost is the time the text spends with the wrong peer;
+  - at 3,000, the first body peer forgets 0.33 to 0.41 bit while the text is on its way.
+- **Body peers send under one byte per letter on the wire** up to 300. Sending only the letters since the reader was surprised ("recent") helps the body even with no delay, but splits counts on one language.
+
+Details: [experiment 37](experiments.md#37-do-peers-still-find-which-of-them-should-read-when-their-messages-take-time).
+
 ## What it gave (experiment 33)
 
 On 12 pairs of books where the language changes. "Peers that ask when surprised" means body peers from a copy and counts peers from a newborn.
@@ -104,7 +137,7 @@ A reader that sorts by letter frequencies faster, set in review, did better than
 
 ## Not yet
 
-- Peers on several machines, with delays. The actors and TCP frames of `base/` exist, but peers do not use them yet.
+- Peers on several machines. Experiment 37 ran peers with delays in one program, every message also checked through TCP on one machine; still to do: separate programs, delays that change, lost messages, and the cost of moving body copies.
 - Peers that learn from each other, not only from what they read.
 - More kinds of text, more peers, and peers that find skills, not only languages.
 - Peers that act in a world, not only read.
