@@ -4,12 +4,12 @@
 //!     python3 examples/reading/texts.py
 //!     cargo run --release --example sleeping -- [texts folder] [practice | official]
 //!
-//! The texts are those listed in `examples/reading/texts.py`, which downloads and cleans them. About 10 minutes for
+//! The texts are those listed in `examples/reading/texts.py`, which downloads and cleans them. About 6 minutes for
 //! the official books, 4 for practice. Files go to target/sleeping-files and are removed as each run ends.
 //!
 //! One course alone, as the runs above start it:
 //!
-//!     cargo run --release --example sleeping -- --one [ram | files] [copy | newborn] folder first second
+//!     cargo run --release --example sleeping -- --one [ram | files | awake] [copy | newborn] folder first second
 //!
 //! Many sleeping peers, made from one body that read a book, then each woken in turn:
 //!
@@ -68,7 +68,7 @@ fn reader(store: &str, row: &str, folder: &Path) -> Box<dyn Reader + Send> {
                 .expect("a folder for files")
                 .never_sleeping(),
         ),
-        _ => panic!("ram or files"),
+        _ => panic!("ram, files or awake"),
     };
     Box::new(Peers::new(p, inner))
 }

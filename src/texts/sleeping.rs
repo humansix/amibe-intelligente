@@ -242,7 +242,7 @@ mod tests {
     }
 
     #[test]
-    fn asleep_it_holds_no_mapping_and_wakes_when_asked() {
+    fn asleep_it_keeps_its_costs_and_wakes_when_asked() {
         let dir = folder("wake");
         let mut sleeper = Sleeps::new(READING, &dir).unwrap();
         for &letter in &text()[..500] {

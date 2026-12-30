@@ -3870,7 +3870,7 @@ cargo run --release --example memory -- --bound target/texts 5097 770
 
 ## 36. Can peers sleep in files, holding nothing in RAM while they do not read?
 
-*Predictions written on 30 December 2026, before the official pairs were run; revised the same day after a review, still before.* The review found no fault that changes a number, but four in the measure. The footprint never counts the pages of a mapped file, written or not, so it cannot show what sleeping saves: peers in files that never sleep were added as the control, and the footprint is kept only to show where the links live. A wake was timed without the reading of its pages, which comes later, as letters are asked: a second round was added to `many`, and wakes are now also timed with their tasting. The disk's free space, read for the whole disk, was too noisy to be predicted. Some thresholds were too tight against practice and were loosened. After a second look, before the run, 100 copies were added to `many`, and predictions 2, 3, 6 and 7 were made more exact. The first predictions, with their thresholds, are in the first commit of this experiment.
+*Predictions written on 30 December 2026, before the official pairs were run; revised the same day after a review, still before.* The review found no fault that changes a number, but four in the measure. The footprint never counts the pages of a mapped file, written or not, so it cannot show what sleeping saves: peers in files that never sleep were added as the control, and the footprint is kept only to show where the links live. A wake was timed without the reading of its pages, which comes later, as letters are asked: a second round was added to `many`, and wakes are now also timed with their tasting. The disk's free space, read for the whole disk, was too noisy to be predicted. Some thresholds were too tight against practice and were loosened. Under the first wording, three predictions would have failed on the official run, not one: the RAM footprint of at least 130 MB (in 2 courses), resident pages under 130 MB with sleep (in 4 courses, at 130.5 to 130.7 MB), and a sleep under 20 ms in every course (in 2 courses with 1 peer, at 25.7 and 26.4 ms). After a second look, before the run, 100 copies were added to `many`, and predictions 2, 3, 6 and 7 were reworded: 2, 3 and 7 made more exact, and 6 weakened, from "these wakes find their pages in the system's cache" to "most of them", not measured apart. The first predictions, with their thresholds, are in the first commit of this experiment.
 
 ### Question
 
@@ -3891,13 +3891,13 @@ In [experiment 33](#33-can-peers-find-by-their-own-surprise-which-of-them-should
 - First, all 96 courses, 18 at a time, to compare their numbers bit for bit: every bit per letter of the curves, the parts kept apart, numbers held, products, peers, messages, and when and how often the reader changed.
 - Then each course alone in a program of its own, 6 programs at a time, a course in RAM beside the same course in files and in files awake, so that they share the same load. While it runs, the program's memory is read every 5 ms. Two readings are kept: its resident pages, which count pages of a mapped file, and its footprint, which leaves them out (see the control below). Wakes and sleeps are counted and timed.
 - A control first: 44.7 MB of numbers in RAM, then a file of 44.7 MB mapped and written, then let go, then mapped and read, to check what each reading sees. On practice, numbers in RAM count in both. A mapped file counts only in resident pages, and leaves them once let go. And numbers freed in RAM were kept by the program's allocator, so a program's footprint does not go down when it frees memory.
-- Last, **many sleeping peers**: one body reads the first 160,000 letters of *Vingt mille lieues sous les mers* (5097), and sleeps; 1,000 copies of it are made, asleep; then each in turn wakes, tastes the next 500 letters, and sleeps; then all of this a second time. Then the same with 100 copies, few enough for the system's cache to keep their pages between the two times. Each must taste them exactly as the body does, each time. These peers are made for the measure: in the courses, there are at most 4 peers. The copies share their blocks on the disk until they change (the disk is APFS), but not the system's cache: a copy's pages are read from the disk when it first wakes. The wake itself (its contexts read, its file mapped) is timed apart from the whole: wake, taste and sleep.
+- Last, **many sleeping peers**: one body reads the first 160,000 letters of *Vingt mille lieues sous les mers* (5097), and sleeps; 1,000 copies of it are made, asleep; then each in turn wakes, tastes the next 500 letters, and sleeps; then all of this a second time. Then the same with 100 copies, few enough for the system's cache to keep their pages between the two times. Each must taste them exactly as the body does, each time. These peers are made for the measure: in the courses, there may be at most 4 peers, and there were at most 2. The copies share their blocks on the disk until they change (the disk is APFS), but not the system's cache: a copy's pages are read from the disk when it first wakes. The wake itself (its contexts read, its file mapped) is timed apart from the whole: wake, taste and sleep.
 
 | Given | Learned |
 |---|---|
 | Everything of experiment 33; when a peer sleeps and wakes | Nothing more than in experiment 33: this is about where memory is kept |
 
-Settings were not tuned: peers are those of experiment 33. The practice books of experiment 33 (one pair per course) were run once with this setup, which gave these predictions. Times and memory were read on one machine, an Apple laptop with an internal SSD. Each run was done once.
+Settings were not tuned: peers are those of experiment 33. The practice books of experiment 33 (one pair per course) were run three times as the setup changed (the control, the never-sleeping store, and the second round of `many` were added between runs), and these gave the predictions. In the last full practice run, the 1,000 copies of `many` came out not alike: the runner compared each copy's second tasting with the body's first, as the second round had just been added. This was fixed before the predictions were revised, and checked with 100 copies (alike), but the 1,000 were not run again in practice. Times and memory were read on one machine, an Apple laptop with an internal SSD. Each run was done once.
 
 ### Predictions
 
@@ -3907,16 +3907,16 @@ Settings were not tuned: peers are those of experiment 33. The practice books of
 4. Where the links live, not what sleeping saves: the footprint of a program whose peers are in files, asleep or not, stays under 15 MB in each course; with peers in RAM, it is at least 120 MB.
 5. A course in files, asleep or not, takes 0.85 to 1.15 times as long as the same course in RAM.
 6. In each course in files that ends with 2 peers, a wake (its contexts read, its file mapped) takes under 3 ms on average and a sleep under 20 ms; most of a sleep is the flush of its file to the disk. Most of these wakes then find their pages in the system's cache, as the peer read or tasted from the same file shortly before; a copy's peer, made for the part kept apart, reads them from the disk. This is not measured apart.
-7. 1,000 sleeping peers add less than 2 MB to the program's resident pages. While each wakes, tastes and sleeps in turn, the resident pages stay under 50 MB, both times. Each tastes the 500 letters exactly as the body does, both times. The first time, a wake, tasting and sleep take 50 to 200 ms per peer. With 100 copies, the second time takes less than a fifth of the first. (With 1,000, the cache does not keep their pages, about 24 MB each, and the second time is not faster.)
+7. 1,000 sleeping peers add less than 2 MB to the program's resident pages. While each wakes, tastes and sleeps in turn, the resident pages stay under 50 MB, both times. Each tastes the 500 letters exactly as the body does, both times. The first time, a wake, tasting and sleep take 50 to 200 ms per peer. With 100 copies, the second time takes less than a fifth of the first. (With 1,000, the cache is not expected to keep their pages, about 22 MB each, and the second time not to be faster.)
 
 ### Results
 
 The 8 official books, 16 pairs, each with body peers from a copy and from a newborn: 32 courses, each run in RAM, in files with sleep, and in files that never sleep. Each course run alone took 5.9 to 7.6 seconds. Memory is the most held at once, read every 5 ms, in MB.
 
-| Courses | Peers at the end | Resident, RAM | Resident, files that sleep | Resident, files never sleeping | Footprint, RAM | Footprint, files | Wakes in a course | ms a wake | ms a sleep |
+| Courses | Peers at the end | Resident, RAM | Resident, files that sleep | Resident, files never sleeping | Footprint, RAM | Footprint, files | Wakes in a course | ms a wake, mean of a course | ms a sleep, mean of a course |
 |---|---|---|---|---|---|---|---|---|---|
 | 20 | 2 | 251 to 281 | 101 to 131 | 162 to 194 | 200 to 229 | 9 to 14 | 18 to 27 | 0.33 to 0.53 | 7.2 to 16.3 |
-| 12 | 1 | 145 to 148 | 102 to 110 | 102 to 110 | 116 to 139 | 8 to 11 | 3 or 4 | | |
+| 12 | 1 | 145 to 148 | 102 to 110 | 102 to 110 | 116 to 139 | 8 to 11 | 3 or 4 | 0.24 to 0.73 | 4.0 to 26.4 (one sleep) |
 
 Control: 44.7 MB of numbers in RAM added 44.7 MB to both readings; a file of 44.7 MB mapped and written added 44.7 MB to the resident pages and nothing to the footprint, and they left the resident pages once let go; mapped and read again, the same.
 
@@ -3925,7 +3925,7 @@ Control: 44.7 MB of numbers in RAM added 44.7 MB to both readings; a file of 44.
 | | 1,000 copies | 100 copies |
 |---|---|---|
 | Made in | 0.19 s | 0.02 s |
-| Resident pages added by the copies, asleep | 0.48 MB | 0.08 MB |
+| Resident pages added by the copies, asleep (bodies, not peers) | 0.48 MB | 0.08 MB |
 | Most resident pages while each wakes, tastes 500 letters and sleeps, either time | 30 MB | 30 MB |
 | A wake (contexts read, file mapped), first time | 0.52 ms | 0.21 ms |
 | A wake, tasting and sleep, first time | 92 ms | 54 ms |
@@ -3934,6 +3934,8 @@ Control: 44.7 MB of numbers in RAM added 44.7 MB to both readings; a file of 44.
 | Tasted exactly as the body, both times | yes | yes |
 | Free space of the whole disk, down by: once made; after both times | 0.8 MB; 1,191 MB | 0.1 MB; 116 MB |
 
+The wake, tasting and sleep include the sleep, about 4.2 ms; the tasting itself, without reading pages, is a few ms.
+
 **Six predictions hold, one fails.**
 
 1. Holds. In each of the 32 courses, peers in files, asleep or not, give the same numbers as peers in RAM, bit for bit; each of the 96 courses run alone gave the same numbers as when run with the others; no file was left behind.
@@ -3941,30 +3943,30 @@ Control: 44.7 MB of numbers in RAM added 44.7 MB to both readings; a file of 44.
 3. Holds. Peers that sleep hold at most 131 MB of resident pages. In the 20 courses with 2 peers, peers in RAM hold 2.12 to 2.53 times as many, peers that never sleep 1.48 to 1.65 times as many; in the 12 courses with 1 peer, sleeping and never sleeping are within 1%.
 4. **Fails in two courses.** The footprint of peers in files stays under 15 MB (at most 14.1), but with peers in RAM it was 116 and 117 MB, under the 120 predicted, in the two courses from a newborn that start with book 836 of the English children's books and end with 1 peer. Why these two hold less was not looked into: their resident pages (147 and 148 MB) are as high as in the other courses with 1 peer.
 5. Holds. A course in files takes 0.94 to 1.06 times as long as in RAM. Where there are 2 peers, peers that sleep take 4.6 to 8.3% longer than those that never sleep: 0.28 to 0.56 s more, about twice the time counted in their wakes and sleeps, the rest most likely reading their pages again. With 1 peer, both are 3 to 6% faster than in RAM.
-6. Holds. A wake takes 0.33 to 0.53 ms on average, a sleep 7.2 to 16.3 ms.
-7. Holds. 1,000 sleeping peers add 0.48 MB of resident pages (about 480 bytes each); while each wakes in turn, resident pages stay under 30 MB; each tastes as the body, both times; the first time, a wake, tasting and sleep take 92 ms per peer (54 ms with 100). With 100 copies, the second time takes 9.0 ms, a sixth of the first; with 1,000, 91 ms, as said.
+6. Holds. In the 20 courses with 2 peers, a wake takes 0.33 to 0.53 ms on average, a sleep 7.2 to 16.3 ms. Whether most of a sleep is the flush was not measured apart: in `many`, where nothing has been written, a sleep still takes about 4 ms.
+7. Holds. 1,000 sleeping copies of a body add 0.48 MB of resident pages (about 480 bytes each); while each wakes in turn, resident pages stay under 30 MB; each tastes as the body, both times; the first time, a wake, tasting and sleep take 92 ms per peer (54 ms with 100). With 100 copies, the second time takes 9.0 ms, a sixth of the first; with 1,000, 91 ms, as said.
 
 **What it shows**:
-- **A peer that does not read can hold nearly nothing in RAM, and peers still read exactly as before.** Asleep, a peer is its name and a few numbers, about 480 bytes. With 2 peers, sleeping holds 1.5 to 1.65 times less than the same files never sleeping, and 2.1 to 2.5 times less than RAM. What remains is the bodies awake: the reading peer, and, while the part kept apart is asked, the copy that reads it.
-- **Sleeping costs little here**: a sleep is 4 to 16 ms, mostly the flush of its file to the disk; a course is at most 8% slower than with files that never sleep, and at most 6% slower than in RAM.
-- **What a wake costs depends on where its pages are.** Mapping the file and reading its contexts takes under 1 ms. Its pages come as letters are asked: from the system's cache, a wake and 500 letters tasted take about 9 ms; from the disk, about 50 to 90 ms. In the courses, most wakes found their pages in the cache, as the peer had read from the same file shortly before.
-- **The program no longer grows with the peers it has, only with those awake**: 1,000 sleeping peers fit in half a megabyte.
+- **A peer that does not read can hold nearly nothing in RAM, and peers still read exactly as before.** Asleep, a body is its file's name and a few numbers, about 480 bytes; as a peer, it also keeps its surprise on its last letters, up to 500 numbers (about 2 KB), which does not sleep. With 2 peers, sleeping holds 1.48 to 1.65 times less than the same files never sleeping, and 2.1 to 2.5 times less than RAM. What remains is the bodies awake: the reading peer, a newborn on trial if there is one, and, while the part kept apart is asked, the copy that reads it.
+- **Sleeping costs little here**: a sleep takes 7 to 16 ms on average in the courses with 2 peers (single sleeps from 4 to 26 ms), part of it the flush of its file to the disk; a course is at most 8.3% slower than with files that never sleep, and at most 6% slower than in RAM.
+- **What a wake costs depends on where its pages are.** Mapping the file and reading its contexts takes under 1 ms on average (a single wake took up to about 35 ms). Its pages come as letters are asked: a wake, 500 letters tasted and a sleep took about 9 ms per copy when 100 copies were woken a second time, most likely from the system's cache, and 54 to 92 ms the first time, most likely from the disk. In the courses, wakes were cheap, most likely as the peer had read from the same file shortly before; this was not measured apart.
+- **The program no longer grows much with the peers it has, only with those awake**: 1,000 sleeping bodies fit in half a megabyte; as peers, they would also keep about 2 KB each of their last surprises.
 
 **What does not go as hoped**:
 - Prediction 4 was set too close to practice: in two courses with peers in RAM, the footprint was 116 and 117 MB, for at least 120.
-- **Copies share the disk only until they sleep once**: each sleep writes the contexts again (about 1.2 MB), so 1,000 copies woken once took about 1.2 GB of the disk. The links file stays shared as long as only tasting reads it.
-- **Pages left in the system's cache are not counted**: the program holds less, but the machine may still hold the pages of files let go, until it needs the room. With 1,000 copies of 24 MB each touched, it did not keep them: each wake read from the disk.
+- **Copies share the disk only until they sleep once**: each sleep writes the contexts again (about 1.2 MB), so 1,000 copies woken twice took about 1.2 GB of the disk, about what their contexts weigh once. The links file stays shared as long as only tasting reads it.
+- **Pages left in the system's cache are not counted**: the program holds less, but the machine may still hold the pages of files let go, until it needs the room. With 1,000 copies of about 22 MB each touched, the second time was as slow as the first, most likely as the cache did not keep them; this was judged from the times only.
 
 ### What this does not show
 
 - That it holds on another machine or disk, under memory pressure, or after a cold start: each course was run once, on one laptop with an internal SSD, the system's cache warm. A true cold wake would need the cache emptied (`sudo purge`), not done here.
-- That many peers can work together: the courses make at most 4 peers; the 1,000 were made only to be counted, and wake one at a time.
+- That many peers can work together: the courses made at most 2 peers; the 1,000 were made only to be counted, and wake one at a time.
 - Anything about learning: peers learn exactly as in experiment 33. This is only where memory is kept.
 - That the copies' files are separate: in `many`, they only taste, so a fault making copies share one file would not show there; the courses, where copies are born and learn, would show it.
 
 ### Run it again
 
-About 6 minutes, once the books are downloaded. `target/sleeping.html` shows the tables, and is rewritten after each run; `practice` instead of `official` runs the practice books in about 4 minutes and writes `target/sleeping-practice.html`. Files go to `target/sleeping-files`, and are removed.
+About 6 minutes, once the books are downloaded (5 min 51 s here). `target/sleeping.html` shows the tables, and is rewritten after each run; `practice` instead of `official` runs the practice books in about 4 minutes and writes `target/sleeping-practice.html`. Files go to `target/sleeping-files`, and are removed.
 
 ```sh
 python3 examples/reading/texts.py

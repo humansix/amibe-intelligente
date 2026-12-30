@@ -59,6 +59,7 @@ impl Head {
         std::fs::write(path, out)
     }
 
+    /// Panics if the file is shorter than what it says it holds.
     pub fn load(p: Reading, path: &Path) -> std::io::Result<Self> {
         let bytes = std::fs::read(path)?;
         let mut at = 0;

@@ -67,7 +67,7 @@ A body peer can keep its memory in files of its own instead of RAM. Once peers h
 flowchart LR
     subgraph RAM["In the program's memory"]
         R["Reading peer, awake<br/>links: file mapped in memory<br/>contexts: in RAM"]
-        S1["Peer A, asleep<br/>its file's name and a few numbers<br/>(about 480 bytes)"]
+        S1["Peer A, asleep<br/>its file's name and a few numbers<br/>(about 480 bytes), and its last<br/>surprises (up to about 2 KB)"]
         S2["Peer B, asleep"]
     end
     subgraph Disk["On the disk"]
@@ -76,15 +76,15 @@ flowchart LR
         F2["B: links file + contexts file"]
     end
     R --- F0
-    S1 -. "asked to taste: wakes<br/>(contexts read, file mapped, under 1 ms;<br/>pages read as letters come)" .-> F1
-    F1 -. "after comparing: sleeps<br/>(file flushed and let go,<br/>contexts written: 4 to 16 ms)" .-> S1
+    S1 -. "asked to taste: wakes<br/>(contexts read, file mapped, under 1 ms on average;<br/>pages read as letters come)" .-> F1
+    F1 -. "after comparing: sleeps<br/>(file flushed and let go,<br/>contexts written: 4 to 26 ms)" .-> S1
     S2 -.- F2
 ```
 
-- **Asleep**, a peer holds no mapping and no open file: its file's name, how many records it has, and three counts that cannot change while it sleeps (numbers held, products to read or to taste a letter).
-- **It wakes** when asked to expect or read a letter, and its pages come back as letters are asked: about 9 ms for 500 letters when the system still has them in its cache, 50 to 90 ms from the disk.
+- **Asleep**, a peer's body holds no mapping and no open file: its file's name, how many records it has, and three counts that cannot change while it sleeps (numbers held, products to read or to taste a letter). The peer around it still keeps its surprise on its last letters, up to 500 numbers.
+- **It wakes** when asked to expect or read a letter, and its pages come back as letters are asked: a wake, 500 letters tasted and a sleep took about 9 ms when the pages were most likely still in the system's cache, 54 to 92 ms when they most likely came from the disk.
 - **A copy** (a peer born from a copy, or the copy that asks about a part kept apart) is made in files of its own, asleep; on this disk, copying a sleeping peer's files shares their blocks until they change.
-- With 2 peers, a program holds 2.1 to 2.5 times less than with peers in RAM, and 1.5 to 1.65 times less than with the same files never sleeping; a course is at most 8% slower than never sleeping. 1,000 sleeping peers fit in half a megabyte.
+- With 2 peers, a program holds 2.1 to 2.5 times less than with peers in RAM, and 1.48 to 1.65 times less than with the same files never sleeping; a course is at most 8.3% slower than never sleeping. 1,000 sleeping bodies fit in half a megabyte.
 
 Details: [experiment 36](experiments.md#36-can-peers-sleep-in-files-holding-nothing-in-ram-while-they-do-not-read).
 
