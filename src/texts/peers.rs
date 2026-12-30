@@ -286,6 +286,13 @@ impl Peers {
         (self.peers.len(), self.now)
     }
 
+    /// How the reading peer feels: how surprised it was lately and usually, in bits per letter, whether it read long
+    /// enough to know its usual, surprised letters in a row, and how many it waits for before peers compare.
+    pub fn mood(&self) -> (f32, f32, bool, u32, u32) {
+        let peer = &self.peers[self.now];
+        (peer.lately, peer.usual, peer.known, self.strange, self.wait)
+    }
+
     /// Whether a newborn learns beside the reading peer.
     pub fn trying(&self) -> bool {
         self.trying.is_some()
