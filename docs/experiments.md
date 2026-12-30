@@ -4326,7 +4326,12 @@ cargo run --release --example words -- target/texts official
 
 ## 39. Can many peers find which of them should read by asking only a few neighbours?
 
-*Predictions written on 30 December 2026, before the official books were read for this experiment.*
+*Predictions written on 30 December 2026, before the official books were read for this experiment. The text was revised the same day after a review, still before: the predictions and their numbers did not change.* The review found no fault in the code that changed a row. It found sentences that said more than the code or the runs:
+- drawn neighbours were said never to change, but each peer drawn takes the newborn in place of one of its own;
+- a newborn was said to start with the peer it came from: it starts with the peer that was reading, whose body may not be the one copied;
+- experiment 33 was said to make 2 to 4 peers; births were said to be rare; peers were said to be close to one a kind.
+
+It also asked for rules to judge the predictions, for the number of peers made, and for things to disclose: the cap on peers, messages that take no time, and courses and ciphers shared by practice and official books. The check that no peer is asked twice became an assert that also runs in the official run, and a run that only counts the courses (`DRY`) no longer writes the page. The first text is in the first commit of this experiment.
 
 ### Question
 
@@ -4334,7 +4339,7 @@ Until now, a peer that compared asked every other peer. With 4 peers this costs 
 
 ### Setup
 
-**Kinds of text.** A kind is one part of a book written with its own cipher: each letter is swapped for another, the same way all along (spaces, full stops, commas and apostrophes stay as they are). A kind is thus a language no other kind shares, with the same statistics as its book. This stands in for many languages: with real books, SPIN made only 2 to 4 peers in experiment 33, about one a language, and a change of theme made none. There are 8 books, so 16 kinds take 2 parts of each book, and 32 kinds take 4. A visit is 4,000 letters of a kind, read on from where its last visit stopped.
+**Kinds of text.** A kind is one part of a book written with its own cipher: each letter is swapped for another, the same way all along (spaces, full stops, commas and apostrophes stay as they are). No other kind has the same letters, but spaces, signs and the lengths of words stay those of its book, and the kinds from one book are parts of the same text in other ciphers. This stands in for many languages: with real books, experiment 33 made 2 peers for each pair of languages, and 1 where only the theme changed. There are 8 books, so 16 kinds take 2 parts of each book, and 32 kinds take 4. A visit is 4,000 letters of a kind, read on from where its last visit stopped.
 
 **The course** (`examples/neighbours`). Every kind is first visited once, in order. Then come 6 times as many visits, each to another kind than the one before:
 - **at random**, any kind;
@@ -4342,21 +4347,21 @@ Until now, a peer that compared asked every other peer. With 4 peers this costs 
 
 No kind is visited more often than its part of its book allows, so no letter is read twice. The visits after the first are split in two halves: links form in the first, and only the second is scored.
 
-**Peers.** Each peer is a body (`Reads`), born from a copy, as in experiment 33. Up to twice as many peers as kinds may be born. Settings differ from experiment 33's (`ASKING`), because visits here are short: a peer is young for 2,000 letters, not 20,000; compares every 1,000 letters while young, not 2,000; has a patience of 100 letters, not 300; and is born 1 bit above its usual, not 1.5. These were chosen on practice, so that close to one peer was born per kind when every peer is asked.
+**Peers.** Each peer is a body (`Reads`), born from a copy, as in experiment 33. Up to twice as many peers as kinds may be born. Settings differ from experiment 33's (`ASKING`), because visits here are short: a peer is young for 2,000 letters, not 20,000; compares every 1,000 letters while young, not 2,000; has a patience of 100 letters, not 300; and is born 1 bit above its usual, not 1.5. These were chosen on practice so that peers that ask all made about as many peers as kinds, or more: 0.6 to 1.1 a kind at 8 kinds, 1.0 to 1.7 at 16 and 32. A birth 1 bit above the usual is close to the rise of up to 0.91 bit measured for the body within a book in experiment 33; this may be why some kinds got a second peer (not measured). When a row reaches its cap, no peer is born and no one is asked all before a birth: on practice, rows with hops and no asking all before a birth reached 64 peers at 32 kinds in one seed. Messages take no time (no delay, as in experiment 33), so hops and asking all cost messages, not time.
 
 **How peers ask** (`neighbours`, `hops`, `floods` and `drawn` in `Asking`):
 - **all**: as before, every other peer is sent the last 500 letters.
-- **neighbours**: each peer keeps 3 neighbours, the peers it handed the text to or was handed it by last. A newborn starts with the peer it came from and that peer's first neighbours. Only neighbours are asked.
+- **neighbours**: each peer keeps 3 neighbours, the peers it handed the text to or was handed it by last. A newborn starts with the peer that was reading when it was born, and that peer's first neighbours (its body is a copy of the least surprised peer, which may be another). That reading peer takes the newborn as its first neighbour. Peers the text went to and peers it came from share the same 3 places. Only neighbours are asked.
 - **with hops**: when no neighbour does better, the letters go on to the neighbours of those asked last, not asked yet, up to 2 times, or until no one is left ("any hops").
-- **all before a birth**: when no one asked does better and a peer would be born, every peer not asked yet is asked first. A birth is rare, and should not make a second peer for a kind one already knows.
-- **drawn neighbours**: the control. 3 neighbours drawn at random at birth, which never change; with 2 hops and all before a birth.
+- **all before a birth**: when no one asked does better and a peer would be born, every peer not asked yet is asked first, so that a birth does not make a second peer for a kind one already knows.
+- **drawn neighbours**: the control. A newborn's 3 neighbours are drawn at random, not by who helped, and each peer drawn takes the newborn in place of one of its own neighbours, drawn too. Nothing else changes them. With 2 hops and all before a birth. The draws use the same seed whatever the course.
 - **told**: each kind is read by a body of its own, born as a copy of the body that read the kind before. It is told which kind each text is. It is a reference, not a proven best.
 
 **Scores**, on the second half of the visits after the first:
 - **bits per letter**, as always, each letter scored before it is learned;
 - **peers asked per comparison**: peers sent letters, over comparisons;
 - **messages per letter**: letters sent, answers and hand-overs;
-- **the last reader**: whether the peer that read this kind last was already reading when the visit began (it read the kind before too), or was handed the text during the visit, and after how many letters.
+- **the last reader**: whether the peer that read this kind last was already reading when the visit began (it read the kind before too), or was handed the text during the visit, and after how many letters. This is the same peer as last time, not the right peer: one peer reading several kinds keeps it often. It is reported, not predicted, and so are messages per letter.
 
 | Given | Learned |
 |---|---|
@@ -4369,6 +4374,7 @@ No kind is visited more often than its part of its book allows, so no letter is 
   - they were read in experiments 33, 37 and 38, but never ciphered, and never by peers that ask neighbours;
   - before the predictions, only their lengths were used, to check that no letter would be read twice;
   - 16 of the 28 books downloaded for this project are used: none was downloaded for this experiment.
+- **The same courses.** The ciphers and the order of kinds depend only on the seed, so the official run reads new books along the same courses as practice. One exception: at 32 kinds with habits, a kind whose part of its book is all read is not visited again, and another is drawn. This changes a few scored visits (2 and 6 of 96 for two practice seeds, 4 and 9 for two official ones, counted from the lengths of the books).
 - **Draws.** The ciphers, the course and the drawn neighbours come from fixed seeds.
 
 **On practice** (8 books, 3 seeds; `cargo run --release --example neighbours -- target/texts practice`, 772 s on 18 cores):
@@ -4399,6 +4405,10 @@ No kind is visited more often than its part of its book allows, so no letter is 
 | drawn neighbours, 2 hops, all before a birth | 3.053 | +0.000 (+0.000 to +0.000) | 3.9 | 3.075 | +0.035 (+0.013 to +0.048) | 9.7 | 3.136 | +0.099 (+0.072 to +0.130) | 16.5 |
 | told | 2.810 | −0.243 (−0.244 to −0.242) |  | 2.766 | −0.274 (−0.280 to −0.269) |  | 2.759 | −0.279 (−0.282 to −0.276) |  |
 
+**Peers made** on practice, by seed, at 32 kinds (cap 64): asking all, 49, 47 and 54 at random, 46, 34 and 46 with habits; 2 hops and all before a birth, 47, 46, 46 and 36, 31, 37; 2 hops alone, 57, 62, 64 and 50, 46, 61; drawn neighbours, 39, 39, 46 and 40, 33, 42. Every row is on the page.
+
+Some margins on practice are thin: prediction 5 with habits at 16 kinds (3.100 against 3.076) and prediction 7 at random at 16 kinds (0.039 against 0.05). Prediction 1 mostly follows from how many peers are made, as asking all asks every other peer. With all before a birth, peers asked per comparison still grew 1.4 to 1.9 times at each doubling on practice: these numbers do not say what thousands of peers would ask.
+
 ### Predictions
 
 **Checks, not predictions:**
@@ -4406,7 +4416,7 @@ No kind is visited more often than its part of its book allows, so no letter is 
 - With `floods`, no peer is born before every peer was asked (an assert in the code).
 - With `neighbours` at 0, peers read exactly as before: `examples/peers` on practice gives the same output and the same page as before the change.
 
-**Predictions**, on the 8 official books, each a mean over the 3 seeds, in both courses (at random and with habits), unless said:
+**Predictions**, on the 8 official books, each a mean over the 3 seeds, in both courses (at random and with habits), unless said. A prediction holds only if it holds in every case it names (each number of kinds, each course). Ratios are of the printed means.
 1. **Asking all costs more and more.** At 32 kinds, peers that ask all ask at least 4 times as many peers per comparison as at 8 kinds.
 2. **Neighbours alone lose much.** At 32 kinds, peers that ask only their 3 neighbours read at least 0.2 bit per letter worse than peers that ask all.
 3. **Word of mouth and asking all before a birth save most of the cost, not all the loss.** At 32 kinds, with 2 hops and all before a birth:
@@ -4418,4 +4428,5 @@ No kind is visited more often than its part of its book allows, so no letter is 
 7. **Learned neighbours read no better than drawn ones, but ask fewer.** At 16 and 32 kinds, with 2 hops and all before a birth:
    - learned and drawn neighbours read within 0.05 bit per letter of each other;
    - learned neighbours ask at most 0.9 times as many peers per comparison as drawn ones.
+   - This would not show that learning neighbours helps. A newborn with learned neighbours is taken by one peer, but by up to 3 with drawn ones, so the two graphs differ in shape, and two hops may reach fewer peers in one. In the random course there is nothing to learn.
 8. **Far from being told.** Told which kind each text is, a body per kind reads at least 0.15 bit per letter better than peers that ask all, at every number of kinds.

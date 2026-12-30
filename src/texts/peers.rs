@@ -61,18 +61,19 @@ pub struct Asking {
     #[serde(default)]
     pub recent: bool,
     /// If not 0, a peer that compares sends its letters only to this many neighbours, not to all: those that took
-    /// the text from it or gave it to it last, and, at birth, the peer it was born from and its first neighbours.
+    /// the text from it or gave it to it last, and, at birth, the peer that was reading and its first neighbours.
     #[serde(default)]
     pub neighbours: usize,
     /// When no peer asked does better, the letters go on to the neighbours of those asked last that were not asked
     /// yet, up to this many times: word of mouth.
     #[serde(default)]
     pub hops: usize,
-    /// Neighbours are drawn at random at birth, and never change: a control.
+    /// Neighbours are drawn at random at birth, not by who helped: a control. Each peer drawn takes the newborn in place
+    /// of one of its own neighbours, drawn too.
     #[serde(default)]
     pub drawn: bool,
     /// Before a new peer is born, when the neighbours asked did no better, the letters go to every peer not asked
-    /// yet: a birth is rare, and should not make a peer twice for the same kind of text.
+    /// yet, so that a birth does not make a peer twice for the same kind of text.
     #[serde(default)]
     pub floods: bool,
 }
@@ -928,7 +929,7 @@ impl Peers {
                 .collect();
             self.flooded = true;
         }
-        debug_assert!(
+        assert!(
             next.iter().all(|n| !self.asked.contains(n)),
             "no peer asked twice"
         );

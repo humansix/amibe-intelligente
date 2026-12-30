@@ -374,9 +374,14 @@ fn main() {
                     r["again"] = json!(again);
                     results.push(r);
                 }
-                write(&set, started.elapsed().as_secs_f64(), &results, false);
+                if std::env::var("DRY").is_err() {
+                    write(&set, started.elapsed().as_secs_f64(), &results, false);
+                }
             }
         }
+    }
+    if std::env::var("DRY").is_ok() {
+        return;
     }
     // Over the seeds: bits, and bits more than asking all, mean and range; peers asked per comparison.
     for &kinds in &sizes {
