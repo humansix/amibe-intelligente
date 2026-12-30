@@ -4430,3 +4430,91 @@ Some margins on practice are thin: prediction 5 with habits at 16 kinds (3.100 a
    - learned neighbours ask at most 0.9 times as many peers per comparison as drawn ones.
    - This would not show that learning neighbours helps. A newborn with learned neighbours is taken by one peer, but by up to 3 with drawn ones, so the two graphs differ in shape, and two hops may reach fewer peers in one. In the random course there is nothing to learn.
 8. **Far from being told.** Told which kind each text is, a body per kind reads at least 0.15 bit per letter better than peers that ask all, at every number of kinds.
+
+### Results
+
+**The run.** The 8 official books, 3 seeds, 8 rows each for 8, 16 and 32 kinds, read in 839 s on 18 cores (`target/neighbours.html`). Rows ran in parallel, so the seconds of each row are not a measure of cost. No letter was read twice in any course, and no assert fired: no peer was asked twice, and with all before a birth no peer was born before every peer was asked.
+
+**At random.** Bits per letter, mean over 3 seeds; more than all: mean, then lowest and highest of the 3 seeds; peers asked per comparison, mean.
+
+| Peers ask | 8 kinds: bits | more than all | asked | 16 kinds: bits | more than all | asked | 32 kinds: bits | more than all | asked |
+|---|---|---|---|---|---|---|---|---|---|
+| all | 3.100 |  | 7.7 | 3.167 |  | 18.4 | 3.164 |  | 38.1 |
+| neighbours | 3.202 | +0.102 (+0.043 to +0.210) | 3.0 | 3.353 | +0.187 (+0.117 to +0.223) | 3.0 | 3.524 | +0.360 (+0.297 to +0.415) | 3.0 |
+| neighbours, 2 hops | 3.129 | +0.030 (+0.004 to +0.047) | 4.9 | 3.293 | +0.126 (+0.047 to +0.203) | 6.7 | 3.565 | +0.402 (+0.378 to +0.440) | 6.6 |
+| neighbours, any hops | 3.117 | +0.017 (+0.000 to +0.047) | 5.9 | 3.269 | +0.102 (+0.039 to +0.144) | 8.2 | 3.482 | +0.318 (+0.298 to +0.352) | 9.8 |
+| neighbours, all before a birth | 3.146 | +0.047 (+0.012 to +0.087) | 3.1 | 3.281 | +0.115 (+0.065 to +0.197) | 4.2 | 3.421 | +0.258 (+0.250 to +0.270) | 6.9 |
+| neighbours, 2 hops, all before a birth | 3.117 | +0.017 (+0.000 to +0.047) | 5.2 | 3.203 | +0.037 (−0.003 to +0.083) | 7.6 | 3.328 | +0.164 (+0.140 to +0.178) | 12.1 |
+| drawn neighbours, 2 hops, all before a birth | 3.156 | +0.056 (+0.027 to +0.077) | 6.6 | 3.230 | +0.063 (+0.054 to +0.079) | 12.0 | 3.323 | +0.160 (+0.140 to +0.189) | 17.2 |
+| told | 2.811 | −0.288 (−0.310 to −0.254) |  | 2.860 | −0.307 (−0.352 to −0.284) |  | 2.876 | −0.287 (−0.290 to −0.285) |  |
+
+**With habits.** Bits per letter, mean over 3 seeds; more than all: mean, then lowest and highest of the 3 seeds; peers asked per comparison, mean.
+
+| Peers ask | 8 kinds: bits | more than all | asked | 16 kinds: bits | more than all | asked | 32 kinds: bits | more than all | asked |
+|---|---|---|---|---|---|---|---|---|---|
+| all | 3.076 |  | 7.6 | 3.042 |  | 15.8 | 3.082 |  | 36.0 |
+| neighbours | 3.085 | +0.009 (−0.065 to +0.082) | 3.0 | 3.170 | +0.129 (+0.064 to +0.195) | 3.0 | 3.471 | +0.389 (+0.351 to +0.416) | 3.0 |
+| neighbours, 2 hops | 3.080 | +0.004 (−0.001 to +0.012) | 5.4 | 3.081 | +0.039 (+0.002 to +0.084) | 6.3 | 3.455 | +0.372 (+0.320 to +0.430) | 6.6 |
+| neighbours, any hops | 3.080 | +0.004 (−0.001 to +0.012) | 6.3 | 3.092 | +0.051 (+0.002 to +0.113) | 6.6 | 3.360 | +0.277 (+0.229 to +0.308) | 10.4 |
+| neighbours, all before a birth | 3.066 | −0.010 (−0.065 to +0.026) | 3.2 | 3.131 | +0.090 (+0.065 to +0.134) | 3.6 | 3.276 | +0.194 (+0.153 to +0.216) | 5.6 |
+| neighbours, 2 hops, all before a birth | 3.080 | +0.004 (−0.001 to +0.012) | 5.5 | 3.074 | +0.032 (+0.002 to +0.063) | 7.3 | 3.192 | +0.110 (+0.101 to +0.116) | 9.9 |
+| drawn neighbours, 2 hops, all before a birth | 3.102 | +0.027 (−0.042 to +0.067) | 6.9 | 3.079 | +0.037 (+0.008 to +0.081) | 10.5 | 3.182 | +0.100 (+0.097 to +0.102) | 16.4 |
+| told | 2.795 | −0.281 (−0.297 to −0.248) |  | 2.767 | −0.275 (−0.305 to −0.245) |  | 2.809 | −0.273 (−0.294 to −0.246) |  |
+
+**Predictions: all 8 held.**
+
+| # | Prediction | Official, at random / with habits | Held |
+|---|---|---|---|
+| 1 | Asking all, 32 kinds against 8: at least 4 times as many asked | 38.1 / 7.7 = 4.9; 36.0 / 7.6 = 4.7 | yes |
+| 2 | Neighbours alone, 32 kinds: at least 0.2 bit worse than all | +0.360; +0.389 | yes |
+| 3 | 2 hops and all before a birth, 32 kinds: at most half as many asked; 0.03 to 0.25 bit worse | 12.1 of 38.1 (0.32), +0.164; 9.9 of 36.0 (0.28), +0.110 | yes |
+| 4 | Its loss grows: 8 < 16 < 32 kinds | +0.017 < +0.037 < +0.164; +0.004 < +0.032 < +0.110 | yes |
+| 5 | With 2 hops better than without, all before a birth, 16 and 32 kinds | 16: 3.203 < 3.281, 3.074 < 3.131; 32: 3.328 < 3.421, 3.192 < 3.276 | yes |
+| 6 | All before a birth better than without, 2 hops, 16 and 32 kinds | 16: 3.203 < 3.293, 3.074 < 3.081; 32: 3.328 < 3.565, 3.192 < 3.455 | yes |
+| 7 | Learned and drawn within 0.05 bit; learned ask at most 0.9 times as many | 16: 0.027 and 0.63, 0.005 and 0.70; 32: 0.005 and 0.70, 0.010 and 0.60 | yes |
+| 8 | Told at least 0.15 bit better than all, every size | 0.273 to 0.307 | yes |
+
+The margin of prediction 6 with habits at 16 kinds was thin: 0.007 bit.
+
+**Messages, peers made and the last reader**, at 32 kinds, sums or means over the 3 seeds:
+
+| Peers ask | Course | Peers made | Messages per letter | Last reader already reading | Handed the text |
+|---|---|---|---|---|---|
+| all | at random | 46, 43, 57 | 15.14 | 1 of 288 | 226 |
+| neighbours | at random | 64, 58, 53 | 1.60 | 21 | 27 |
+| neighbours, 2 hops | at random | 50, 54, 64 | 3.59 | 13 | 86 |
+| neighbours, 2 hops, all before a birth | at random | 46, 44, 54 | 5.85 | 12 | 154 |
+| drawn neighbours, 2 hops, all before a birth | at random | 48, 40, 46 | 7.85 | 3 | 146 |
+| all | with habits | 47, 46, 42 | 13.43 | 28 | 198 |
+| neighbours | with habits | 49, 48, 51 | 1.31 | 55 | 25 |
+| neighbours, 2 hops | with habits | 51, 52, 64 | 3.15 | 57 | 57 |
+| neighbours, 2 hops, all before a birth | with habits | 37, 36, 35 | 3.65 | 50 | 149 |
+| drawn neighbours, 2 hops, all before a birth | with habits | 40, 39, 37 | 6.69 | 31 | 163 |
+
+**What it shows:**
+- **Asking all costs more as peers grow.** At 32 kinds, peers that ask all sent about 15 messages per letter at random, and 13 with habits.
+- **Three neighbours alone are not enough.** At 32 kinds, they read 0.36 to 0.39 bit per letter worse than asking all. The peer that read a kind last got the text back in only 27 and 25 of 288 visits, against 226 and 198 when asking all. They also made more peers, up to the cap of 64.
+- **Word of mouth alone does not fix it at 32 kinds.** With 2 hops and no asking all before a birth, peers read worse than with neighbours alone at random (3.565 against 3.524), and barely better with habits. They also made up to 64 peers. A likely cause, not measured: when 2 hops find no one, a second peer is born for a kind that another peer already knows.
+- **The two together save most of the cost, not all the loss.** With 2 hops and all before a birth, at 32 kinds, peers asked 0.28 to 0.32 times as many peers as asking all, and sent 3.65 to 5.85 messages per letter against 13 to 15. They read 0.11 to 0.16 bit per letter worse, and the loss grew each time the kinds doubled.
+- **Learning the neighbours did not read better than drawing them.** At 16 and 32 kinds, the two read within 0.03 bit. Learned neighbours asked 0.60 to 0.70 times as many peers. This does not show that learning neighbours helps: the two graphs differ in shape (a learned newborn is taken by one peer, a drawn one by up to 3), and in the random course there is nothing to learn. At 8 kinds, learned neighbours read better (0.039 and 0.022 bit), which was not predicted.
+- **Habits did not make learned neighbours better than drawn ones.** With habits, learned and drawn read within 0.010 bit at 32 kinds.
+- **Far from being told.** Every row read at least 0.27 bit per letter worse than a body per kind told which kind it reads, even asking all.
+
+### What this does not show
+
+- **Not many languages.** Kinds are ciphers of 8 books. They share spaces, signs, lengths of words, and the kinds of one book share their text.
+- **Not thousands of peers.** At most 64 peers in one program, with no delay: hops and asking all cost messages here, not time. With all before a birth, peers asked per comparison still grew 1.3 to 1.6 times at each doubling.
+- **Not why.** That the second peers for a kind come from a failed search is a likely cause, not measured. The shape of the graph was not measured either.
+- **Not a better way to choose neighbours.** Neighbours were the last peers the text went to or came from. They were never scored by how much they helped: that is experiment 40.
+- **Settings chosen on practice, for short visits.** They differ from experiment 33's, and a peer was born 1 bit above its usual, close to the rises within a book.
+
+### Run it again
+
+```sh
+python3 examples/reading/texts.py   # the books, once
+cargo run --release --example neighbours -- target/texts official   # the 8 official books, 3 seeds, about 14 minutes
+cargo run --release --example neighbours -- target/texts practice   # the 8 practice books
+DRY=1 cargo run --release --example neighbours -- target/texts official   # only counts the courses
+```
+
+`KINDS=8,16` and `SEEDS=1` shorten the run. At 32 kinds, the 8 rows hold about 25 GB at once.

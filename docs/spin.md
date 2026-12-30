@@ -2,7 +2,7 @@
 
 SPIN (*Surprise-routed Peer Intelligence Network*) is the kind of model this project aims at. Instead of one big model, it has many peers, each with what it has learned, and no one above them. Peers find among themselves which one should act, from nothing but how surprised each one is.
 
-This page shows what exists in the code. It is updated with each step. **Last updated: experiment 38** (`src/texts/peers.rs`, settings in `ASKING`; the chat in `examples/chat`; words found by surprise in `src/texts/words.rs`; bodies that sleep in files in `src/texts/sleeping.rs`; messages and wires in `src/texts/wire.rs`).
+This page shows what exists in the code. It is updated with each step. **Last updated: experiment 39** (`src/texts/peers.rs`, settings in `ASKING`, neighbours in `neighbours`, `hops`, `floods` and `drawn`; the chat in `examples/chat`; words found by surprise in `src/texts/words.rs`; bodies that sleep in files in `src/texts/sleeping.rs`; messages and wires in `src/texts/wire.rs`).
 
 ## What exists: peers that read
 
@@ -168,11 +168,34 @@ On 8 books:
 
 Details: [experiment 38](experiments.md#38-can-a-reader-find-words-by-its-own-surprise-in-a-text-without-spaces-and-read-better-with-them).
 
+## Peers that ask only neighbours (experiment 39)
+
+By default a peer that compares asks every other peer. With `neighbours` set, it asks only a few: the peers it last handed the text to or took it from. A newborn starts with the peer that was reading and that peer's first neighbours.
+
+```mermaid
+flowchart LR
+    R["Reading peer, surprised"] -- "its last 500 letters" --> N1["Neighbour 1"]
+    R --> N2["Neighbour 2"]
+    R --> N3["Neighbour 3"]
+    N1 -. "no one did better:<br/>word of mouth (hops)" .-> M["Neighbours of neighbours,<br/>not asked yet"]
+    M -. "still no one,<br/>and a peer would be born" .-> All["Every peer not asked yet<br/>(floods)"]
+    All -. "still no one" .-> B["A peer is born"]
+    N1 == "one does better:<br/>hand over, and both become neighbours" ==> H["It reads"]
+```
+
+On 8 books in ciphers, as 8, 16 and 32 kinds of text, with up to twice as many peers as kinds:
+- **Asking all costs more as peers grow**: about 15 messages per letter at 32 kinds.
+- **3 neighbours alone lose much**: 0.36 to 0.39 bit per letter worse than asking all at 32 kinds, and more peers are made for the same kinds.
+- **Word of mouth and asking all before a birth together** ask about 3 times fewer peers at 32 kinds, for 0.11 to 0.16 bit per letter lost; the loss grew each time the kinds doubled.
+- **Neighbours learned from who took the text read no better than neighbours drawn at random**, though they asked fewer peers.
+
+Settings here differ from experiment 33's, for short visits. Details: [experiment 39](experiments.md#39-can-many-peers-find-which-of-them-should-read-by-asking-only-a-few-neighbours).
+
 ## Not yet
 
 - Peers on several machines. Experiment 37 ran peers with delays in one program, every message also checked through TCP on one machine; still to do: separate programs, delays that change, lost messages, and the cost of moving body copies.
 - Peers that learn from each other, not only from what they read.
-- More kinds of text, more peers, and peers that find skills, not only languages.
+- More kinds of text, more peers, and peers that find skills, not only languages. Experiment 39 reached 64 peers in one program; neighbours chosen by how much they helped are still to try (experiment 40).
 - Peers that act in a world, not only read.
 - Words that peers share, a stage that reads words and not only letters, and words with a meaning: experiment 38 only found chunks and counted what follows them.
 - Peers that sleep in files on several machines, woken cold, and many of them working together: the 1,000 sleeping peers of experiment 36 were made only to be counted.
