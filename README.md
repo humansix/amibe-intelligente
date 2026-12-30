@@ -71,6 +71,7 @@ cargo run --release --example memory -- target/texts official  # a reader's memo
 cargo run --release --example memory -- target/texts official 35  # with little RAM: writing in batches (30 min, see target/memory-35.html)
 cargo run --release --example sleeping -- target/texts official  # SPIN peers that sleep in files (6 min, see target/sleeping.html)
 cargo run --release --example distant -- target/texts official   # SPIN peers whose messages take time (6 min, see target/distant.html)
+cargo run --release --example chat           # talk to SPIN: its surprise letter by letter, at http://127.0.0.1:8037 (also /v1/chat/completions)
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test
