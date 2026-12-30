@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sleeping peers</title>
+<style>
+:root { --bg: #fafaf8; --ink: #1d1d1b; --soft: #6b6b66; --line: #e2e1dc; --good: #2f7d4f; --bad: #b3261e; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1b1b1a; --ink: #ecebe6; --soft: #a3a29c; --line: #3a3936; --good: #6fcf97; --bad: #f28b82; } }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; margin: 0 auto; padding: 16px; max-width: 1100px; }
+h1 { font-size: 22px; } h2 { font-size: 17px; margin-top: 28px; }
+p.note { color: var(--soft); }
+.wrap { overflow-x: auto; }
+table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { border-bottom: 1px solid var(--line); padding: 4px 10px; text-align: right; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--soft); font-weight: 600; }
+.good { color: var(--good); } .bad { color: var(--bad); }
+</style>
+</head>
+<body>
+<h1>Peers that sleep in files <span id="fr" lang="fr" class="note">· des pairs qui dorment dans des fichiers</span></h1>
+<p class="note" id="state"></p>
+<div id="out"></div>
+<script>
+const data = /* data */ null;
+const mb = b => (b / 1e6).toFixed(0);
+const out = document.getElementById('out');
+function table(head, rows) {
+  return '<div class="wrap"><table><tr>' + head.map(h => '<th>' + h + '</th>').join('') + '</tr>' +
+    rows.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') + '</table></div>';
+}
+if (data) {
+  document.getElementById('state').textContent = 'Books: ' + data.set + '. ' +
+    (data.many && data.many.length === 2 ? 'Done.' : 'Running: this page reloads every 15 s.');
+  let html = '';
+  if (data.control) {
+    const c = data.control;
+    const rows = [['At start', 'base'], ['With ' + mb(c.bytes) + ' MB of numbers in RAM', 'ram'], ['These numbers let go', 'after_ram'],
+      ['A file of ' + mb(c.bytes) + ' MB mapped and written', 'written'], ['Written to the disk', 'flushed'], ['No longer mapped', 'unmapped'],
+      ['Mapped again and read', 'read'], ['No longer mapped', 'closed']];
+    html += '<h2>Control: known RAM and a known file, as read (MB)</h2>' + table(['Moment', 'Resident', 'Footprint'],
+      rows.map(([n, k]) => [n, mb(c[k][0]), mb(c[k][1])]));
+  }
+  if (data.same) {
+    html += '<h2>The same numbers, bit for bit, in RAM and in files?</h2>' + table(
+      ['Course', 'Books', 'New peer from', 'Book 1 kept apart, lost', 'Same'],
+      data.same.map(s => [data.switches[s.switch], s.first + ' / ' + s.second, s.row, (s.lost >= 0 ? '+' : '') + s.lost.toFixed(3),
+        s.same ? '<span class="good">yes</span>' : '<span class="bad">no</span>']));
+  }
+  if (data.runs.length) {
+    const key = r => r.switch + ' ' + r.first + ' ' + r.second + ' ' + r.row;
+    const by = {};
+    for (const r of data.runs) (by[key(r)] ||= {})[r.store] = r;
+    const rows = Object.values(by).map(p => {
+      const r = p.ram, f = p.files, w = p.awake, any = r || f || w;
+      const cell = (x, g) => x ? g(x) : '…';
+      const sec = x => x.seconds.toFixed(2);
+      const ok = [r, f, w].every(x => !x || (x.as_above && x.left === 0));
+      return [data.switches[any.switch], any.first + ' / ' + any.second, any.row, cell(any, x => x.peers),
+        cell(r, x => mb(x.resident)), cell(f, x => mb(x.resident)), cell(w, x => mb(x.resident)),
+        cell(r, x => mb(x.footprint)), cell(f, x => mb(x.footprint)),
+        cell(r, sec), cell(f, sec), cell(w, sec),
+        cell(f, x => x.naps.wakes), cell(f, x => (1000 * x.naps.waking / Math.max(1, x.naps.wakes)).toFixed(2)),
+        cell(f, x => x.naps.sleeps), cell(f, x => (1000 * x.naps.sleeping / Math.max(1, x.naps.sleeps)).toFixed(1)),
+        ok ? 'yes' : '<span class="bad">no</span>'];
+    });
+    html += '<h2>Each course alone: most memory held (MB), and time (s)</h2>' +
+      '<p class="note">RAM: peers in RAM. Files: peers that sleep in files. Awake: peers in files that never sleep, the control.</p>' + table(
+      ['Course', 'Books', 'New peer from', 'Peers', 'Resident, RAM', 'Resident, files', 'Resident, awake',
+       'Footprint, RAM', 'Footprint, files', 'RAM', 'Files', 'Awake',
+       'Wakes', 'ms a wake', 'Sleeps', 'ms a sleep', 'Same numbers, no file left'], rows);
+  }
+  for (const m of data.many || []) {
+    const [cold, warm] = m.rounds;
+    html += '<h2>' + m.count + ' sleeping peers made from one body of ' + m.records + ' records</h2>' + table(
+      ['Moment', 'Resident MB', 'Footprint MB'],
+      [['The body asleep, no peer yet', mb(m.start[0]), mb(m.start[1])]].concat(
+        m.steps.map(s => [s.peers + ' peers asleep', mb(s.resident), mb(s.footprint)]),
+        [['Most while each wakes, tastes 500 letters and sleeps, first time', mb(cold.most[0]), mb(cold.most[1])],
+         ['The same, second time (its pages perhaps still in the system\'s cache)', mb(warm.most[0]), mb(warm.most[1])],
+         ['After', mb(m.end[0]), mb(m.end[1])]]));
+    const per = (x, k) => (1000 * x[k] / m.count).toFixed(2);
+    html += table(['Each peer, in ms', 'First time', 'Second time'],
+      [['Wake: its contexts read, its file mapped', per(cold, 'waking'), per(warm, 'waking')],
+       ['Wake, taste 500 letters, sleep', per(cold, 'seconds'), per(warm, 'seconds')],
+       ['Sleep', per(cold, 'sleeping'), per(warm, 'sleeping')]]);
+    html += '<p>Made in ' + m.making.toFixed(2) + ' s. Free space of the whole disk went down by ' + mb(m.disk_made) +
+      ' MB once they were made, and by ' + mb(m.disk_tasted) + ' MB after they all tasted (other programs count too). ' +
+      'Each tasted as the body: ' + (m.alike ? 'yes' : '<span class="bad">no</span>') + '. Files left: ' + m.left + '.</p>';
+  }
+  out.innerHTML = html;
+}
+</script>
+</body>
+</html>

@@ -68,6 +68,8 @@ pub trait Reader {
     fn speaking(&self) -> usize {
         0
     }
+    /// It will not be asked for a while: it may put away what it holds, and wake when it is asked again.
+    fn sleeps(&mut self) {}
 }
 
 /// How the body reads.

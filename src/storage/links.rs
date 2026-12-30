@@ -114,6 +114,11 @@ impl Mapped {
         self.count
     }
 
+    /// The bytes of its records, as they are now.
+    pub fn bytes(&self) -> &[u8] {
+        &self.map[..self.count * self.size * 4]
+    }
+
     fn numbers(&mut self) -> &mut [f32] {
         bytemuck::cast_slice_mut(&mut self.map[..])
     }

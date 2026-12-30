@@ -2,6 +2,8 @@
 //! mapped in memory, or on disk behind a small cache. The contexts of its memories, small, stay in RAM. It reads and
 //! learns exactly as `reading::Reads`, number for number.
 
+use std::path::Path;
+
 use serde::{Deserialize, Serialize};
 
 use crate::storage::links::Links;
@@ -35,6 +37,79 @@ impl Head {
     /// Memories it holds, and so records in its store.
     pub fn count(&self) -> usize {
         self.count
+    }
+
+    /// Written as bits, to be read back exactly.
+    pub fn save(&self, path: &Path) -> std::io::Result<()> {
+        let mut out: Vec<u8> = Vec::new();
+        out.extend([self.last, self.before, self.earlier]);
+        out.extend((self.count as u64).to_le_bytes());
+        out.extend(
+            self.trace
+                .iter()
+                .flat_map(|one| one.to_bits().to_le_bytes()),
+        );
+        for memories in &self.memories {
+            out.extend((memories.len() as u32).to_le_bytes());
+            for (context, id) in memories {
+                out.extend((*id as u32).to_le_bytes());
+                out.extend(context.iter().flat_map(|one| one.to_bits().to_le_bytes()));
+            }
+        }
+        std::fs::write(path, out)
+    }
+
+    /// Panics if the file is shorter than what it says it holds.
+    pub fn load(p: Reading, path: &Path) -> std::io::Result<Self> {
+        let bytes = std::fs::read(path)?;
+        let mut at = 0;
+        let mut take = |n: usize| {
+            let part = &bytes[at..at + n];
+            at += n;
+            part
+        };
+        let word = |part: &[u8]| u32::from_le_bytes(part.try_into().expect("4 bytes"));
+        let numbers = |part: &[u8]| -> Vec<f32> {
+            part.as_chunks::<4>()
+                .0
+                .iter()
+                .map(|one| f32::from_bits(u32::from_le_bytes(*one)))
+                .collect()
+        };
+        let letters = take(3).to_vec();
+        let count = u64::from_le_bytes(take(8).try_into().expect("8 bytes")) as usize;
+        let trace = numbers(take(4 * LETTERS));
+        let mut memories = Vec::with_capacity(LETTERS);
+        for _ in 0..LETTERS {
+            let n = word(take(4)) as usize;
+            let mut mine = Vec::with_capacity(n);
+            for _ in 0..n {
+                let id = word(take(4)) as usize;
+                mine.push((numbers(take(4 * INPUTS)), id));
+            }
+            memories.push(mine);
+        }
+        Ok(Self {
+            p,
+            memories,
+            last: letters[0],
+            before: letters[1],
+            earlier: letters[2],
+            trace,
+            count,
+        })
+    }
+
+    /// Numbers it holds with its links, products to expect then learn the next letter, and to expect it only: as
+    /// `reading::Reads` counts them.
+    pub fn costs(&self) -> (usize, usize, usize) {
+        let mine = self.memories[self.last as usize].len();
+        let asked = self.p.asks.min(mine);
+        (
+            self.count * (LETTERS * INPUTS + INPUTS),
+            mine * INPUTS + 2 * asked * LETTERS * INPUTS,
+            mine * INPUTS + asked * LETTERS * INPUTS,
+        )
     }
 }
 
@@ -77,6 +152,15 @@ impl<L: Links> Stored<L> {
 
     pub fn links(&self) -> &L {
         &self.links
+    }
+
+    pub fn head(&self) -> &Head {
+        &self.head
+    }
+
+    /// What it keeps in RAM and its store, to be put away.
+    pub fn parts(self) -> (Head, L) {
+        (self.head, self.links)
     }
 
     fn inputs(&self) -> [f32; INPUTS] {
