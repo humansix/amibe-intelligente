@@ -32,6 +32,8 @@ const SAYS: usize = 5_000;
 /// Bytes of a request line or of all headers, at most; and how long a client may keep a connection idle.
 const HEAD: u64 = 64 << 10;
 const IDLE: Duration = Duration::from_secs(30);
+/// How long a streamed answer may take, at most: a few milliseconds are enough for a client that reads.
+const STREAM: Duration = Duration::from_secs(60);
 
 /// The text in the alphabet SPIN reads, by the rules `examples/reading/texts.py` uses for books. Never fails.
 fn clean(text: &str) -> String {
@@ -203,12 +205,12 @@ struct Voice {
 }
 
 /// Letters drawn from its own odds, on a copy that reads them without learning, then is dropped: speaking teaches
-/// it nothing and leaves it as it was.
+/// it nothing and leaves it as it was. It stops early when `each` says no one listens any more.
 fn speak(
     voice: &mut Voice,
     count: usize,
     warmth: f32,
-    mut each: impl FnMut(char, f32, usize),
+    mut each: impl FnMut(char, f32, usize) -> bool,
 ) -> String {
     let mut said = String::new();
     for _ in 0..count.min(SAYS) {
@@ -216,8 +218,10 @@ fn speak(
         let l = draw(&odds, warmth, &mut voice.rng);
         let reading = voice.copy.speaking();
         voice.copy.reads(l);
-        each(letter(l), bits(&odds, l), reading);
         said.push(letter(l));
+        if !each(letter(l), bits(&odds, l), reading) {
+            break;
+        }
     }
     said
 }
@@ -267,7 +271,7 @@ fn request(stream: &TcpStream) -> Result<Request, String> {
             "content-type" => json = value.to_ascii_lowercase().starts_with("application/json"),
             "host" => {
                 let host = value.rsplit_once(':').map_or(value, |(host, _)| host);
-                local = ["127.0.0.1", "localhost", "[::1]"].contains(&host);
+                local = ["127.0.0.1", "localhost"].contains(&host.to_ascii_lowercase().as_str());
             }
             _ => {}
         }
@@ -339,6 +343,23 @@ fn last_words(messages: &Value) -> Option<String> {
     }
 }
 
+/// Writes these bytes before the deadline, or says it could not. A write that times out may still have sent a few
+/// bytes, so the deadline is checked between writes, not left to the timeout alone.
+fn written(stream: &mut TcpStream, mut bytes: &[u8], deadline: Instant) -> bool {
+    while !bytes.is_empty() {
+        if Instant::now() > deadline {
+            return false;
+        }
+        match stream.write(bytes) {
+            Ok(0) => return false,
+            Ok(n) => bytes = &bytes[n..],
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(_) => return false,
+        }
+    }
+    true
+}
+
 fn completion(spin: &Mutex<Spin>, stream: &mut TcpStream, asked: &Value) {
     let Some(words) = last_words(&asked["messages"]) else {
         return refuse(
@@ -371,7 +392,7 @@ fn completion(spin: &Mutex<Spin>, stream: &mut TcpStream, asked: &Value) {
         json!({ "mean_bits": heard["mean"], "changes": heard["changes"], "state": heard["state"] });
     let finish = if count == 0 { "stop" } else { "length" };
     if !streamed {
-        let said = speak(&mut voice, count, warmth, |_, _, _| {});
+        let said = speak(&mut voice, count, warmth, |_, _, _| true);
         let n = said.chars().count();
         return send(
             stream,
@@ -404,16 +425,16 @@ fn completion(spin: &Mutex<Spin>, stream: &mut TcpStream, asked: &Value) {
         )
         .as_bytes(),
     );
+    let deadline = Instant::now() + STREAM;
     let said = speak(&mut voice, count, warmth, |c, b, peer| {
         let more = json!({ "bits": b, "peer": peer });
-        let _ = stream.write_all(
-            chunk(
-                json!({ "content": c.to_string() }),
-                Value::Null,
-                Some(&more),
-            )
-            .as_bytes(),
+        let chunk = chunk(
+            json!({ "content": c.to_string() }),
+            Value::Null,
+            Some(&more),
         );
+        // A client that stops reading is dropped: stop speaking to it.
+        written(stream, chunk.as_bytes(), deadline)
     });
     let _ = stream.write_all(chunk(json!({}), json!(finish), None).as_bytes());
     if usage {
@@ -465,7 +486,8 @@ fn serve(spin: &Mutex<Spin>, mut stream: TcpStream) {
             };
             let mut said = Vec::new();
             let text = speak(&mut voice, count, warmth, |c, b, peer| {
-                said.push(json!({ "c": c.to_string(), "bits": b, "peer": peer }))
+                said.push(json!({ "c": c.to_string(), "bits": b, "peer": peer }));
+                true
             });
             send(
                 &mut stream,
@@ -591,7 +613,7 @@ mod tests {
             (good.method.as_str(), good.path.as_str(), &good.body[..]),
             ("POST", "/read", &b"{}"[..])
         );
-        assert!(parsed(b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n").is_ok());
+        assert!(parsed(b"GET / HTTP/1.1\r\nHost: LocalHost\r\n\r\n").is_ok());
         // A page elsewhere posting plain text, or a name of another site pointed at this machine.
         assert!(parsed(b"POST /read HTTP/1.1\r\nHost: 127.0.0.1:8037\r\nContent-Type: text/plain\r\nContent-Length: 2\r\n\r\n{}").is_err());
         assert!(parsed(b"GET /state HTTP/1.1\r\nHost: evil.example:8037\r\n\r\n").is_err());
@@ -635,7 +657,13 @@ mod tests {
         let mut a = spin();
         a.read(&"le chat dort sur le mur. ".repeat(40), true);
         let before = a.peers.expects();
-        let said = speak(&mut a.voice(None), 300, 1.0, |_, _, _| {});
+        let said = speak(&mut a.voice(None), 300, 1.0, |_, _, _| true);
+        let mut heard = 0;
+        let cut = speak(&mut a.voice(None), 300, 1.0, |_, _, _| {
+            heard += 1;
+            heard < 10
+        });
+        assert_eq!((cut.chars().count(), heard), (10, 10));
         assert_eq!(said.chars().count(), 300);
         assert_eq!(
             a.peers.expects().map(f32::to_bits),
@@ -643,10 +671,10 @@ mod tests {
         );
         let mut b = spin();
         b.read(&"le chat dort sur le mur. ".repeat(40), true);
-        assert_eq!(speak(&mut b.voice(None), 300, 1.0, |_, _, _| {}), said);
+        assert_eq!(speak(&mut b.voice(None), 300, 1.0, |_, _, _| true), said);
         assert_eq!(
-            speak(&mut a.voice(Some(7)), 50, 1.0, |_, _, _| {}),
-            speak(&mut b.voice(Some(7)), 50, 1.0, |_, _, _| {})
+            speak(&mut a.voice(Some(7)), 50, 1.0, |_, _, _| true),
+            speak(&mut b.voice(Some(7)), 50, 1.0, |_, _, _| true)
         );
         // Very cold, it still draws the likeliest letters, not the first of the alphabet.
         let odds = b.peers.expects();
@@ -654,7 +682,7 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(1);
         assert_eq!(letter(draw(&odds, 0.0005, &mut rng)), best);
         // Cold, it says what it expects most: pieces of the text it learned.
-        let cold: Vec<char> = speak(&mut b.voice(None), 25, 0.0, |_, _, _| {})
+        let cold: Vec<char> = speak(&mut b.voice(None), 25, 0.0, |_, _, _| true)
             .chars()
             .collect();
         let learned = "le chat dort sur le mur. ".repeat(3);
