@@ -218,10 +218,10 @@ fn speak(
         let l = draw(&odds, warmth, &mut voice.rng);
         let reading = voice.copy.speaking();
         voice.copy.reads(l);
-        said.push(letter(l));
         if !each(letter(l), bits(&odds, l), reading) {
             break;
         }
+        said.push(letter(l));
     }
     said
 }
@@ -426,6 +426,7 @@ fn completion(spin: &Mutex<Spin>, stream: &mut TcpStream, asked: &Value) {
         .as_bytes(),
     );
     let deadline = Instant::now() + STREAM;
+    let mut gone = false;
     let said = speak(&mut voice, count, warmth, |c, b, peer| {
         let more = json!({ "bits": b, "peer": peer });
         let chunk = chunk(
@@ -434,8 +435,12 @@ fn completion(spin: &Mutex<Spin>, stream: &mut TcpStream, asked: &Value) {
             Some(&more),
         );
         // A client that stops reading is dropped: stop speaking to it.
-        written(stream, chunk.as_bytes(), deadline)
+        gone = !written(stream, chunk.as_bytes(), deadline);
+        !gone
     });
+    if gone {
+        return;
+    }
     let _ = stream.write_all(chunk(json!({}), json!(finish), None).as_bytes());
     if usage {
         let n = said.chars().count() as u64;
@@ -663,7 +668,8 @@ mod tests {
             heard += 1;
             heard < 10
         });
-        assert_eq!((cut.chars().count(), heard), (10, 10));
+        // The letter no one heard is not counted as said.
+        assert_eq!((cut.chars().count(), heard), (9, 10));
         assert_eq!(said.chars().count(), 300);
         assert_eq!(
             a.peers.expects().map(f32::to_bits),
