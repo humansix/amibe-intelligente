@@ -8,7 +8,7 @@ Details: [architecture](docs/architecture.md), [biology](docs/biological-inspira
 
 ## Where it stands
 
-This is a research notebook more than a tool: 36 small experiments, each with a question, controls, results and what it does not show, most with predictions written beforehand. Predictions that failed and mistakes found in review are kept.
+This is a research notebook more than a tool: 37 small experiments, each with a question, controls, results and what it does not show, most with predictions written beforehand. Predictions that failed and mistakes found in review are kept.
 
 - **What it does**: bodies of a few cells learn within one life where to push, how to hold what they reach, and whom to listen to, from what they eat. They can notice that part of their world has changed, learn to foresee a very simple physical world, be saved, and be woken up elsewhere. Lineages pass on genes. A body that reads foresees letters, and learns a second language as fast as a newborn while keeping the first, once it is given a way to tell kinds of text apart. Several such readers, as peers, also find among themselves which one should read, from nothing but how surprised each is: the first step of what we call SPIN (*Surprise-routed Peer Intelligence Network*).
 - **What is given**: the senses, the few basic acts, the learning rules and their settings, which cells push and which hold, and, but in experiments 28, 29, 31, 32 and 33, which kind of moment it is. The recent experiments list it. The aim is to give less and less.
@@ -70,6 +70,7 @@ cargo run --release --example peers            # peers that find by their surpri
 cargo run --release --example memory -- target/texts official  # a reader's memory on disk: as fast? (10 min, see target/memory.html)
 cargo run --release --example memory -- target/texts official 35  # with little RAM: writing in batches (30 min, see target/memory-35.html)
 cargo run --release --example sleeping -- target/texts official  # SPIN peers that sleep in files (6 min, see target/sleeping.html)
+cargo run --release --example distant -- target/texts official   # SPIN peers whose messages take time (6 min, see target/distant.html)
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test

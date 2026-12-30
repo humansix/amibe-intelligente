@@ -138,6 +138,38 @@ pub async fn read_frame(from: &mut (impl AsyncRead + Unpin)) -> Result<Frame> {
     }
 }
 
+/// A note as `write_frame` writes it, for programs that write without waiting.
+pub fn note_bytes(tag: u8, numbers: &[u64]) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(6 + 8 * numbers.len());
+    bytes.push(NOTE);
+    bytes.push(tag);
+    bytes.extend((numbers.len() as u32).to_be_bytes());
+    for number in numbers {
+        bytes.extend(number.to_be_bytes());
+    }
+    bytes
+}
+
+/// Reads a note as `read_frame` does, waiting on a plain stream: its tag and numbers.
+pub fn read_note(from: &mut impl std::io::Read) -> Result<(u8, Vec<u64>)> {
+    let mut head = [0u8; 6];
+    from.read_exact(&mut head)?;
+    if head[0] != NOTE {
+        return Err(invalid(format!("not a note: {}", head[0])));
+    }
+    let count = u32::from_be_bytes([head[2], head[3], head[4], head[5]]);
+    if count > MAX_ITEMS {
+        return Err(invalid(format!("frame of {count} items")));
+    }
+    let mut numbers = Vec::with_capacity(count as usize);
+    let mut word = [0u8; 8];
+    for _ in 0..count {
+        from.read_exact(&mut word)?;
+        numbers.push(u64::from_be_bytes(word));
+    }
+    Ok((head[1], numbers))
+}
+
 async fn read_count(from: &mut (impl AsyncRead + Unpin)) -> Result<u32> {
     let count = from.read_u32().await?;
     if count > MAX_ITEMS {
@@ -204,6 +236,24 @@ mod tests {
         assert_eq!(read_frame(&mut from).await.unwrap(), lessons(-30.0));
         assert_eq!(read_frame(&mut from).await.unwrap(), note);
         assert!(read_frame(&mut from).await.is_err(), "nothing is left");
+    }
+
+    #[tokio::test]
+    async fn notes_written_without_waiting_read_as_frames() {
+        let numbers = vec![0, 7, u64::MAX];
+        let bytes = note_bytes(5, &numbers);
+        let frame = read_frame(&mut bytes.as_slice()).await.unwrap();
+        assert_eq!(
+            frame,
+            Frame::Note {
+                tag: 5,
+                numbers: numbers.clone()
+            }
+        );
+        let mut written = Vec::new();
+        write_frame(&mut written, &frame).await.unwrap();
+        assert_eq!(written, bytes);
+        assert_eq!(read_note(&mut bytes.as_slice()).unwrap(), (5, numbers));
     }
 
     #[tokio::test]
