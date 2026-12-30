@@ -139,12 +139,12 @@ A reader that sorts by letter frequencies faster, set in review, did better than
 
 `cargo run --release --example chat` starts a small server on this machine only, at `http://127.0.0.1:8037`. It reads two practice books first (French adventure 4791, English children 1874, 150,000 letters each), which takes about 4 s and leaves 2 body peers. The page shows:
 
-- how surprised SPIN is by each letter typed, from 0 bits to 5.43 bits (`log2 43`, knows nothing), what it expected, and which peer read it;
+- how surprised SPIN is by each letter typed, in bits: 0 when it was sure, 5.43 (`log2 43`) when it knew nothing, up to about 15 for a letter it thought nearly impossible; what it expected, and which peer read it. A text can be read without learning: the peers still follow their surprise and may hand it over;
 - its state: peers, the reading peer, its surprise lately and usually, surprised letters in a row against its patience (`Peers::mood`);
-- letters it draws from its own odds, on a copy that reads them without learning, then is dropped: speaking teaches it nothing;
-- a chat that goes through `/v1/chat/completions`, the usual chat completion format, streamed letter by letter. It learns only the last user message, never the system's words or its own, then answers with letters it draws. `/v1/models` lists one model, `spin`.
+- letters it draws from its own odds, on a copy that reads them without learning, then is dropped: speaking teaches it nothing and changes nothing;
+- a chat that goes through `/v1/chat/completions`, the usual chat completion format, streamed letter by letter. It learns only the last user message, never the system's words or its own (a client that sends the same message again teaches it again), then answers with letters it draws. `/v1/models` lists one model, `spin`. `temperature`, `max_tokens`, `seed` and `stream_options.include_usage` are read; `stop` and `n` are not. Only requests to this machine's own address are answered, and a POST must be sent as JSON, so a web page from elsewhere cannot write to SPIN.
 
-It is not an assistant: it babbles in the language of the reading peer. A short message does not change the reading peer: peers compare only after 300 surprised letters in a row. On a try, 6,000 letters of a French book not read before made the English peer hand the text to the French peer after 833 letters; SPIN then babbled in French. What it learns is lost when the server stops.
+It is not an assistant: it babbles in the language of the reading peer. A short message does not change the reading peer by itself: peers compare only after more than 300 surprised letters in a row, though several surprising messages in a row add up. On a try, 6,000 letters of a French book not read before made the English peer hand the text to the French peer after 833 letters; SPIN then babbled in French. What it learns is lost when the server stops.
 
 ## Not yet
 

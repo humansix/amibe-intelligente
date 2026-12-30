@@ -10,8 +10,8 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
 use amibe_intelligente::texts::peers::{ASKING, Asking, Peers};
 use amibe_intelligente::texts::reading::{
@@ -29,6 +29,9 @@ const BLOCK: usize = 1_000;
 const BODY: usize = 4 << 20;
 /// Letters it may say at once, at most.
 const SAYS: usize = 5_000;
+/// Bytes of a request line or of all headers, at most; and how long a client may keep a connection idle.
+const HEAD: u64 = 64 << 10;
+const IDLE: Duration = Duration::from_secs(30);
 
 /// The text in the alphabet SPIN reads, by the rules `examples/reading/texts.py` uses for books. Never fails.
 fn clean(text: &str) -> String {
@@ -85,14 +88,16 @@ fn guesses(odds: &Odds, how_many: usize) -> Vec<(char, f32)> {
 /// A letter drawn from these odds, warmer or colder: at 0, always the likeliest.
 fn draw(odds: &Odds, warmth: f32, rng: &mut StdRng) -> u8 {
     let odds = floored(odds);
+    let best = (0..LETTERS)
+        .max_by(|&a, &b| odds[a].total_cmp(&odds[b]))
+        .expect("letters");
     if warmth <= 0.0 {
-        return (0..LETTERS)
-            .max_by(|&a, &b| odds[a].total_cmp(&odds[b]))
-            .expect("letters") as u8;
+        return best as u8;
     }
+    // Against the likeliest, so that a cold draw does not round every weight to 0.
     let weights: Vec<f64> = odds
         .iter()
-        .map(|&p| (p as f64).powf(1.0 / warmth as f64))
+        .map(|&p| (p as f64 / odds[best] as f64).powf(1.0 / warmth as f64))
         .collect();
     let mut left = rng.random::<f64>() * weights.iter().sum::<f64>();
     for (n, w) in weights.iter().enumerate() {
@@ -181,26 +186,45 @@ impl Spin {
         })
     }
 
-    /// Letters drawn from its own odds, on a copy that reads them without learning, then is dropped: speaking
-    /// teaches it nothing and leaves it as it was.
-    fn speak(
-        &mut self,
-        count: usize,
-        warmth: f32,
-        mut each: impl FnMut(char, f32, usize),
-    ) -> String {
-        let mut copy = self.peers.copy();
-        let mut said = String::new();
-        for _ in 0..count.min(SAYS) {
-            let odds = copy.expects();
-            let l = draw(&odds, warmth, &mut self.rng);
-            let reading = copy.speaking();
-            copy.reads(l);
-            each(letter(l), bits(&odds, l), reading);
-            said.push(letter(l));
+    /// A copy to speak from, with its own draws: from this seed, or from the next of its own. Speaking then needs
+    /// no lock, and a client that reads slowly holds up no one.
+    fn voice(&mut self, seed: Option<u64>) -> Voice {
+        let seed = seed.unwrap_or_else(|| self.rng.random());
+        Voice {
+            copy: self.peers.copy(),
+            rng: StdRng::seed_from_u64(seed),
         }
-        said
     }
+}
+
+struct Voice {
+    copy: Box<dyn Reader + Send>,
+    rng: StdRng,
+}
+
+/// Letters drawn from its own odds, on a copy that reads them without learning, then is dropped: speaking teaches
+/// it nothing and leaves it as it was.
+fn speak(
+    voice: &mut Voice,
+    count: usize,
+    warmth: f32,
+    mut each: impl FnMut(char, f32, usize),
+) -> String {
+    let mut said = String::new();
+    for _ in 0..count.min(SAYS) {
+        let odds = voice.copy.expects();
+        let l = draw(&odds, warmth, &mut voice.rng);
+        let reading = voice.copy.speaking();
+        voice.copy.reads(l);
+        each(letter(l), bits(&odds, l), reading);
+        said.push(letter(l));
+    }
+    said
+}
+
+/// A lock that a panicking thread does not leave closed for good.
+fn lock(spin: &Mutex<Spin>) -> MutexGuard<'_, Spin> {
+    spin.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 struct Request {
@@ -209,36 +233,59 @@ struct Request {
     body: Vec<u8>,
 }
 
-fn request(stream: &mut TcpStream) -> Result<Request, String> {
-    let mut reader = BufReader::new(stream.try_clone().map_err(|e| e.to_string())?);
+/// A request from this machine only. Web pages from elsewhere cannot write to SPIN: a POST must say its body is
+/// JSON, which a browser does not send to another site without asking first, and the host must be this one, which
+/// a name pointed at this machine by another site does not pass.
+fn request(stream: &TcpStream) -> Result<Request, String> {
+    let mut reader = BufReader::new(stream).take(HEAD);
     let mut line = String::new();
     reader.read_line(&mut line).map_err(|e| e.to_string())?;
+    if !line.ends_with('\n') {
+        return Err("request line too long or cut".into());
+    }
     let mut parts = line.split_whitespace();
     let method = parts.next().ok_or("no method")?.to_string();
     let path = parts.next().ok_or("no path")?.to_string();
     let mut length = 0usize;
-    let mut head = 0usize;
+    let (mut json, mut local) = (false, false);
     loop {
         let mut line = String::new();
         let n = reader.read_line(&mut line).map_err(|e| e.to_string())?;
-        head += n;
-        if n == 0 || line == "\r\n" || line == "\n" {
+        if n == 0 || !line.ends_with('\n') {
+            return Err("headers too long or cut".into());
+        }
+        if line == "\r\n" || line == "\n" {
             break;
         }
-        if head > 64 << 10 {
-            return Err("headers too long".into());
+        let Some((name, value)) = line.split_once(':') else {
+            continue;
+        };
+        let (name, value) = (name.trim().to_ascii_lowercase(), value.trim());
+        match name.as_str() {
+            "content-length" => length = value.parse().map_err(|_| "bad length")?,
+            "transfer-encoding" => return Err("send a Content-Length, not chunks".into()),
+            "content-type" => json = value.to_ascii_lowercase().starts_with("application/json"),
+            "host" => {
+                let host = value.rsplit_once(':').map_or(value, |(host, _)| host);
+                local = ["127.0.0.1", "localhost", "[::1]"].contains(&host);
+            }
+            _ => {}
         }
-        if let Some((name, value)) = line.split_once(':')
-            && name.trim().eq_ignore_ascii_case("content-length")
-        {
-            length = value.trim().parse().map_err(|_| "bad length")?;
-        }
+    }
+    if !local {
+        return Err("only requests to 127.0.0.1 or localhost".into());
+    }
+    if method == "POST" && !json {
+        return Err("a POST must have Content-Type: application/json".into());
     }
     if length > BODY {
         return Err("body too long".into());
     }
     let mut body = vec![0; length];
-    reader.read_exact(&mut body).map_err(|e| e.to_string())?;
+    reader
+        .into_inner()
+        .read_exact(&mut body)
+        .map_err(|e| e.to_string())?;
     Ok(Request { method, path, body })
 }
 
@@ -306,12 +353,15 @@ fn completion(spin: &Mutex<Spin>, stream: &mut TcpStream, asked: &Value) {
         .unwrap_or(200) as usize;
     let warmth = asked["temperature"].as_f64().unwrap_or(1.0) as f32;
     let streamed = asked["stream"].as_bool().unwrap_or(false);
-    let mut spin = spin.lock().unwrap();
-    if let Some(seed) = asked["seed"].as_u64() {
-        spin.rng = StdRng::seed_from_u64(seed);
-    }
-    let heard = spin.read(&words, true);
-    let id = format!("spin-{}", spin.learned);
+    let usage = asked["stream_options"]["include_usage"]
+        .as_bool()
+        .unwrap_or(false);
+    let (heard, id, mut voice) = {
+        let mut spin = lock(spin);
+        let heard = spin.read(&words, true);
+        let id = format!("spin-{}", spin.learned);
+        (heard, id, spin.voice(asked["seed"].as_u64()))
+    };
     let created = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
@@ -321,7 +371,7 @@ fn completion(spin: &Mutex<Spin>, stream: &mut TcpStream, asked: &Value) {
         json!({ "mean_bits": heard["mean"], "changes": heard["changes"], "state": heard["state"] });
     let finish = if count == 0 { "stop" } else { "length" };
     if !streamed {
-        let said = spin.speak(count, warmth, |_, _, _| {});
+        let said = speak(&mut voice, count, warmth, |_, _, _| {});
         let n = said.chars().count();
         return send(
             stream,
@@ -354,10 +404,9 @@ fn completion(spin: &Mutex<Spin>, stream: &mut TcpStream, asked: &Value) {
         )
         .as_bytes(),
     );
-    let mut out = stream.try_clone().expect("a stream");
-    spin.speak(count, warmth, |c, b, peer| {
+    let said = speak(&mut voice, count, warmth, |c, b, peer| {
         let more = json!({ "bits": b, "peer": peer });
-        let _ = out.write_all(
+        let _ = stream.write_all(
             chunk(
                 json!({ "content": c.to_string() }),
                 Value::Null,
@@ -367,11 +416,21 @@ fn completion(spin: &Mutex<Spin>, stream: &mut TcpStream, asked: &Value) {
         );
     });
     let _ = stream.write_all(chunk(json!({}), json!(finish), None).as_bytes());
+    if usage {
+        let n = said.chars().count() as u64;
+        let last = json!({
+            "id": id, "object": "chat.completion.chunk", "created": created, "model": model, "choices": [],
+            "usage": { "prompt_tokens": heard_letters, "completion_tokens": n, "total_tokens": heard_letters + n },
+        });
+        let _ = stream.write_all(format!("data: {last}\n\n").as_bytes());
+    }
     let _ = stream.write_all(b"data: [DONE]\n\n");
 }
 
 fn serve(spin: &Mutex<Spin>, mut stream: TcpStream) {
-    let r = match request(&mut stream) {
+    let _ = stream.set_read_timeout(Some(IDLE));
+    let _ = stream.set_write_timeout(Some(IDLE));
+    let r = match request(&stream) {
         Ok(r) => r,
         Err(e) => return refuse(&mut stream, "400 Bad Request", &e),
     };
@@ -390,27 +449,27 @@ fn serve(spin: &Mutex<Spin>, mut stream: TcpStream) {
             "text/html; charset=utf-8",
             PAGE.as_bytes(),
         ),
-        ("GET", "/state") => send(&mut stream, &spin.lock().unwrap().state()),
+        ("GET", "/state") => send(&mut stream, &lock(spin).state()),
         ("POST", "/read") => {
             let text = asked["text"].as_str().unwrap_or("");
             let learn = asked["learn"].as_bool().unwrap_or(true);
-            let value = spin.lock().unwrap().read(text, learn);
+            let value = lock(spin).read(text, learn);
             send(&mut stream, &value)
         }
         ("POST", "/speak") => {
             let count = asked["letters"].as_u64().unwrap_or(200) as usize;
             let warmth = asked["warmth"].as_f64().unwrap_or(1.0) as f32;
-            let mut spin = spin.lock().unwrap();
-            if let Some(seed) = asked["seed"].as_u64() {
-                spin.rng = StdRng::seed_from_u64(seed);
-            }
+            let (mut voice, state) = {
+                let mut spin = lock(spin);
+                (spin.voice(asked["seed"].as_u64()), spin.state())
+            };
             let mut said = Vec::new();
-            let text = spin.speak(count, warmth, |c, b, peer| {
+            let text = speak(&mut voice, count, warmth, |c, b, peer| {
                 said.push(json!({ "c": c.to_string(), "bits": b, "peer": peer }))
             });
             send(
                 &mut stream,
-                &json!({ "text": text, "letters": said, "state": spin.state() }),
+                &json!({ "text": text, "letters": said, "state": state }),
             )
         }
         ("GET", "/v1/models") => send(
@@ -513,6 +572,37 @@ mod tests {
         assert_eq!(clean("😀\u{0}\u{200b}"), "");
     }
 
+    fn parsed(raw: &[u8]) -> Result<Request, String> {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        client.write_all(raw).unwrap();
+        client.shutdown(std::net::Shutdown::Write).unwrap();
+        let (server, _) = listener.accept().unwrap();
+        request(&server)
+    }
+
+    #[test]
+    fn requests_from_elsewhere_or_too_long_are_refused() {
+        let good = parsed(
+            b"POST /read HTTP/1.1\r\nHost: 127.0.0.1:8037\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}",
+        )
+        .unwrap();
+        assert_eq!(
+            (good.method.as_str(), good.path.as_str(), &good.body[..]),
+            ("POST", "/read", &b"{}"[..])
+        );
+        assert!(parsed(b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n").is_ok());
+        // A page elsewhere posting plain text, or a name of another site pointed at this machine.
+        assert!(parsed(b"POST /read HTTP/1.1\r\nHost: 127.0.0.1:8037\r\nContent-Type: text/plain\r\nContent-Length: 2\r\n\r\n{}").is_err());
+        assert!(parsed(b"GET /state HTTP/1.1\r\nHost: evil.example:8037\r\n\r\n").is_err());
+        assert!(parsed(b"GET /state HTTP/1.1\r\n\r\n").is_err());
+        // A line that never ends is cut, not kept.
+        let mut long = b"GET /".to_vec();
+        long.extend(std::iter::repeat_n(b'a', 200_000));
+        assert!(parsed(&long).is_err());
+        assert!(parsed(b"POST /read HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n").is_err());
+    }
+
     #[test]
     fn the_last_user_message_only() {
         let messages = json!([
@@ -545,7 +635,7 @@ mod tests {
         let mut a = spin();
         a.read(&"le chat dort sur le mur. ".repeat(40), true);
         let before = a.peers.expects();
-        let said = a.speak(300, 1.0, |_, _, _| {});
+        let said = speak(&mut a.voice(None), 300, 1.0, |_, _, _| {});
         assert_eq!(said.chars().count(), 300);
         assert_eq!(
             a.peers.expects().map(f32::to_bits),
@@ -553,9 +643,20 @@ mod tests {
         );
         let mut b = spin();
         b.read(&"le chat dort sur le mur. ".repeat(40), true);
-        assert_eq!(b.speak(300, 1.0, |_, _, _| {}), said);
+        assert_eq!(speak(&mut b.voice(None), 300, 1.0, |_, _, _| {}), said);
+        assert_eq!(
+            speak(&mut a.voice(Some(7)), 50, 1.0, |_, _, _| {}),
+            speak(&mut b.voice(Some(7)), 50, 1.0, |_, _, _| {})
+        );
+        // Very cold, it still draws the likeliest letters, not the first of the alphabet.
+        let odds = b.peers.expects();
+        let best = guesses(&floored(&odds), 1)[0].0;
+        let mut rng = StdRng::seed_from_u64(1);
+        assert_eq!(letter(draw(&odds, 0.0005, &mut rng)), best);
         // Cold, it says what it expects most: pieces of the text it learned.
-        let cold: Vec<char> = b.speak(25, 0.0, |_, _, _| {}).chars().collect();
+        let cold: Vec<char> = speak(&mut b.voice(None), 25, 0.0, |_, _, _| {})
+            .chars()
+            .collect();
         let learned = "le chat dort sur le mur. ".repeat(3);
         for piece in cold.windows(4) {
             let piece: String = piece.iter().collect();

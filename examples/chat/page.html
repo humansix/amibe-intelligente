@@ -59,12 +59,12 @@ Speaking teaches it nothing. What it learns here is lost when the server stops.<
   <textarea id="text" placeholder="Type or paste a text, in French or English. A long text, thousands of letters, lets the peers compare and hand the text over."></textarea>
   <div class="row">
     <button id="read">Read</button>
-    <label><input type="checkbox" id="learn" checked> learn from it</label>
+    <label><input type="checkbox" id="learn" checked> learn from it (unticked, it still follows its surprise and may hand the text over)</label>
   </div>
   <div class="letters" id="letters"></div>
   <div class="legend" id="legend"></div>
   <div class="changes" id="changes"></div>
-  <svg id="blocks" role="img" aria-label="Bits per letter, by block of 1,000 letters"></svg>
+  <svg id="blocks" style="display:none" role="img" aria-label="Bits per letter, by block of 1,000 letters"></svg>
 </section>
 
 <section>
@@ -148,7 +148,9 @@ function blocks(b) {
 
 async function post(path, body) {
   const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
-  return r.json();
+  const value = await r.json();
+  if (!r.ok) throw new Error(value.error ? value.error.message : r.statusText);
+  return value;
 }
 
 $("read").onclick = async () => {
@@ -163,7 +165,8 @@ $("read").onclick = async () => {
       `letter ${c.at}: peer ${c.from} hands the text to peer ${c.to}`).join("; ");
     $("changes").textContent = head + skip + (ch ? " " + ch + "." : " No peer changed.");
     blocks(r.blocks || []);
-  } finally { $("read").disabled = false; }
+  } catch (e) { $("changes").textContent = "Error: " + e.message; }
+  finally { $("read").disabled = false; }
 };
 
 $("warmth").oninput = () => $("warmthv").textContent = (+$("warmth").value).toFixed(1);
@@ -173,7 +176,8 @@ $("speak").onclick = async () => {
     const r = await post("/speak", {letters: +$("count").value, warmth: +$("warmth").value});
     draw($("said"), r.letters);
     state(r.state);
-  } finally { $("speak").disabled = false; }
+  } catch (e) { $("said").textContent = "Error: " + e.message; }
+  finally { $("speak").disabled = false; }
 };
 
 $("send").onclick = async () => {
@@ -188,6 +192,7 @@ $("send").onclick = async () => {
   try {
     const r = await fetch("/v1/chat/completions", {method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({model: "spin", messages: history, max_tokens: 150, temperature: +$("warmth").value, stream: true})});
+    if (!r.ok) { const e = await r.json(); throw new Error(e.error ? e.error.message : r.statusText); }
     const reader = r.body.getReader(), dec = new TextDecoder();
     let buf = "", said = "";
     for (;;) {
@@ -205,7 +210,8 @@ $("send").onclick = async () => {
       }
     }
     history.push({role: "assistant", content: said});
-  } finally { $("send").disabled = false; }
+  } catch (e) { it.textContent = "Error: " + e.message; history.pop(); }
+  finally { $("send").disabled = false; }
 };
 
 fetch("/state").then(r => r.json()).then(state);
