@@ -4161,7 +4161,7 @@ cargo run --release --example distant -- target/texts official
 - **A mislabelled score.** "Whole words" was an F1, not the share of chunks that are a word, as the doc said. It is now the share.
 - **A missing control for the body.** Counts of 5 laid over the body, with no chunks at all, read exactly as counts of 5 alone. So a gain over the body shows counts on top of it, not words. A row for this was added. Another row cuts where surprise cuts, but one letter later.
 
-The settings were tried again on practice with the fixed code: a rise of 2 bits was still the best, within 0.005 bit. Predictions 2 and 4 to 9 were rewritten from the new practice numbers. The first predictions are in the first commit of this experiment.
+The settings were tried again on practice with the fixed code: a rise of 2 bits was still the best, within 0.005 bit. A second look, still before, found that expecting both ways changed the stage by less than 0.006 bit on practice, against a stage using cuts one letter late: the told row gains most because its cuts are now known at once. It also found that plain counts of orders 4 to 8, with discounts of 0.8, 0.9 and 0.95, beat counts of 5 (0.8) by at most 0.018 bit on practice, while the stage over counts of 5 beat the best of them by 0.043 to 0.058. Predictions 2 and 4 to 9 were rewritten from the new practice numbers. The first predictions are in the first commit of this experiment.
 
 ### Question
 
