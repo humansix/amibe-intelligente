@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Peers and neighbours</title>
+<style>
+:root { --bg: #fafaf8; --ink: #1d1d1b; --soft: #6b6b66; --line: #e2e1dc; --bad: #b3261e; --good: #2f7d4f; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1b1b1a; --ink: #ecebe6; --soft: #a3a29c; --line: #3a3936; --bad: #f28b82; --good: #6fcf97; } }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; margin: 0 auto; padding: 16px; max-width: 1200px; }
+h1 { font-size: 22px; } h2 { font-size: 17px; margin-top: 28px; }
+.note { color: var(--soft); }
+.wrap { overflow-x: auto; }
+table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { border-bottom: 1px solid var(--line); padding: 4px 9px; text-align: right; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--soft); font-weight: 600; }
+.bad { color: var(--bad); } .good { color: var(--good); }
+</style>
+</head>
+<body>
+<h1>Peers and neighbours <span lang="fr" class="note">· des pairs et leurs voisins</span></h1>
+<p class="note" id="state">Waiting for the first results…</p>
+<div id="out"></div>
+<script>
+const data = /* data */ null;
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+if (data) {
+  document.getElementById('state').textContent = 'Books: ' + data.set + '. Each kind is a book in its own cipher; a visit is ' +
+    data.visit.toLocaleString('en') + ' letters; after the first visit of each kind, ' + data.returns + ' times as many visits follow. ' +
+    'Scored: the second half of those visits. Bits per letter, fewer is better. ' + (data.done ? 'Done in ' + Math.round(data.seconds) + ' s.' : 'Running (' + Math.round(data.seconds) + ' s so far); this page reloads.');
+  if (!data.done) setTimeout(() => location.reload(), 10000);
+  const groups = {};
+  for (const r of data.results) (groups[r.kinds + ' kinds, ' + (r.habits ? 'with habits' : 'at random') + ', seed ' + r.seed] ??= []).push(r);
+  let html = '';
+  for (const [name, rows] of Object.entries(groups)) {
+    const all = rows.find(r => r.row === 'all');
+    html += '<h2>' + esc(name) + '</h2><div class="wrap"><table><tr><th>Peers ask</th><th>Peers made</th><th>Bits</th><th>Than all</th><th>Peers asked per comparison</th><th>Messages per letter</th><th>Last reader already reading</th><th>Handed the text</th><th>Letters before (median)</th><th>Memory, GB</th></tr>';
+    for (const r of rows) {
+      const s = r.scored;
+      const dall = s.bits - all.scored.bits;
+      html += '<tr><td>' + esc(r.row) + '</td><td>' + r.peers + '</td><td>' + s.bits.toFixed(3) + '</td><td class="' + (r.row === 'all' ? '' : dall > 0 ? 'bad' : 'good') + '">' +
+        (r.row === 'all' ? '' : (dall >= 0 ? '+' : '') + dall.toFixed(3)) + '</td><td>' + (r.compared ? (r.asked / r.compared).toFixed(1) : '') + '</td><td>' + s.messages.toFixed(2) +
+        '</td><td>' + (r.row === 'told' ? '' : s.kept + ' / ' + s.visits) + '</td><td>' + (r.row === 'told' ? '' : s.found + ' / ' + s.visits) + '</td><td>' + (s.median ?? '') + '</td><td>' + (r.bytes / 1e9).toFixed(1) + '</td></tr>';
+    }
+    html += '</table></div>';
+  }
+  document.getElementById('out').innerHTML = html;
+}
+</script>
+</body>
+</html>

@@ -4323,3 +4323,99 @@ About a minute once the books are downloaded (51 s here). `target/words.html` sh
 python3 examples/reading/texts.py
 cargo run --release --example words -- target/texts official
 ```
+
+## 39. Can many peers find which of them should read by asking only a few neighbours?
+
+*Predictions written on 30 December 2026, before the official books were read for this experiment.*
+
+### Question
+
+Until now, a peer that compared asked every other peer. With 4 peers this costs little. With thousands, on many machines, it cannot work: each comparison would send letters to all of them. In a network of people, one asks a few friends, who may pass the question on to theirs. Can peers do the same: ask only a few neighbours, chosen by who helped before, and pass the letters on by word of mouth? How much do they lose, and how much do they save, as peers double?
+
+### Setup
+
+**Kinds of text.** A kind is one part of a book written with its own cipher: each letter is swapped for another, the same way all along (spaces, full stops, commas and apostrophes stay as they are). A kind is thus a language no other kind shares, with the same statistics as its book. This stands in for many languages: with real books, SPIN made only 2 to 4 peers in experiment 33, about one a language, and a change of theme made none. There are 8 books, so 16 kinds take 2 parts of each book, and 32 kinds take 4. A visit is 4,000 letters of a kind, read on from where its last visit stopped.
+
+**The course** (`examples/neighbours`). Every kind is first visited once, in order. Then come 6 times as many visits, each to another kind than the one before:
+- **at random**, any kind;
+- **with habits**: after each kind, 85% of the time one of two usual next kinds, drawn for each kind (never the kind after it in the first visits, whose peers met at birth); otherwise any kind.
+
+No kind is visited more often than its part of its book allows, so no letter is read twice. The visits after the first are split in two halves: links form in the first, and only the second is scored.
+
+**Peers.** Each peer is a body (`Reads`), born from a copy, as in experiment 33. Up to twice as many peers as kinds may be born. Settings differ from experiment 33's (`ASKING`), because visits here are short: a peer is young for 2,000 letters, not 20,000; compares every 1,000 letters while young, not 2,000; has a patience of 100 letters, not 300; and is born 1 bit above its usual, not 1.5. These were chosen on practice, so that close to one peer was born per kind when every peer is asked.
+
+**How peers ask** (`neighbours`, `hops`, `floods` and `drawn` in `Asking`):
+- **all**: as before, every other peer is sent the last 500 letters.
+- **neighbours**: each peer keeps 3 neighbours, the peers it handed the text to or was handed it by last. A newborn starts with the peer it came from and that peer's first neighbours. Only neighbours are asked.
+- **with hops**: when no neighbour does better, the letters go on to the neighbours of those asked last, not asked yet, up to 2 times, or until no one is left ("any hops").
+- **all before a birth**: when no one asked does better and a peer would be born, every peer not asked yet is asked first. A birth is rare, and should not make a second peer for a kind one already knows.
+- **drawn neighbours**: the control. 3 neighbours drawn at random at birth, which never change; with 2 hops and all before a birth.
+- **told**: each kind is read by a body of its own, born as a copy of the body that read the kind before. It is told which kind each text is. It is a reference, not a proven best.
+
+**Scores**, on the second half of the visits after the first:
+- **bits per letter**, as always, each letter scored before it is learned;
+- **peers asked per comparison**: peers sent letters, over comparisons;
+- **messages per letter**: letters sent, answers and hand-overs;
+- **the last reader**: whether the peer that read this kind last was already reading when the visit began (it read the kind before too), or was handed the text during the visit, and after how many letters.
+
+| Given | Learned |
+|---|---|
+| How a peer asks, the number of neighbours and hops, the settings of births and comparisons | What each peer reads; which peers are born; which peers are neighbours |
+
+**Where the numbers come from:**
+- **Settings, chosen on practice.** 8 practice books: the 4 practice books of experiment 33 (4791, 12993, 2852, 1874) and 4 of its rehearsal books (799, 15059, 2097, 479). The settings of births and comparisons, the 3 neighbours, the 2 hops, the length of visits and the habits were tried there.
+- **Predictions.** Then the predictions below were written from a run on practice, with 3 seeds (the course and the ciphers depend on the seed).
+- **Official books.** The 8 official books of experiment 33 (5097, 14287, 13456, 12979, 244, 108, 770, 836), with the same 3 seeds:
+  - they were read in experiments 33, 37 and 38, but never ciphered, and never by peers that ask neighbours;
+  - before the predictions, only their lengths were used, to check that no letter would be read twice;
+  - 16 of the 28 books downloaded for this project are used: none was downloaded for this experiment.
+- **Draws.** The ciphers, the course and the drawn neighbours come from fixed seeds.
+
+**On practice** (8 books, 3 seeds; `cargo run --release --example neighbours -- target/texts practice`, 772 s on 18 cores):
+
+**At random.** Bits per letter, mean over 3 seeds; more than all: mean, then lowest and highest of the 3 seeds; peers asked per comparison, mean.
+
+| Peers ask | 8 kinds: bits | more than all | asked | 16 kinds: bits | more than all | asked | 32 kinds: bits | more than all | asked |
+|---|---|---|---|---|---|---|---|---|---|
+| all | 3.109 |  | 5.7 | 3.146 |  | 16.3 | 3.153 |  | 35.8 |
+| neighbours | 3.171 | +0.062 (+0.006 to +0.112) | 3.0 | 3.325 | +0.180 (+0.157 to +0.209) | 3.0 | 3.529 | +0.376 (+0.327 to +0.463) | 3.0 |
+| neighbours, 2 hops | 3.128 | +0.019 (+0.006 to +0.043) | 4.8 | 3.261 | +0.116 (+0.068 to +0.187) | 6.1 | 3.497 | +0.344 (+0.300 to +0.369) | 7.1 |
+| neighbours, any hops | 3.128 | +0.019 (+0.006 to +0.043) | 4.9 | 3.283 | +0.138 (+0.097 to +0.177) | 7.2 | 3.387 | +0.234 (+0.140 to +0.309) | 13.2 |
+| neighbours, all before a birth | 3.153 | +0.043 (+0.006 to +0.112) | 3.1 | 3.304 | +0.158 (+0.126 to +0.196) | 3.9 | 3.410 | +0.256 (+0.231 to +0.271) | 5.9 |
+| neighbours, 2 hops, all before a birth | 3.128 | +0.019 (+0.006 to +0.043) | 4.8 | 3.222 | +0.076 (+0.062 to +0.099) | 7.4 | 3.300 | +0.147 (+0.096 to +0.184) | 12.5 |
+| drawn neighbours, 2 hops, all before a birth | 3.110 | +0.001 (+0.000 to +0.002) | 5.3 | 3.183 | +0.037 (+0.003 to +0.086) | 10.8 | 3.288 | +0.135 (+0.090 to +0.168) | 16.3 |
+| told | 2.848 | −0.262 (−0.265 to −0.256) |  | 2.847 | −0.299 (−0.338 to −0.241) |  | 2.847 | −0.306 (−0.311 to −0.302) |  |
+
+**With habits.** Bits per letter, mean over 3 seeds; more than all: mean, then lowest and highest of the 3 seeds; peers asked per comparison, mean.
+
+| Peers ask | 8 kinds: bits | more than all | asked | 16 kinds: bits | more than all | asked | 32 kinds: bits | more than all | asked |
+|---|---|---|---|---|---|---|---|---|---|
+| all | 3.053 |  | 4.1 | 3.040 |  | 13.2 | 3.038 |  | 32.7 |
+| neighbours | 3.087 | +0.034 (+0.000 to +0.103) | 3.0 | 3.167 | +0.127 (+0.074 to +0.159) | 3.0 | 3.445 | +0.407 (+0.376 to +0.457) | 3.0 |
+| neighbours, 2 hops | 3.052 | −0.002 (−0.005 to +0.000) | 3.9 | 3.135 | +0.094 (+0.066 to +0.121) | 5.9 | 3.332 | +0.295 (+0.187 to +0.356) | 6.7 |
+| neighbours, any hops | 3.052 | −0.002 (−0.005 to +0.000) | 3.9 | 3.129 | +0.089 (+0.066 to +0.115) | 7.7 | 3.204 | +0.166 (+0.075 to +0.269) | 11.0 |
+| neighbours, all before a birth | 3.052 | −0.002 (−0.005 to +0.000) | 3.0 | 3.100 | +0.060 (+0.015 to +0.103) | 3.8 | 3.239 | +0.202 (+0.123 to +0.263) | 5.3 |
+| neighbours, 2 hops, all before a birth | 3.052 | −0.002 (−0.005 to +0.000) | 3.9 | 3.076 | +0.036 (+0.015 to +0.062) | 7.1 | 3.137 | +0.099 (+0.089 to +0.116) | 9.8 |
+| drawn neighbours, 2 hops, all before a birth | 3.053 | +0.000 (+0.000 to +0.000) | 3.9 | 3.075 | +0.035 (+0.013 to +0.048) | 9.7 | 3.136 | +0.099 (+0.072 to +0.130) | 16.5 |
+| told | 2.810 | −0.243 (−0.244 to −0.242) |  | 2.766 | −0.274 (−0.280 to −0.269) |  | 2.759 | −0.279 (−0.282 to −0.276) |  |
+
+### Predictions
+
+**Checks, not predictions:**
+- No letter is read twice, in any course (counted, for practice and official books).
+- With `floods`, no peer is born before every peer was asked (an assert in the code).
+- With `neighbours` at 0, peers read exactly as before: `examples/peers` on practice gives the same output and the same page as before the change.
+
+**Predictions**, on the 8 official books, each a mean over the 3 seeds, in both courses (at random and with habits), unless said:
+1. **Asking all costs more and more.** At 32 kinds, peers that ask all ask at least 4 times as many peers per comparison as at 8 kinds.
+2. **Neighbours alone lose much.** At 32 kinds, peers that ask only their 3 neighbours read at least 0.2 bit per letter worse than peers that ask all.
+3. **Word of mouth and asking all before a birth save most of the cost, not all the loss.** At 32 kinds, with 2 hops and all before a birth:
+   - peers ask at most half as many peers per comparison as peers that ask all;
+   - they read worse than peers that ask all, by 0.03 to 0.25 bit per letter.
+4. **The loss grows as peers double.** With 2 hops and all before a birth, the loss against asking all is larger at 16 kinds than at 8, and at 32 than at 16.
+5. **Word of mouth helps.** At 16 and 32 kinds, all before a birth with 2 hops reads better than all before a birth with no hops.
+6. **Asking all before a birth helps.** At 16 and 32 kinds, 2 hops with all before a birth reads better than 2 hops alone.
+7. **Learned neighbours read no better than drawn ones, but ask fewer.** At 16 and 32 kinds, with 2 hops and all before a birth:
+   - learned and drawn neighbours read within 0.05 bit per letter of each other;
+   - learned neighbours ask at most 0.9 times as many peers per comparison as drawn ones.
+8. **Far from being told.** Told which kind each text is, a body per kind reads at least 0.15 bit per letter better than peers that ask all, at every number of kinds.

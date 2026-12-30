@@ -1,0 +1,449 @@
+//! Experiment 39: can many peers find which of them should read by asking only a few neighbours?
+//!
+//!     cargo run --release --example neighbours -- [texts folder] [practice | official]
+//!
+//! Each kind of text is a book written with its own cipher: its letters swapped for others, the same way all along.
+//! Peers read every kind once in order, which makes them; then kinds come back, either at random or mostly after the
+//! kinds they usually follow. Peers ask all the others, or only a few neighbours, with word of mouth or not. Writes
+//! `target/neighbours.html` (or `target/neighbours-practice.html`).
+
+use std::thread;
+
+use amibe_intelligente::texts::peers::{ASKING, Asking, Peers};
+use amibe_intelligente::texts::reading::{ALPHABET, READING, Reader, Reads, bits, letters};
+use amibe_intelligente::texts::words::drawn;
+use serde_json::{Value, json};
+
+/// Letters a kind is read for at each visit; visits after the first, by kind.
+const VISIT: usize = 4_000;
+const RETURNS: usize = 6;
+/// Neighbours each peer asks, when it asks only neighbours.
+const NEIGHBOURS: usize = 3;
+/// Chance that a kind is followed by one of its two usual next kinds, when kinds have habits.
+const HABIT: f64 = 0.85;
+
+/// Peers born and given texts sooner than in experiment 33, as visits here are short: set on practice.
+const SETTINGS: Asking = Asking {
+    trial: 2_000,
+    confirm: 1_000,
+    patience: 100,
+    born: 1.0,
+    ..ASKING
+};
+
+/// A cipher of the letters, leaving spaces and signs as they are.
+fn cipher(seed: u64) -> Vec<u8> {
+    let signs = letters(" .,'");
+    let all = ALPHABET.chars().count() as u8;
+    let mut swapped: Vec<u8> = (0..all).filter(|l| !signs.contains(l)).collect();
+    let mut state = seed;
+    for i in (1..swapped.len()).rev() {
+        let j = ((drawn(&mut state) * (i + 1) as f64) as usize).min(i);
+        swapped.swap(i, j);
+    }
+    let mut map: Vec<u8> = (0..all).collect();
+    let mut k = 0;
+    for l in 0..all {
+        if !signs.contains(&l) {
+            map[l as usize] = swapped[k];
+            k += 1;
+        }
+    }
+    map
+}
+
+/// The order of kinds: each once in order, then `RETURNS` times as many visits, at random or with habits, no kind
+/// more often than `most` of it.
+fn order(kinds: usize, habits: bool, seed: u64, most: &[usize]) -> Vec<usize> {
+    let mut state = 77 + 1_000 * seed;
+    let pick = |state: &mut u64, n: usize| ((drawn(state) * n as f64) as usize).min(n - 1);
+    // Two usual next kinds, drawn: not the kind read next in the first pass, whose peers met at birth.
+    let usual: Vec<[usize; 2]> = (0..kinds)
+        .map(|k| {
+            let mut two = [k, k];
+            for slot in 0..2 {
+                while two[slot] == k
+                    || two[slot] == (k + 1) % kinds
+                    || (slot == 1 && two[1] == two[0])
+                {
+                    two[slot] = pick(&mut state, kinds);
+                }
+            }
+            two
+        })
+        .collect();
+    let mut all: Vec<usize> = (0..kinds).collect();
+    let mut last = kinds - 1;
+    while all.len() < kinds * (1 + RETURNS) {
+        let mut next = if habits && drawn(&mut state) < HABIT {
+            usual[last][pick(&mut state, 2)]
+        } else {
+            pick(&mut state, kinds)
+        };
+        // A kind whose part of its book is all read is not visited again: another is drawn.
+        while all.iter().filter(|&&k| k == next).count() >= most[next] {
+            next = pick(&mut state, kinds);
+        }
+        if next != last {
+            all.push(next);
+            last = next;
+        }
+    }
+    all
+}
+
+/// The visits: kind, then its letters. Each kind reads its part of a book, from its start; if a kind comes back
+/// more often than its part holds, it starts its part again, and the letters read again are counted.
+fn visits(
+    books: &[Vec<u8>],
+    kinds: usize,
+    habits: bool,
+    seed: u64,
+) -> (Vec<(usize, Vec<u8>)>, usize) {
+    let ciphers: Vec<Vec<u8>> = (0..kinds)
+        .map(|k| cipher(1_000 + k as u64 + 100_000 * seed))
+        .collect();
+    let per_book = kinds.div_ceil(books.len());
+    let most: Vec<usize> = (0..kinds)
+        .map(|k| books[k % books.len()].len() / per_book / VISIT)
+        .collect();
+    let mut at = vec![0usize; kinds];
+    let mut again = 0;
+    let course = order(kinds, habits, seed, &most)
+        .into_iter()
+        .map(|kind| {
+            let book = &books[kind % books.len()];
+            let part = book.len() / per_book;
+            let start = (kind / books.len()) * part;
+            if at[kind] + VISIT > part {
+                at[kind] = 0;
+            }
+            let from = start + at[kind];
+            at[kind] += VISIT;
+            let text: Vec<u8> = book[from..from + VISIT]
+                .iter()
+                .map(|&l| ciphers[kind][l as usize])
+                .collect();
+            (kind, text)
+        })
+        .collect::<Vec<_>>();
+    // Letters read a second time, from the start of their part.
+    let mut read = vec![0usize; kinds];
+    for (kind, _) in &course {
+        read[*kind] += VISIT;
+    }
+    for (kind, &n) in read.iter().enumerate() {
+        let part = books[kind % books.len()].len() / per_book;
+        again += n.saturating_sub(part - part % VISIT);
+    }
+    (course, again)
+}
+
+#[derive(Clone, Copy)]
+enum Row {
+    Peers(&'static str, Asking),
+    /// Each kind read by a body of its own, born as a copy of the one before at its first visit: the best peers
+    /// could do, told which kind each text is.
+    Told,
+}
+
+fn rows() -> Vec<Row> {
+    let near = Asking {
+        neighbours: NEIGHBOURS,
+        ..SETTINGS
+    };
+    let hops = |h: usize| Asking { hops: h, ..near };
+    vec![
+        Row::Peers("all", SETTINGS),
+        Row::Peers("neighbours", near),
+        Row::Peers("neighbours, 2 hops", hops(2)),
+        Row::Peers("neighbours, any hops", hops(usize::MAX)),
+        Row::Peers(
+            "neighbours, all before a birth",
+            Asking {
+                floods: true,
+                ..near
+            },
+        ),
+        Row::Peers(
+            "neighbours, 2 hops, all before a birth",
+            Asking {
+                floods: true,
+                ..hops(2)
+            },
+        ),
+        Row::Peers(
+            "drawn neighbours, 2 hops, all before a birth",
+            Asking {
+                drawn: true,
+                floods: true,
+                ..hops(2)
+            },
+        ),
+        Row::Told,
+    ]
+}
+
+/// Scores of the visits after the first of each kind, in two halves: links form in the first, the second is scored.
+#[derive(Default)]
+struct Half {
+    bits: f64,
+    letters: usize,
+    messages: u64,
+    visits: usize,
+    /// Visits in which the peer that read this kind last was already reading, as it read the kind before; in which it
+    /// was handed the text after; and in which it read at the end. Letters before the hand-over.
+    kept: usize,
+    found: usize,
+    ended: usize,
+    turns: Vec<usize>,
+    /// Comparisons, and peers asked in them.
+    asked: u64,
+}
+
+fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> Value {
+    let started = std::time::Instant::now();
+    let mut holds = 0;
+    let mut halves = [Half::default(), Half::default(), Half::default()];
+    let half = |v: usize| {
+        if v < kinds {
+            0
+        } else if v < kinds + (course.len() - kinds) / 2 {
+            1
+        } else {
+            2
+        }
+    };
+    let (name, made) = match row {
+        Row::Told => {
+            let mut bodies: Vec<Option<Box<dyn Reader + Send>>> =
+                (0..kinds).map(|_| None).collect();
+            let mut last: Option<usize> = None;
+            for (v, (kind, text)) in course.iter().enumerate() {
+                let h = &mut halves[half(v)];
+                if bodies[*kind].is_none() {
+                    bodies[*kind] = Some(match last {
+                        None => Box::new(Reads::new(READING)),
+                        Some(before) => bodies[before].as_ref().expect("a body").copy(),
+                    });
+                }
+                let body = bodies[*kind].as_mut().expect("a body");
+                for &l in text {
+                    h.bits += f64::from(bits(&body.expects(), l));
+                    body.learns(l);
+                }
+                h.letters += text.len();
+                h.visits += 1;
+                last = Some(*kind);
+            }
+            ("told".to_string(), kinds)
+        }
+        Row::Peers(name, p) => {
+            let p = Asking {
+                peers: 2 * kinds,
+                ..p
+            };
+            let mut peers = Peers::new(p, Box::new(Reads::new(READING)));
+            let mut last_reader = vec![usize::MAX; kinds];
+            let mut asking_then = (0, 0);
+            for (v, (kind, text)) in course.iter().enumerate() {
+                if half(v) == 2 && (v == 0 || half(v - 1) != 2) {
+                    asking_then = peers.asking();
+                }
+                let h = &mut halves[half(v)];
+                let sent = peers.messages();
+                let before = last_reader[*kind];
+                let kept = peers.peers().1 == before;
+                let mut turn = None;
+                for (i, &l) in text.iter().enumerate() {
+                    h.bits += f64::from(bits(&peers.expects(), l));
+                    peers.learns(l);
+                    if !kept && turn.is_none() && peers.peers().1 == before {
+                        turn = Some(i + 1);
+                    }
+                }
+                let end = peers.peers().1;
+                if v >= kinds {
+                    h.kept += usize::from(kept);
+                    h.found += usize::from(turn.is_some());
+                    h.ended += usize::from(end == before);
+                    h.turns.extend(turn);
+                }
+                last_reader[*kind] = end;
+                h.letters += text.len();
+                h.messages += peers.messages() - sent;
+                h.visits += 1;
+            }
+            // Comparisons and peers asked in the half scored.
+            let (compared, asked) = peers.asking();
+            halves[2].asked = asked - asking_then.1;
+            halves[1].asked = compared - asking_then.0;
+            holds = peers.holds();
+            (name.to_string(), peers.peers().0)
+        }
+    };
+    let score = |h: &Half| {
+        let mut turns = h.turns.clone();
+        turns.sort_unstable();
+        json!({
+            "bits": h.bits / h.letters as f64,
+            "messages": h.messages as f64 / h.letters as f64,
+            "visits": h.visits, "kept": h.kept, "found": h.found, "ended": h.ended,
+            "median": turns.get(turns.len() / 2),
+        })
+    };
+    json!({
+        "row": name, "kinds": kinds, "peers": made,
+        "first": score(&halves[0]), "forming": score(&halves[1]), "scored": score(&halves[2]),
+        "compared": halves[1].asked, "asked": halves[2].asked,
+        "seconds": started.elapsed().as_secs_f64(), "bytes": 4 * holds,
+    })
+}
+
+fn main() {
+    let mut args = std::env::args().skip(1);
+    let folder = args.next().unwrap_or_else(|| "target/texts".into());
+    let set = args.next().unwrap_or_else(|| "official".into());
+    let ids: Vec<&str> = match set.as_str() {
+        "practice" => vec![
+            "4791", "12993", "2852", "1874", "799", "15059", "2097", "479",
+        ],
+        "official" => vec![
+            "5097", "14287", "13456", "12979", "244", "108", "770", "836",
+        ],
+        _ => panic!("practice or official"),
+    };
+    let books: Vec<Vec<u8>> = ids
+        .iter()
+        .map(|id| {
+            letters(&std::fs::read_to_string(format!("{folder}/{id}.txt")).expect("cleaned texts"))
+        })
+        .collect();
+    let sizes: Vec<usize> = std::env::var("KINDS")
+        .map(|k| k.split(',').map(|n| n.parse().expect("a number")).collect())
+        .unwrap_or_else(|_| vec![8, 16, 32]);
+    let seeds: Vec<u64> = std::env::var("SEEDS")
+        .map(|k| k.split(',').map(|n| n.parse().expect("a number")).collect())
+        .unwrap_or_else(|_| vec![1, 2, 3]);
+    let started = std::time::Instant::now();
+    let mut results = Vec::new();
+    for &seed in &seeds {
+        for &kinds in &sizes {
+            for habits in [false, true] {
+                let (course, again) = visits(&books, kinds, habits, seed);
+                if std::env::var("DRY").is_ok() {
+                    println!(
+                        "seed {seed}, {kinds} kinds, habits {habits}: {} visits, {again} letters read again",
+                        course.len()
+                    );
+                    continue;
+                }
+                let done: Vec<Value> = thread::scope(|scope| {
+                    let jobs: Vec<_> = rows()
+                        .into_iter()
+                        .map(|row| {
+                            let course = &course;
+                            scope.spawn(move || run(row, kinds, course))
+                        })
+                        .collect();
+                    jobs.into_iter()
+                        .map(|job| job.join().expect("a row"))
+                        .collect()
+                });
+                for mut r in done {
+                    let s = &r["scored"];
+                    println!(
+                        "seed {seed}, {kinds} kinds, {}, {}: {} peers; scored bits {:.3}, messages {:.3}; kept {}, found {} of {} (end {}), median {}; asked {} in {} comparisons; {:.1} GB; again {again}; {:.0} s",
+                        if habits { "habits" } else { "random" },
+                        r["row"].as_str().unwrap_or(""),
+                        r["peers"],
+                        s["bits"].as_f64().unwrap_or(0.0),
+                        s["messages"].as_f64().unwrap_or(0.0),
+                        s["kept"],
+                        s["found"],
+                        s["visits"],
+                        s["ended"],
+                        s["median"],
+                        r["asked"],
+                        r["compared"],
+                        r["bytes"].as_f64().unwrap_or(0.0) / 1e9,
+                        r["seconds"].as_f64().unwrap_or(0.0)
+                    );
+                    r["habits"] = json!(habits);
+                    r["seed"] = json!(seed);
+                    r["again"] = json!(again);
+                    results.push(r);
+                }
+                write(&set, started.elapsed().as_secs_f64(), &results, false);
+            }
+        }
+    }
+    // Over the seeds: bits, and bits more than asking all, mean and range; peers asked per comparison.
+    for &kinds in &sizes {
+        for habits in [false, true] {
+            let of = |row: &str| -> Vec<&Value> {
+                results
+                    .iter()
+                    .filter(|r| {
+                        r["kinds"] == json!(kinds)
+                            && r["habits"] == json!(habits)
+                            && r["row"] == json!(row)
+                    })
+                    .collect()
+            };
+            let all = of("all");
+            for row in rows().iter().map(|r| match r {
+                Row::Peers(name, _) => *name,
+                Row::Told => "told",
+            }) {
+                let these = of(row);
+                let bits: Vec<f64> = these
+                    .iter()
+                    .map(|r| r["scored"]["bits"].as_f64().unwrap_or(0.0))
+                    .collect();
+                let more: Vec<f64> = these
+                    .iter()
+                    .zip(&all)
+                    .map(|(r, a)| {
+                        r["scored"]["bits"].as_f64().unwrap_or(0.0)
+                            - a["scored"]["bits"].as_f64().unwrap_or(0.0)
+                    })
+                    .collect();
+                let per: Vec<f64> = these
+                    .iter()
+                    .map(|r| {
+                        r["asked"].as_f64().unwrap_or(0.0)
+                            / r["compared"].as_f64().unwrap_or(1.0).max(1.0)
+                    })
+                    .collect();
+                let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len().max(1) as f64;
+                let low = more.iter().copied().fold(f64::MAX, f64::min);
+                let high = more.iter().copied().fold(f64::MIN, f64::max);
+                println!(
+                    "{kinds} kinds, {}, {row}: bits {:.3}, more than all {:+.3} [{low:+.3}, {high:+.3}], asked {:.1} per comparison",
+                    if habits { "habits" } else { "random" },
+                    mean(&bits),
+                    mean(&more),
+                    mean(&per)
+                );
+            }
+        }
+    }
+    let seconds = started.elapsed().as_secs_f64();
+    println!("{seconds:.0} s");
+    println!("{}", write(&set, seconds, &results, true));
+}
+
+/// Writes the page, which reloads itself until the run is done.
+fn write(set: &str, seconds: f64, results: &[Value], done: bool) -> String {
+    let data = json!({"set": set, "seconds": seconds, "visit": VISIT, "returns": RETURNS,
+        "neighbours": NEIGHBOURS, "habit": HABIT, "done": done, "results": results});
+    let page = include_str!("page.html").replace("/* data */ null", &data.to_string());
+    let path = if set == "official" {
+        "target/neighbours.html".to_string()
+    } else {
+        format!("target/neighbours-{set}.html")
+    };
+    std::fs::write(&path, page).expect("the page");
+    path
+}
