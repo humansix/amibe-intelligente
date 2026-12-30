@@ -76,6 +76,23 @@ pub struct Asking {
     /// yet, so that a birth does not make a peer twice for the same kind of text.
     #[serde(default)]
     pub floods: bool,
+    /// Each neighbour has a score of help: it rises by 1 when the text goes to it or comes from it, and is multiplied
+    /// by `fades` each time it was asked and the text did not go to it. Neighbours are asked best first; one whose
+    /// score falls below `weak` is replaced by a neighbour of the best neighbour.
+    #[serde(default)]
+    pub scored: bool,
+    #[serde(default = "fades")]
+    pub fades: f32,
+    #[serde(default = "weak")]
+    pub weak: f32,
+}
+
+fn fades() -> f32 {
+    ASKING.fades
+}
+
+fn weak() -> f32 {
+    ASKING.weak
 }
 
 /// Set on the practice books.
@@ -99,6 +116,9 @@ pub const ASKING: Asking = Asking {
     hops: 0,
     drawn: false,
     floods: false,
+    scored: false,
+    fades: 0.8,
+    weak: 0.3,
 };
 
 struct Peer {
@@ -116,8 +136,10 @@ struct Peer {
     seen: u64,
     /// How surprised it usually was, by letter, while it read: kept for as long as its bits.
     usuals: VecDeque<(u64, f32)>,
-    /// The peers it asks, if it asks only neighbours, the most lately useful first.
+    /// The peers it asks, if it asks only neighbours, the most lately useful first (or the best scored first).
     neighbours: Vec<usize>,
+    /// The help of each neighbour, if neighbours are scored.
+    helps: Vec<f32>,
 }
 
 impl Peer {
@@ -132,6 +154,7 @@ impl Peer {
             seen: 0,
             usuals: VecDeque::new(),
             neighbours: Vec::new(),
+            helps: Vec::new(),
         }
     }
 
@@ -146,14 +169,49 @@ impl Peer {
             seen: self.seen,
             usuals: self.usuals.clone(),
             neighbours: self.neighbours.clone(),
+            helps: self.helps.clone(),
         }
     }
 
     /// This peer becomes its first neighbour; the last is dropped if there are too many.
     fn befriends(&mut self, peer: usize, most: usize) {
-        self.neighbours.retain(|&n| n != peer);
+        let help = self.forget(peer);
         self.neighbours.insert(0, peer);
+        self.helps.insert(0, help.unwrap_or(0.0) + 1.0);
         self.neighbours.truncate(most);
+        self.helps.truncate(most);
+    }
+
+    /// This peer helped: its help rises by 1, a newcomer taking the place of the least helpful if there are too many.
+    /// Neighbours stay sorted, best first.
+    fn helped_by(&mut self, peer: usize, most: usize) {
+        let help = self.forget(peer).map_or(1.0, |h| h + 1.0);
+        if self.neighbours.len() >= most {
+            self.neighbours.pop();
+            self.helps.pop();
+        }
+        self.neighbours.push(peer);
+        self.helps.push(help);
+        self.sort();
+    }
+
+    /// Drops a neighbour, giving back its help.
+    fn forget(&mut self, peer: usize) -> Option<f32> {
+        let i = self.neighbours.iter().position(|&n| n == peer)?;
+        self.neighbours.remove(i);
+        Some(self.helps.remove(i))
+    }
+
+    fn sort(&mut self) {
+        let mut both: Vec<(usize, f32)> = self
+            .neighbours
+            .iter()
+            .copied()
+            .zip(self.helps.iter().copied())
+            .collect();
+        both.sort_by(|a, b| b.1.total_cmp(&a.1));
+        self.neighbours = both.iter().map(|b| b.0).collect();
+        self.helps = both.iter().map(|b| b.1).collect();
     }
 
     fn keeps(&mut self, at: u64, surprise: f32, room: usize) {
@@ -347,9 +405,59 @@ impl Peers {
         if most == 0 || self.p.drawn || a == b {
             return;
         }
+        let scored = self.p.scored;
         for (x, y) in [(a, b), (b, a)] {
             if let Some(peer) = self.peers.get_mut(x) {
-                peer.befriends(y, most);
+                if scored {
+                    peer.helped_by(y, most);
+                } else {
+                    peer.befriends(y, most);
+                }
+            }
+        }
+    }
+
+    /// With scored neighbours, once a comparison ends: the help of each neighbour of the reading peer that was asked
+    /// fades (the one the text goes to then rises by 1), and one too weak is replaced by a neighbour of the best.
+    fn fades(&mut self) {
+        if !self.p.scored || self.p.neighbours == 0 {
+            return;
+        }
+        let now = self.now;
+        let reading = &mut self.peers[now];
+        for (n, h) in reading.neighbours.iter().zip(reading.helps.iter_mut()) {
+            if self.asked.contains(n) {
+                *h *= self.p.fades;
+            }
+        }
+        reading.sort();
+        let weak: Vec<usize> = reading
+            .neighbours
+            .iter()
+            .zip(&reading.helps)
+            .filter(|(_, h)| **h < self.p.weak)
+            .map(|(n, _)| *n)
+            .collect();
+        for w in weak {
+            let reading = &self.peers[now];
+            let best = reading.neighbours.first().copied().filter(|&b| b != w);
+            let new = best.and_then(|b| {
+                self.peers[b]
+                    .neighbours
+                    .iter()
+                    .copied()
+                    .find(|&n| n != now && n != w && !self.peers[now].neighbours.contains(&n))
+            });
+            if let Some(new) = new {
+                let reading = &mut self.peers[now];
+                let i = reading
+                    .neighbours
+                    .iter()
+                    .position(|&n| n == w)
+                    .expect("a neighbour");
+                reading.neighbours[i] = new;
+                reading.helps[i] = 2.0 * self.p.weak;
+                reading.sort();
             }
         }
     }
@@ -373,9 +481,11 @@ impl Peers {
                 let peer = &mut self.peers[c];
                 if peer.neighbours.len() < most {
                     peer.neighbours.push(born);
+                    peer.helps.push(1.0);
                 } else {
                     let i = ((slot * most as f64) as usize).min(most - 1);
                     peer.neighbours[i] = born;
+                    peer.helps[i] = 1.0;
                 }
             }
             return chosen;
@@ -389,7 +499,11 @@ impl Peers {
                 .filter(|&n| n != born),
         );
         neighbours.truncate(most);
-        self.peers[from].befriends(born, most);
+        if self.p.scored {
+            self.peers[from].helped_by(born, most);
+        } else {
+            self.peers[from].befriends(born, most);
+        }
         neighbours
     }
 
@@ -668,6 +782,7 @@ impl Peers {
                         }
                     } else {
                         self.pending = None;
+                        self.fades();
                         let learns = learns && self.learning;
                         self.decided(mine, usual, best, learns, surprised);
                     }
@@ -835,6 +950,7 @@ impl Peers {
             peer.age = 0;
             let index = self.peers.len();
             peer.neighbours = self.neighbours_at_birth(now, index);
+            peer.helps = vec![1.0; peer.neighbours.len()];
             self.hands(peer);
             return true;
         }
@@ -870,6 +986,7 @@ impl Peers {
                 born.age = 0;
                 let index = self.peers.len();
                 born.neighbours = self.neighbours_at_birth(now, index);
+                born.helps = vec![1.0; born.neighbours.len()];
                 if p.delay > 0 {
                     // Moved to a machine of its own.
                     self.moved += 4 * born.reader.holds() as u64;
@@ -1322,6 +1439,35 @@ mod tests {
                     "drawn {drawn}: {i} {hood:?}"
                 );
                 assert!(hood.iter().all(|&n| n < peers.peers().0));
+            }
+        }
+    }
+
+    #[test]
+    fn scored_neighbours_stay_few_sorted_by_help_and_never_the_peer_itself() {
+        for (hops, floods) in [(0, false), (2, true)] {
+            let p = Asking {
+                scored: true,
+                ..near(hops, floods, false)
+            };
+            let mut peers = Peers::new(p, counts());
+            for text in kinds().iter().chain(kinds().iter()) {
+                read(&mut peers, text, true);
+            }
+            assert!(peers.peers().0 >= 3);
+            for (i, peer) in peers.peers.iter().enumerate() {
+                assert_eq!(peer.neighbours.len(), peer.helps.len());
+                assert!(
+                    peer.neighbours.len() <= 2 && !peer.neighbours.contains(&i),
+                    "{i} {:?}",
+                    peer.neighbours
+                );
+                assert!(
+                    peer.helps.windows(2).all(|w| w[0] >= w[1]),
+                    "{:?}",
+                    peer.helps
+                );
+                assert!(peer.helps.iter().all(|&h| h > 0.0));
             }
         }
     }

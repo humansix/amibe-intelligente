@@ -147,12 +147,53 @@ enum Row {
     Told,
 }
 
+/// Which experiment: 39 (neighbours, hops, all before a birth) or 40 (neighbours scored by their help).
+fn experiment() -> u32 {
+    std::env::args()
+        .nth(3)
+        .map_or(39, |e| e.parse().expect("39 or 40"))
+}
+
 fn rows() -> Vec<Row> {
     let near = Asking {
         neighbours: NEIGHBOURS,
         ..SETTINGS
     };
     let hops = |h: usize| Asking { hops: h, ..near };
+    if experiment() == 40 {
+        let env =
+            |name: &str, or: f32| std::env::var(name).map_or(or, |v| v.parse().expect("a number"));
+        let scored = |a: Asking| Asking {
+            scored: true,
+            fades: env("FADES", ASKING.fades),
+            weak: env("WEAK", ASKING.weak),
+            ..a
+        };
+        let floods = |a: Asking| Asking { floods: true, ..a };
+        return vec![
+            Row::Peers("all", SETTINGS),
+            Row::Peers("neighbours", near),
+            Row::Peers("scored neighbours", scored(near)),
+            Row::Peers("neighbours, all before a birth", floods(near)),
+            Row::Peers(
+                "scored neighbours, all before a birth",
+                scored(floods(near)),
+            ),
+            Row::Peers("neighbours, 2 hops, all before a birth", floods(hops(2))),
+            Row::Peers(
+                "scored neighbours, 2 hops, all before a birth",
+                scored(floods(hops(2))),
+            ),
+            Row::Peers(
+                "drawn neighbours, 2 hops, all before a birth",
+                Asking {
+                    drawn: true,
+                    ..floods(hops(2))
+                },
+            ),
+            Row::Told,
+        ];
+    }
     vec![
         Row::Peers("all", SETTINGS),
         Row::Peers("neighbours", near),
@@ -445,9 +486,15 @@ fn write(set: &str, seconds: f64, results: &[Value], done: bool) -> String {
         "neighbours": NEIGHBOURS, "habit": HABIT, "done": done, "results": results});
     let page = include_str!("page.html").replace("/* data */ null", &data.to_string());
     let path = if set == "official" {
-        "target/neighbours.html".to_string()
+        format!(
+            "target/neighbours{}.html",
+            if experiment() == 40 { "-40" } else { "" }
+        )
     } else {
-        format!("target/neighbours-{set}.html")
+        format!(
+            "target/neighbours-{set}{}.html",
+            if experiment() == 40 { "-40" } else { "" }
+        )
     };
     std::fs::write(&path, page).expect("the page");
     path

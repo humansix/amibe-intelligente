@@ -4518,3 +4518,98 @@ DRY=1 cargo run --release --example neighbours -- target/texts official   # only
 ```
 
 `KINDS=8,16` and `SEEDS=1` shorten the run. At 32 kinds, the peers of the 8 rows held 19.5 to 23.4 GB at once (the told row not counted).
+
+## 40. Do neighbours scored by their help find the right peer better?
+
+*Predictions written on 31 December 2026, before the official books were read for this experiment.*
+
+### Question
+
+In experiment 39, a peer's neighbours were simply the last peers it handed the text to or took it from. A neighbour that was asked again and again for nothing stayed, until a newer one pushed it out, and learned neighbours read no better than neighbours drawn at random. People keep asking the friends who helped, and stop asking those who never do. Can peers do the same: give each neighbour a score of help, ask the best first, and replace a neighbour that keeps being asked for nothing?
+
+### Setup
+
+Everything is as in experiment 39 (`examples/neighbours`, run with `40` as third argument): the same 8 practice and 8 official books in ciphers, the same courses and seeds, the same settings of births and comparisons, 3 neighbours, up to twice as many peers as kinds.
+
+**Scored neighbours** (`scored`, `fades`, `weak` in `Asking`). Each neighbour has a help:
+- it starts at 1 when the neighbour is first met (at birth, or when the text goes to it or comes from it);
+- it rises by 1 each time the text goes to it or comes from it;
+- each time it is asked by the reading peer, its help is multiplied by 0.8 (`fades`), once the comparison ends (before the text is handed over, so a neighbour that takes the text ends with 0.8 times its help plus 1);
+- neighbours are kept best first, and a newcomer takes the place of the least helpful;
+- a neighbour whose help falls below 0.3 (`weak`) is replaced by the first neighbour of the best neighbour that is not already one, with a help of 0.6.
+
+Hops ask the neighbours of those asked in this order too. Only the neighbours of the reading peer have their help faded: peers reached by hops are not neighbours.
+
+**Rows**, each scored against the same row without scores:
+- all (as in experiment 39);
+- neighbours, and scored neighbours;
+- neighbours with all before a birth, and scored;
+- neighbours with 2 hops and all before a birth, and scored;
+- drawn neighbours with 2 hops and all before a birth (as in experiment 39);
+- told (as in experiment 39).
+
+| Given | Learned |
+|---|---|
+| How help rises and fades, when a neighbour is replaced, and by whom | Each neighbour's help; who the neighbours are; what each peer reads |
+
+**Where the numbers come from:**
+- **Settings, chosen on practice.** The 8 practice books of experiment 39, 3 seeds. Three settings were tried: fading by 0.6 and replacing below 0.3; fading by 0.8 and replacing below 0.3; fading by 0.6 and replacing below 0.1. Fading by 0.8 read best in most rows and was kept. Nothing else was tuned for this experiment.
+- **Predictions.** Then the predictions below were written from the run on practice with these settings.
+- **Official books.** The 8 official books of experiment 39, with the same 3 seeds:
+  - they were read in experiment 39 by the rows without scores, with these same courses: those rows must read exactly as they did then;
+  - no row with scores has read them.
+- **Draws.** Nothing new is drawn: the ciphers, the courses and the drawn neighbours are those of experiment 39.
+
+**On practice** (`cargo run --release --example neighbours -- target/texts practice 40`, 749 s on 18 cores):
+
+**At random.** Bits per letter, mean over 3 seeds; more than all: mean, then lowest and highest of the 3 seeds; peers asked per comparison, mean.
+
+| Peers ask | 8 kinds: bits | more than all | asked | 16 kinds: bits | more than all | asked | 32 kinds: bits | more than all | asked |
+|---|---|---|---|---|---|---|---|---|---|
+| all | 3.109 |  | 5.7 | 3.146 |  | 16.3 | 3.153 |  | 35.8 |
+| neighbours | 3.171 | +0.062 (+0.006 to +0.112) | 3.0 | 3.325 | +0.180 (+0.157 to +0.209) | 3.0 | 3.529 | +0.376 (+0.327 to +0.463) | 3.0 |
+| scored neighbours | 3.159 | +0.049 (+0.031 to +0.076) | 3.0 | 3.414 | +0.269 (+0.130 to +0.479) | 3.0 | 3.535 | +0.382 (+0.351 to +0.430) | 3.0 |
+| neighbours, all before a birth | 3.153 | +0.043 (+0.006 to +0.112) | 3.1 | 3.304 | +0.158 (+0.126 to +0.196) | 3.9 | 3.410 | +0.256 (+0.231 to +0.271) | 5.9 |
+| scored neighbours, all before a birth | 3.126 | +0.017 (+0.002 to +0.040) | 3.1 | 3.262 | +0.116 (+0.079 to +0.180) | 3.5 | 3.379 | +0.226 (+0.206 to +0.244) | 6.3 |
+| neighbours, 2 hops, all before a birth | 3.128 | +0.019 (+0.006 to +0.043) | 4.8 | 3.222 | +0.076 (+0.062 to +0.099) | 7.4 | 3.300 | +0.147 (+0.096 to +0.184) | 12.5 |
+| scored neighbours, 2 hops, all before a birth | 3.124 | +0.014 (+0.000 to +0.040) | 4.3 | 3.221 | +0.075 (+0.055 to +0.085) | 6.6 | 3.284 | +0.130 (+0.062 to +0.183) | 12.0 |
+| drawn neighbours, 2 hops, all before a birth | 3.110 | +0.001 (+0.000 to +0.002) | 5.3 | 3.183 | +0.037 (+0.003 to +0.086) | 10.8 | 3.288 | +0.135 (+0.090 to +0.168) | 16.3 |
+| told | 2.848 | −0.262 (−0.265 to −0.256) |  | 2.847 | −0.299 (−0.338 to −0.241) |  | 2.847 | −0.306 (−0.311 to −0.302) |  |
+
+**With habits.** Bits per letter, mean over 3 seeds; more than all: mean, then lowest and highest of the 3 seeds; peers asked per comparison, mean.
+
+| Peers ask | 8 kinds: bits | more than all | asked | 16 kinds: bits | more than all | asked | 32 kinds: bits | more than all | asked |
+|---|---|---|---|---|---|---|---|---|---|
+| all | 3.053 |  | 4.1 | 3.040 |  | 13.2 | 3.038 |  | 32.7 |
+| neighbours | 3.087 | +0.034 (+0.000 to +0.103) | 3.0 | 3.167 | +0.127 (+0.074 to +0.159) | 3.0 | 3.445 | +0.407 (+0.376 to +0.457) | 3.0 |
+| scored neighbours | 3.048 | −0.005 (−0.016 to +0.000) | 3.0 | 3.159 | +0.119 (+0.074 to +0.159) | 3.0 | 3.384 | +0.346 (+0.301 to +0.388) | 3.0 |
+| neighbours, all before a birth | 3.052 | −0.002 (−0.005 to +0.000) | 3.0 | 3.100 | +0.060 (+0.015 to +0.103) | 3.8 | 3.239 | +0.202 (+0.123 to +0.263) | 5.3 |
+| scored neighbours, all before a birth | 3.051 | −0.002 (−0.006 to +0.000) | 3.0 | 3.079 | +0.039 (+0.020 to +0.076) | 3.5 | 3.178 | +0.141 (+0.081 to +0.171) | 5.7 |
+| neighbours, 2 hops, all before a birth | 3.052 | −0.002 (−0.005 to +0.000) | 3.9 | 3.076 | +0.036 (+0.015 to +0.062) | 7.1 | 3.137 | +0.099 (+0.089 to +0.116) | 9.8 |
+| scored neighbours, 2 hops, all before a birth | 3.051 | −0.002 (−0.006 to +0.000) | 3.6 | 3.068 | +0.028 (+0.002 to +0.061) | 6.4 | 3.104 | +0.067 (+0.030 to +0.111) | 10.8 |
+| drawn neighbours, 2 hops, all before a birth | 3.053 | +0.000 (+0.000 to +0.000) | 3.9 | 3.075 | +0.035 (+0.013 to +0.048) | 9.7 | 3.136 | +0.099 (+0.072 to +0.130) | 16.5 |
+| told | 2.810 | −0.243 (−0.244 to −0.242) |  | 2.766 | −0.274 (−0.280 to −0.269) |  | 2.759 | −0.279 (−0.282 to −0.276) |  |
+
+With scores against without, by seed (1, 2, 3), bits per letter (negative: scores read better):
+- **All before a birth, 32 kinds**: −0.043, +0.014, −0.062 at random; −0.093, −0.042, −0.049 with habits.
+- **2 hops and all before a birth, 32 kinds**: +0.023, −0.034, −0.038 at random; −0.056, −0.062, +0.022 with habits.
+- **Neighbours alone** swing most: from −0.156 to +0.270 between seeds.
+
+Rows without scores read exactly as in experiment 39 on practice.
+
+### Predictions
+
+**Checks, not predictions:**
+- Rows without scores read exactly as in experiment 39 on the official books, with the same peers and the same messages: the code they run did not change.
+- No letter is read twice; no peer is asked twice; with all before a birth, no peer is born before every peer was asked (asserts in the code).
+- Each peer's neighbours stay 3 at most, never the peer itself, sorted by help (a test).
+
+**Predictions**, on the 8 official books, each a mean over the 3 seeds. A prediction holds only if it holds in every case it names. Ratios are of the printed means.
+1. **Scores help peers that ask all before a birth.** At 32 kinds, scored neighbours with all before a birth read better than the same row without scores, at random and with habits.
+2. **Scores do not harm word of mouth.** At 32 kinds, scored neighbours with 2 hops and all before a birth read at most 0.02 bit per letter worse than the same row without scores, at random and with habits.
+3. **Scores help more when kinds have habits.** At 32 kinds, in both rows with all before a birth, the gain from scores (bits without minus bits with) is larger with habits than at random.
+4. **Scores do not change the cost much.** At 32 kinds, in both rows with all before a birth, scored neighbours ask 0.8 to 1.25 times as many peers per comparison as the same row without scores, at random and with habits.
+5. **Scored neighbours read about as well as drawn ones, and ask fewer.** At 16 and 32 kinds, with 2 hops and all before a birth, scored and drawn neighbours read within 0.05 bit per letter of each other, and scored neighbours ask at most 0.85 times as many peers per comparison, at random and with habits.
+6. **Still not as good as asking all.** At 32 kinds, the best scored row reads at least 0.03 bit per letter worse than asking all, at random and with habits.
+
+Neighbours alone, scored or not, are reported but not predicted: on practice they swung too much between seeds.
