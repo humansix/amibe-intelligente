@@ -4253,11 +4253,11 @@ Counts of 5 over the body read as counts of 5 alone, to 3 decimals in each book:
 
 ### Results
 
-**The run.** The 8 official books, read in 52 s on 18 cores: 177,605 to 911,409 letters each without spaces, 3.80 to 4.62 letters a word. Every row is on `target/words.html`.
+**The run.** The 8 official books, read in 51 s on 18 cores: 177,605 to 911,409 letters each without spaces, 3.80 to 4.62 letters a word. Every row is on `target/words.html`.
 
 Ranges over the 8 books:
 
-| Reader | F1 by surprise | Random, same rate | Chunks that are a word | Random | F1 by how unsure | Real words, 1,000 cells | Random chunks | One letter later | Alone, bits |
+| Reader | F1 by surprise | Random, same rate | Chunks that are a word | Random | F1 by how unsure | Real words, 1,000 cells | Real words, random chunks | Real words, one letter later | Alone, bits |
 |---|---|---|---|---|---|---|---|---|---|
 | Body | 0.567 to 0.605 | 0.203 to 0.232 | 0.245 to 0.317 | 0.023 to 0.030 | 0.490 to 0.546 | 0.37 to 0.45 | 0.12 to 0.17 | 0.04 to 0.07 | 2.519 to 2.968 |
 | Counts of 5 | 0.586 to 0.618 | 0.205 to 0.239 | 0.261 to 0.324 | 0.023 to 0.030 | 0.634 to 0.707 | 0.38 to 0.44 | 0.12 to 0.17 | 0.06 to 0.08 | 2.287 to 2.762 |
@@ -4273,7 +4273,7 @@ The cells met most, by surprise over counts of 5, in a French book and an Englis
 - `de et le re ma la vous que qu je un les co il en prudence se pas ce vo`
 - `the in and he th you his re at be of was to is for ing ed with it an`
 
-Prudence and Innocent are names in 13456.
+`prudence` is a name in 13456.
 
 **The three checks hold**: positions are tested; told cells are all real words; counts of 5 over the body read as counts of 5 alone, to 3 decimals.
 
@@ -4286,24 +4286,24 @@ Prudence and Innocent are names in 13456.
    - Over counts of 5, the stage reads 0.022 to 0.078 bit per letter fewer than counts alone. In the longest book (14287) it is 0.022, under the 0.025 predicted; in the second longest (5097), 0.033. Why the gain is smallest there was not looked into. A possible reason, not measured: in a long book, counts alone have seen more.
    - Over the body, it reads 0.129 to 0.155 fewer than the body alone, and 0.028 to 0.101 worse than counts of 5 over the body.
 6. **Holds.** With cuts one letter later, the stage reads worse than alone: +0.062 to +0.089 over the body, +0.176 to +0.230 over counts of 5. On random chunks it reads worse too.
-7. **Holds.** Without the cell before, the stage reads 0.075 to 0.144 bit per letter worse over the body, and 0.061 to 0.132 worse over counts of 5.
-8. **Holds.** Told where words begin, the stage reads 0.492 to 0.528 fewer than by surprise over the body, 0.359 to 0.396 over counts of 5.
+7. **Holds.** Without the cell before, the stage reads 0.075 to 0.144 bit per letter worse over the body, and 0.061 to 0.133 worse over counts of 5.
+8. **Holds.** Told where words begin, the stage reads 0.492 to 0.528 fewer than by surprise over the body, 0.359 to 0.395 over counts of 5.
 9. **Holds.** Counts of 8 read 0.097 to 0.126 worse than counts of 5.
 
-**Under the first wording** (the first commit of this experiment), scored on the numbers of the fixed code, all 9 predictions would have held. Its prediction 5 allowed counts of 5 to gain from 0.015. Its "whole words" (at least 0.18) is read as the share it described. The first code, with codes that met and a letter wasted, was not run on the official books.
+**Under the first wording** (the first commit of this experiment), scored on the numbers of the fixed code, all 9 predictions would have held. Its prediction 5 allowed counts of 5 to gain from 0.015. Its "whole words" (at least 0.18) is read as the share it described. Its prediction 8 is scored on the told row known at once; told one letter late, as it was worded, was not run. The first code, with codes that met and a letter wasted, was not run on the official books.
 
 **What it shows**:
-- **Its own surprise tells a reader where words begin.** With no spaces, cutting where surprise rises puts 6 to 7 cuts in 10 at a word start (precision 0.61 to 0.69), and finds a little over half of all word starts (recall 0.53 to 0.58). That is 2.6 to 2.9 times the F1 of random cuts. A quarter to a third of the chunks are exactly a word, against 3 in 100 by chance.
-- **Many of the chunks met most are words.** About 4 in 10 of the 1,000 cells met most are real words (0.37 to 0.45), against 0.12 to 0.17 for random chunks and 0.04 to 0.08 for cuts one letter later. The first ones are small words of each language (`de et le`, `the in and`), with pieces of words (`re`, `th`, `ing`) and names of each book.
-- **Counting chunks helps reading, a little.** Over counts of 5, a stage that counts what follows each chunk read 0.02 to 0.08 bit per letter better. Counting longer contexts of letters did not do this (counts of 8 read 0.1 worse). Placement matters: with the same number of cuts, one letter later, the same stage read 0.18 to 0.23 worse than counts alone.
-- **Most of that gain is the word before.** Without the cell before, the stage over counts of 5 read from 0.017 better to 0.11 worse than counts alone, depending on the book. With it, it read better in every book. Knowing which chunk came before is the first thing here that looks above letters.
-- **Far from what words could give.** Told where words begin, the same stage read 0.36 to 0.40 bit per letter better than with its own cuts. Its cuts miss 42 to 47 in 100 word starts, and 31 to 39 in 100 of its cuts are not at one.
-- **How unsure is a better signal for counts.** Cut by how unsure counts of 5 were, the cuts were better (F1 0.63 to 0.71), and the stage read within 0.022 bit per letter of the stage cut by surprise: better in 3 books, worse in 5. For the body, surprise is the better signal.
+- **Its own surprise tells a reader where words begin.** With no spaces, cutting where surprise rises puts 6 to 7 cuts in 10 at a word start (precision 0.61 to 0.69), and finds a little over half of all word starts (recall 0.53 to 0.58). That is 2.6 to 2.9 times the F1 of random cuts. A quarter to a third of the chunks are exactly a word, against 2 to 3 in 100 by chance.
+- **Many of the chunks met most are words.** About 4 in 10 of the 1,000 cells met most are real words (0.37 to 0.45), against 0.12 to 0.17 for random chunks and 0.04 to 0.08 for cuts one letter later. The first ones are small words of each language (`de et le`, `the in and`), with pieces of words (`re`, `th`, `ing`) and, in 4 of the 8 books, names (`pencroff`, `prudence`, `phoenix`).
+- **Counting chunks helps reading, a little.** Over counts of 5, a stage that counts what follows each chunk read 0.02 to 0.08 bit per letter better. Counts of 8 did not do this (0.10 to 0.13 worse); other orders and discounts were tried only on practice, at most 0.018 better than counts of 5. Placement matters: with the same number of cuts, one letter later, the same stage read 0.18 to 0.23 worse than counts alone.
+- **Most of that gain is the chunk before.** Without the cell before, the stage over counts of 5 read from 0.017 better to 0.11 worse than counts alone, depending on the book. With it, it read better in every book. Knowing which chunk came before may be the first thing here that looks above letters; it is also a longer context of letters aligned on cuts, and contexts of letters of other lengths, aligned otherwise, were not tried.
+- **Far from what words could give.** Told where words begin, the same stage over counts of 5 read 0.36 to 0.40 bit per letter better than with its own cuts. The cuts of counts of 5 miss 42 to 44 in 100 word starts, and 32 to 39 in 100 of them are not at one.
+- **How unsure cuts counts better, but does not read better.** Cut by how unsure counts of 5 were, the cuts were better (F1 0.63 to 0.71), and the stage read within 0.022 bit per letter of the stage cut by surprise: better in 3 books, worse in 5. For the body, surprise is the better signal.
 
 **What does not go as hoped**:
-- **Over the body, the stage shows counts, not words.** It read 0.13 to 0.16 bit per letter better than the body alone, but counts of 5 laid over the body with no chunks read 0.18 to 0.23 better. The way the stage mixes its counts over the reader of letters leaves the reader little weight where the counts have seen much: over the body, it mostly replaces the body.
-- **Prediction 5 was set too close for long books**: in the longest book, the gain over counts of 5 was 0.022.
-- **Random chunks, and any chunks in the wrong place, make reading worse**: the stage trusts any context met often.
+- **Over the body, the stage shows counts, not words.** It read 0.13 to 0.16 bit per letter better than the body alone, but counts of 5 laid over the body with no chunks read 0.18 to 0.23 better. The way the stage mixes its counts over the reader of letters leaves the reader little weight where the counts have seen much, so over the body it most likely replaces the body. Told where words begin, the stage over the body and over counts of 5 read within 0.005 to 0.019 bit of each other, against 0.18 to 0.23 apart alone; cut by surprise they stay 0.10 to 0.13 apart, perhaps as their cuts differ (not measured).
+- **Prediction 5 was set too close for the longest book** (14287): the gain over counts of 5 was 0.022.
+- **Random chunks, and chunks one letter later, make reading worse**, probably because the stage trusts any context met often (not measured).
 
 ### What this does not show
 
@@ -4311,12 +4311,13 @@ Prudence and Innocent are names in 13456.
 - **A stage of words that reads words.** The second stage still expects letters. It counts chunks and the chunk before, but not sequences of words, and it does not cut better with what it learned: cuts come only from the reader of letters.
 - **Peers.** One reader per book; no SPIN peers were used, and no change of language or theme.
 - **Speech.** The text is written text without spaces, not sounds.
-- **Why the gain shrinks in the longest books**, or whether it would vanish in longer ones.
+- **Why the gain is smallest in the two longest books**, both by Jules Verne: length is mixed with author and kind. Nor whether it would vanish in longer ones.
+- **That no plain count of letters does as well** on the official books: only counts of 8 were run there.
 - **That the mixing is the right one.** Other ways to weigh the stage against the reader of letters were not tried.
 
 ### Run it again
 
-About a minute once the books are downloaded (52 s here). `target/words.html` shows every row; `practice` instead of `official` runs the practice books in about 16 s and writes `target/words-practice.html`.
+About a minute once the books are downloaded (51 s here). `target/words.html` shows every row; `practice` instead of `official` runs the practice books in about 16 s and writes `target/words-practice.html`.
 
 ```sh
 python3 examples/reading/texts.py

@@ -148,13 +148,13 @@ It is not an assistant: it babbles in the language of the reading peer. A short 
 
 ## From letters to words (experiment 38)
 
-Not peers yet: one reader at a time. A reader of letters reads a book with its spaces and signs removed, and cuts it where its own surprise rises by more than 2 bits. A second stage (`Words`, settings in `WORDING`) keeps a **cell** for each chunk met twice. It counts what follows the letters of each chunk, alone and after the cell before, and corrects the reader's odds with these counts.
+Not peers yet: one reader at a time. A reader of letters reads a book with its spaces and signs removed, and cuts it where its own surprise rises by more than 2 bits and does not rise again at the next letter. A second stage (`Words`, settings in `WORDING`) keeps a **cell** for each chunk met at least twice. It counts what follows the letters of each chunk, alone and after the cell before, and corrects the reader's odds with these counts.
 
 ```mermaid
 flowchart LR
     T(["Text without spaces"]) --> L["Reader of letters<br/>its surprise at each letter"]
     L -- "surprise rises by more than 2 bits:<br/>a chunk begins" --> C["Chunks"]
-    C -- "met twice" --> K["Cells"]
+    C -- "met at least twice" --> K["Cells"]
     K -- "the cell before,<br/>the letters of the chunk begun" --> W["Second stage<br/>counts what came next"]
     L -- "its odds" --> W
     W --> O(["Odds of the next letter"])
@@ -164,7 +164,7 @@ On 8 books:
 - **Its cuts find where words begin.** F1 0.57 to 0.62, about 2.6 to 2.9 times random cuts; a quarter to a third of chunks are exactly a word.
 - **The cells met most are often words.** About 4 in 10 of the 1,000 cells met most are real words: `de et le … vous que`, `the in and … you his`.
 - **The second stage reads a little better.** Over counts of 5, it reads 0.02 to 0.08 bit per letter better, and most of the gain comes from knowing the cell before. Over the body, the gain shows counts on top of it, not words.
-- **Far from words told.** Told where words begin, it would read 0.36 to 0.40 better.
+- **Far from words told.** Told where words begin, it would read 0.36 to 0.40 bit per letter better than with its own cuts, over counts of 5.
 
 Details: [experiment 38](experiments.md#38-can-a-reader-find-words-by-its-own-surprise-in-a-text-without-spaces-and-read-better-with-them).
 
