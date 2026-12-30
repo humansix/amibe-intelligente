@@ -4099,16 +4099,16 @@ The letters before another peer reads are those of body peers, in book 2.
 
 **Both checks hold:**
 - With no delay, the three rows of experiment 33 lose exactly what they lost there, in each of the 16 pairs.
-- On TCP, all 32 rows of each course give the same numbers as on the queue, bit for bit.
+- On TCP, the 8 rows of each course (128 courses) give the same numbers as on the queue, bit for bit.
 
 **Five predictions hold, three fail.**
 
 1. **Fails.** Where only the theme changes, body peers and counts peers as before, and pausing, keep 1 peer at every delay with the numbers of no delay. Body peers sending recent letters do too. Counts peers sending recent letters do not: they made a second peer in 3 of the 4 pairs with no delay, and in 2 of them at delays of 30 and 300. Their loss on book 1 stayed within 0.07 of before, and they read book 1 back up to 0.09 farther from the told counts.
 2. **Holds.** At a delay of 30, body peers lose 0.004 to 0.012 more than with no delay, and counts peers 0.010 to 0.022 more.
-3. **Fails in one pair.** At a delay of 300, counts peers lose 0.146 to 0.212 more, inside 0.10 to 0.30. Body peers lose 0.017 to 0.097 more: in one pair, 0.017, under the 0.04 predicted. That pair is French adventure, then English adventure, the fourth; with no delay its body peers lost 0.066, the most of the 12, so the delay had less to add.
+3. **Fails in two pairs.** At a delay of 300, counts peers lose 0.146 to 0.212 more, inside 0.10 to 0.30. Body peers lose 0.017 to 0.097 more: in two pairs, under the 0.04 predicted. These are the fourth pair of French adventure, then English adventure (+0.018; with no delay its body peers lost 0.066, the most of the 12), and the fourth of English children, then French adventure (+0.017). Why these two was not looked into.
 4. **Holds.** Up to a delay of 300, the first counts peer forgets within 0.006 of what it forgets with no delay, and the first body peer forgets at most 0.008.
 5. **Holds.** At a delay of 3,000, the first body peer forgets 0.334 to 0.409, and body peers lose 0.699 to 1.056.
-6. **Fails by ties.** Body peers sending recent letters never lose more than body peers. They lose less in 11 of the 12 pairs with no delay and at 30, and in 9 of 12 at 300; in the rest, they lose the same to 3 decimals, most likely as their questions were the same (not looked into). Counts peers sending recent letters lose within 0.006 of counts peers. "Less in each pair" was too strong.
+6. **Fails by ties.** Up to a delay of 300, body peers sending recent letters never lose more than body peers. They lose less in 11 of the 12 pairs with no delay and at 30, and in 9 of 12 at 300; in the rest, they lose the same to 3 decimals, most likely as their questions were the same (not looked into). Counts peers sending recent letters lose within 0.006 of counts peers. "Less in each pair" was too strong.
 7. **Holds.** The first peer of body peers that pause forgets within 0.02 of what it forgets with no delay, at every delay from 30 to 10,000. At 300, body peers that pause read book 1 back farther than body peers in 11 of the 12 pairs.
 8. **Holds.** Up to a delay of 300:
    - body peers send at most 0.063 message per letter during book 2, and at most 0.51 byte per letter on the wire;
@@ -4116,23 +4116,23 @@ The letters before another peer reads are those of body peers, in book 2.
 
 **Under the first wording** (the first commit of this experiment), 4 of the 9 predictions would have held (1, 2, 4 and 8) and 5 failed:
 - 3 for the same reason as prediction 1 now;
-- 5 in the same pair as prediction 3 now (0.017 for at least 0.03);
+- 5 in one of the two pairs of prediction 3 now (+0.017, for at least 0.03);
 - 6, as counts peers lost 0.029 to 3.119 at 3,000, not always more than 1.0;
 - 7, by the same ties, and since its counts half named no delay (at 3,000 and 10,000 counts peers sending recent letters lost up to 3.3 more);
 - 9, as body peers sent up to 0.063 message per letter, for at most 0.05.
 
 **What it shows**:
 - **A short delay costs little.** At 30 letters (about 0.4 ms of this body's reading), peers find which of them should read as with no delay. They lose at most 0.012 more for the body and 0.022 more for counts.
-- **Under about 300 letters, what is lost is time, not memory.** A delay holds the text with the wrong peer: the text reaches the new peer a delay later, then comes back to the first a delay or two later. With the part kept apart only 20,000 letters long, those letters show in "lost". The first peer alone forgets nothing more up to 300 (at most 0.008).
+- **Up to 300 letters, the first peer keeps its memory.** It forgets nothing more than with no delay (at most 0.008). What is lost then most likely comes from the time the text spends with the wrong peer. The text reaches the new peer a delay later, and comes back to the first at least three delays later (a comparison, then a hand-over). In book 1 back, at 300, the first peer had the text again 1 to 11 delays later than with no delay, 5 in 7 of the 12 pairs. With the part kept apart only 20,000 letters long, those letters would show in "lost".
 - **At 3,000 letters, the body forgets.** While the text is on its way, the old reader goes on learning the new language: the first body peer forgets 0.33 to 0.41, then 0.98 to 1.17 at 10,000. Counts barely forget anyway. At 3,000 and 10,000, where the text never left the first counts peer, or was back with it by the end of book 2, they lost only 0.03 to 0.08. Where book 2 ended with the newborn reading, they lost 1.6 to 4.3: most likely the copy asked on the part kept apart had to find the first peer again, two delays or more.
-- **Pausing protects memory but not reading.** Body peers that pause keep the first peer as it was. But they read book 1 back worse, since the reader learns nothing while it waits, and at 3,000 and more lose about as much as without pausing.
-- **Recent letters help the body**, even with no delay: body peers lose 0.014 to 0.027 instead of 0.017 to 0.066, close to peers that all taste every letter (0.015 to 0.026), with 30 times fewer messages. It did not help counts, and on the books of one language made them split.
-- **The messages fit on a wire, cheaply.** Up to a delay of 300, body peers sent under one byte per letter as notes, and peers that all taste about 38. The bodies copied to new machines were 42 to 51 MB each, the costliest part by far, and counted apart.
+- **Pausing protects memory but not reading.** Body peers that pause keep the first peer as it was. But they read book 1 back worse, most likely as the reader learns nothing while it waits, and at 3,000 and more lose about as much as without pausing.
+- **Recent letters help the body**, even with no delay: body peers lose 0.014 to 0.027 instead of 0.017 to 0.066, close to peers that all taste every letter (0.015 to 0.026), with 23 to 54 times fewer messages. It did not help counts, and on the books of one language made them split.
+- **The messages fit on a wire, cheaply.** Up to a delay of 300, body peers sent under one byte per letter as notes, and peers that all taste about 38. The bodies copied to new machines were 42 to 53 MB each, the costliest part by far, and counted apart.
 
 **What does not go as hoped**:
-- **"Recent" splits counts on one language.** On books of one language, counts peers that send recent letters asked on short windows and found a newcomer better on them.
-- **Prediction 3 was set too close to practice for the body**, in one pair where peers were slow to give book 1 back even with no delay.
-- **The text goes back and forth with every peer tasting, at long delays.** At 3,000 and 10,000 letters, body peers that all taste changed reader several times in a book (counted by the review on practice, not here). Their decisions rest on windows two or three delays old, with no wait after a hand-over.
+- **"Recent" makes peers that are not needed.** On books of one language, counts peers that send recent letters made a second peer in 3 of the 4 pairs, most likely as they asked on short windows and found a newcomer better on them. Body peers sending recent letters also made a third peer during book 1 in two pairs of English children, then French adventure, at every delay.
+- **Prediction 3 was set too close to practice for the body**: in two pairs, a delay of 300 added under 0.02.
+- **The text goes back and forth with every peer tasting, at long delays.** At 3,000 and 10,000 letters, body peers that all taste changed reader several times in a book: 3 to 9 times in book 1 back at 3,000, and 3 to 11 times in book 2 at 10,000. Their decisions rest on windows two or three delays old, with no wait after a hand-over.
 
 ### What this does not show
 

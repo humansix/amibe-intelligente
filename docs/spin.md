@@ -111,13 +111,13 @@ sequenceDiagram
 
 - **One thing at a time**: while a comparison or a hand-over is on its way, peers do not compare again.
 - **Surprise counts once a whole window of it is known**, and is compared with how surprised the reading peer usually was when it read those letters.
-- **A copy is born on a machine of its own**: its body (42 to 51 MB here) is counted as moved, not sent on the wire.
+- **A copy is born on a machine of its own**: its body (42 to 53 MB here) is counted as moved, not sent on the wire.
 - **Two wires**: a queue in memory, and the same through TCP on one machine, each note read back and checked. The two give the same numbers, bit for bit.
 - **What it gave**, on 12 pairs where the language changes:
   - at 30 letters (about 0.4 ms of reading), peers lose at most 0.022 bit more than with no delay;
-  - up to 300, the first peer forgets nothing more; what is lost is the time the text spends with the wrong peer;
+  - up to 300, the first peer forgets nothing more; what is lost most likely comes from the time the text spends with the wrong peer;
   - at 3,000, the first body peer forgets 0.33 to 0.41 bit while the text is on its way.
-- **Body peers send under one byte per letter on the wire** up to 300. Sending only the letters since the reader was surprised ("recent") helps the body even with no delay, but splits counts on one language.
+- **Body peers send under one byte per letter on the wire** up to 300. Sending only the letters since the reader was surprised ("recent") helps the body even with no delay, but made peers that were not needed: counts on one language, and a third body peer in two pairs.
 
 Details: [experiment 37](experiments.md#37-do-peers-still-find-which-of-them-should-read-when-their-messages-take-time).
 
