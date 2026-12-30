@@ -60,6 +60,22 @@ pub struct Asking {
     /// be of another kind of text.
     #[serde(default)]
     pub recent: bool,
+    /// If not 0, a peer that compares sends its letters only to this many neighbours, not to all: those that took
+    /// the text from it or gave it to it last, and, at birth, the peer that was reading and its first neighbours.
+    #[serde(default)]
+    pub neighbours: usize,
+    /// When no peer asked does better, the letters go on to the neighbours of those asked last that were not asked
+    /// yet, up to this many times: word of mouth.
+    #[serde(default)]
+    pub hops: usize,
+    /// Neighbours are drawn at random at birth, not by who helped: a control. Each peer drawn takes the newborn in place
+    /// of one of its own neighbours, drawn too.
+    #[serde(default)]
+    pub drawn: bool,
+    /// Before a new peer is born, when the neighbours asked did no better, the letters go to every peer not asked
+    /// yet, so that a birth does not make a peer twice for the same kind of text.
+    #[serde(default)]
+    pub floods: bool,
 }
 
 /// Set on the practice books.
@@ -79,6 +95,10 @@ pub const ASKING: Asking = Asking {
     delay: 0,
     pauses: false,
     recent: false,
+    neighbours: 0,
+    hops: 0,
+    drawn: false,
+    floods: false,
 };
 
 struct Peer {
@@ -96,6 +116,8 @@ struct Peer {
     seen: u64,
     /// How surprised it usually was, by letter, while it read: kept for as long as its bits.
     usuals: VecDeque<(u64, f32)>,
+    /// The peers it asks, if it asks only neighbours, the most lately useful first.
+    neighbours: Vec<usize>,
 }
 
 impl Peer {
@@ -109,6 +131,7 @@ impl Peer {
             bits: VecDeque::new(),
             seen: 0,
             usuals: VecDeque::new(),
+            neighbours: Vec::new(),
         }
     }
 
@@ -122,7 +145,15 @@ impl Peer {
             bits: self.bits.clone(),
             seen: self.seen,
             usuals: self.usuals.clone(),
+            neighbours: self.neighbours.clone(),
         }
+    }
+
+    /// This peer becomes its first neighbour; the last is dropped if there are too many.
+    fn befriends(&mut self, peer: usize, most: usize) {
+        self.neighbours.retain(|&n| n != peer);
+        self.neighbours.insert(0, peer);
+        self.neighbours.truncate(most);
     }
 
     fn keeps(&mut self, at: u64, surprise: f32, room: usize) {
@@ -207,6 +238,9 @@ enum Pending {
         best: Option<(usize, f32)>,
         learns: bool,
         surprised: bool,
+        /// Times the letters went on to the neighbours of those asked, and where those asked last begin in `asked`.
+        hopped: usize,
+        ring: usize,
     },
     /// The text was given to a peer.
     Handing,
@@ -243,6 +277,14 @@ pub struct Peers {
     moved: u64,
     /// Whether the letter being read is learned.
     learning: bool,
+    /// Peers asked in the comparison on its way, and the state of the draws of neighbours at random.
+    asked: Vec<usize>,
+    draws: u64,
+    /// Comparisons by sending letters, and peers sent them, since it began.
+    compared: u64,
+    tasters: u64,
+    /// Whether the comparison on its way already went to every peer.
+    flooded: bool,
 }
 
 impl Peers {
@@ -278,7 +320,77 @@ impl Peers {
             pending: None,
             moved: 0,
             learning: true,
+            asked: Vec::new(),
+            draws: 0x5eed,
+            compared: 0,
+            tasters: 0,
+            flooded: false,
         }
+    }
+
+    /// Comparisons made by sending letters, and peers sent them in all, since it began.
+    pub fn asking(&self) -> (u64, u64) {
+        (self.compared, self.tasters)
+    }
+
+    /// The neighbours of each peer, if peers ask only neighbours.
+    pub fn neighbourhoods(&self) -> Vec<Vec<usize>> {
+        self.peers
+            .iter()
+            .map(|peer| peer.neighbours.clone())
+            .collect()
+    }
+
+    /// Peers that took or gave the text become each other's first neighbours, unless neighbours were drawn.
+    fn met(&mut self, a: usize, b: usize) {
+        let most = self.p.neighbours;
+        if most == 0 || self.p.drawn || a == b {
+            return;
+        }
+        for (x, y) in [(a, b), (b, a)] {
+            if let Some(peer) = self.peers.get_mut(x) {
+                peer.befriends(y, most);
+            }
+        }
+    }
+
+    /// The neighbours of a peer born from `from`, who will be peer `born`: `from` and its first neighbours; or, if
+    /// drawn, peers drawn at random, each of which takes it as a neighbour in place of one drawn.
+    fn neighbours_at_birth(&mut self, from: usize, born: usize) -> Vec<usize> {
+        let most = self.p.neighbours;
+        if most == 0 {
+            return Vec::new();
+        }
+        if self.p.drawn {
+            let mut pool: Vec<usize> = (0..self.peers.len()).collect();
+            let mut chosen = Vec::new();
+            while chosen.len() < most && !pool.is_empty() {
+                let i = (crate::texts::words::drawn(&mut self.draws) * pool.len() as f64) as usize;
+                chosen.push(pool.swap_remove(i.min(pool.len() - 1)));
+            }
+            for &c in &chosen {
+                let slot = crate::texts::words::drawn(&mut self.draws);
+                let peer = &mut self.peers[c];
+                if peer.neighbours.len() < most {
+                    peer.neighbours.push(born);
+                } else {
+                    let i = ((slot * most as f64) as usize).min(most - 1);
+                    peer.neighbours[i] = born;
+                }
+            }
+            return chosen;
+        }
+        let mut neighbours = vec![from];
+        neighbours.extend(
+            self.peers[from]
+                .neighbours
+                .iter()
+                .copied()
+                .filter(|&n| n != born),
+        );
+        neighbours.truncate(most);
+        self.peers[from].befriends(born, most);
+        neighbours
     }
 
     /// Peers there are, and the one that reads.
@@ -513,6 +625,8 @@ impl Peers {
                     best,
                     learns,
                     surprised,
+                    hopped,
+                    ring,
                 }) = self.pending
                 {
                     let best = match best {
@@ -527,7 +641,31 @@ impl Peers {
                             best,
                             learns,
                             surprised,
+                            hopped,
+                            ring,
                         });
+                    } else if let Some(next) = self.relay(mine, usual, learns, best, hopped, ring) {
+                        // No peer asked does better: the letters go on to the neighbours of those asked last.
+                        self.pending = Some(Pending::Comparing {
+                            mine,
+                            usual,
+                            waiting: next.len(),
+                            best,
+                            learns,
+                            surprised,
+                            hopped: hopped + 1,
+                            ring: self.asked.len(),
+                        });
+                        let letters = self.latest(p.taste.min(self.last.len()));
+                        self.tasters += next.len() as u64;
+                        for i in next {
+                            self.asked.push(i);
+                            self.messages += letters.len() as u64 + 1;
+                            self.send(Message::Taste {
+                                to: i,
+                                letters: letters.clone(),
+                            });
+                        }
                     } else {
                         self.pending = None;
                         let learns = learns && self.learning;
@@ -605,7 +743,15 @@ impl Peers {
         }
         let mine = self.peers[now].window(taste);
         let usual = self.peers[now].usual;
-        let others = self.peers.len() - 1;
+        self.asked = if p.neighbours > 0 {
+            self.peers[now].neighbours.clone()
+        } else {
+            (0..self.peers.len()).filter(|&i| i != now).collect()
+        };
+        let others = self.asked.len();
+        self.flooded = false;
+        self.compared += 1;
+        self.tasters += others as u64;
         if others == 0 {
             self.decided(mine, usual, None, learns, surprised);
             return;
@@ -617,16 +763,16 @@ impl Peers {
             best: None,
             learns,
             surprised,
+            hopped: 0,
+            ring: 0,
         });
         let letters = self.latest(taste);
-        for i in 0..self.peers.len() {
-            if i != now {
-                self.messages += letters.len() as u64 + 1;
-                self.send(Message::Taste {
-                    to: i,
-                    letters: letters.clone(),
-                });
-            }
+        for i in self.asked.clone() {
+            self.messages += letters.len() as u64 + 1;
+            self.send(Message::Taste {
+                to: i,
+                letters: letters.clone(),
+            });
         }
         self.deliver();
     }
@@ -687,6 +833,8 @@ impl Peers {
         {
             let mut peer = self.trying.take().expect("a newborn");
             peer.age = 0;
+            let index = self.peers.len();
+            peer.neighbours = self.neighbours_at_birth(now, index);
             self.hands(peer);
             return true;
         }
@@ -700,18 +848,18 @@ impl Peers {
             && tasted < mine - better
         {
             self.trying = None;
+            self.met(now, i);
             self.gives_to(i);
             return true;
         }
-        let reading = &self.peers[now];
-        if learns
-            && self.peers.len() < p.peers
-            && self.trying.is_none()
-            && !self.coming
-            && reading.age > p.trial
-            && reading.known
-            && mine > usual + p.born
-        {
+        if self.would_bear(mine, usual, learns) {
+            // Asking every peer first, no peer is born while one not asked might know the text.
+            assert!(
+                !p.floods
+                    || p.neighbours == 0
+                    || (0..self.peers.len()).all(|i| i == now || self.asked.contains(&i)),
+                "every peer asked before a birth"
+            );
             if p.copies {
                 // From the least surprised peer, which may be the one reading.
                 let from = match best {
@@ -720,6 +868,8 @@ impl Peers {
                 };
                 let mut born = self.peers[from].copy();
                 born.age = 0;
+                let index = self.peers.len();
+                born.neighbours = self.neighbours_at_birth(now, index);
                 if p.delay > 0 {
                     // Moved to a machine of its own.
                     self.moved += 4 * born.reader.holds() as u64;
@@ -736,6 +886,67 @@ impl Peers {
             return true;
         }
         false
+    }
+
+    /// If the letters should go on to the neighbours of those asked last (from `ring` in `asked`), those not asked
+    /// yet.
+    fn relay(
+        &mut self,
+        mine: f32,
+        usual: f32,
+        learns: bool,
+        best: Option<(usize, f32)>,
+        hopped: usize,
+        ring: usize,
+    ) -> Option<Vec<usize>> {
+        let p = self.p;
+        let (_, tasted) = best?;
+        let better = if self.peers[self.now].age > p.trial {
+            p.better
+        } else {
+            p.born
+        };
+        if p.neighbours == 0 || tasted < mine - better {
+            return None;
+        }
+        let mut next: Vec<usize> = Vec::new();
+        if hopped < p.hops {
+            for &asked in &self.asked[ring..] {
+                for &n in &self.peers[asked].neighbours {
+                    if n != self.now
+                        && n < self.peers.len()
+                        && !self.asked.contains(&n)
+                        && !next.contains(&n)
+                    {
+                        next.push(n);
+                    }
+                }
+            }
+        }
+        if next.is_empty() && p.floods && !self.flooded && self.would_bear(mine, usual, learns) {
+            next = (0..self.peers.len())
+                .filter(|&n| n != self.now && !self.asked.contains(&n))
+                .collect();
+            self.flooded = true;
+        }
+        assert!(
+            next.iter().all(|n| !self.asked.contains(n)),
+            "no peer asked twice"
+        );
+        (!next.is_empty()).then_some(next)
+    }
+
+    /// Whether a new peer is born now, if no peer did better.
+    fn would_bear(&self, mine: f32, usual: f32, learns: bool) -> bool {
+        let p = self.p;
+        let reading = &self.peers[self.now];
+        learns
+            && self.peers.len() < p.peers
+            && self.trying.is_none()
+            && !self.coming
+            && reading.age > p.trial
+            && reading.known
+            && mine > usual + p.born
     }
 
     /// Gives the text to a peer that is not yet among them, on its way to a machine of its own.
@@ -819,6 +1030,11 @@ impl Reader for Peers {
             pending: self.pending,
             moved: self.moved,
             learning: self.learning,
+            asked: self.asked.clone(),
+            draws: self.draws,
+            compared: self.compared,
+            tasters: self.tasters,
+            flooded: self.flooded,
         })
     }
 
@@ -1035,6 +1251,98 @@ mod tests {
                 assert!(born.known_by(peers.clock - p.delay) >= p.taste || peers.peers().1 == 0);
             }
         }
+    }
+
+    /// Five kinds of text over the same eight letters, each mostly following its own order of them: a peer that
+    /// learned one is misled by the others.
+    fn kinds() -> Vec<Vec<u8>> {
+        let among = letters("abcdefgh");
+        (0..5u64)
+            .map(|k| {
+                let mut state = 99 + k;
+                let mut next = || {
+                    state = state
+                        .wrapping_mul(6364136223846793005)
+                        .wrapping_add(1442695040888963407);
+                    (state >> 33) as usize
+                };
+                let mut order: Vec<usize> = (0..8).collect();
+                for i in (1..8).rev() {
+                    order.swap(i, next() % (i + 1));
+                }
+                let mut at = 0;
+                (0..20_000)
+                    .map(|_| {
+                        at = if next() % 10 == 0 {
+                            next() % 8
+                        } else {
+                            order[at]
+                        };
+                        among[at]
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
+    fn near(hops: usize, floods: bool, drawn: bool) -> Asking {
+        Asking {
+            neighbours: 2,
+            hops,
+            floods,
+            drawn,
+            trial: 2_000,
+            confirm: 1_000,
+            patience: 100,
+            born: 1.0,
+            ..ASKING
+        }
+    }
+
+    #[test]
+    fn peers_that_ask_only_neighbours_ask_no_more_than_them_and_know_only_a_few() {
+        for drawn in [false, true] {
+            let mut peers = Peers::new(near(0, false, drawn), counts());
+            for text in kinds().iter().chain(kinds().iter()) {
+                read(&mut peers, text, true);
+            }
+            let (compared, asked) = peers.asking();
+            assert!(
+                compared > 0 && asked <= 2 * compared,
+                "drawn {drawn}: {asked} in {compared}"
+            );
+            assert!(
+                peers.peers().0 >= 3,
+                "drawn {drawn}: {} peers",
+                peers.peers().0
+            );
+            for (i, hood) in peers.neighbourhoods().iter().enumerate() {
+                assert!(
+                    hood.len() <= 2 && !hood.contains(&i),
+                    "drawn {drawn}: {i} {hood:?}"
+                );
+                assert!(hood.iter().all(|&n| n < peers.peers().0));
+            }
+        }
+    }
+
+    #[test]
+    fn word_of_mouth_and_asking_all_before_a_birth_ask_more_but_no_peer_twice() {
+        let mut asked = Vec::new();
+        for (hops, floods) in [(0, false), (2, false), (0, true), (2, true)] {
+            // Asserts in `relay` and `weighs`: no peer asked twice, and every peer asked before a birth.
+            let mut peers = Peers::new(near(hops, floods, false), counts());
+            for text in kinds().iter().chain(kinds().iter()) {
+                read(&mut peers, text, true);
+            }
+            let (compared, all) = peers.asking();
+            assert!(
+                all <= compared * (peers.peers().0 as u64 - 1),
+                "hops {hops}, floods {floods}"
+            );
+            asked.push(all as f64 / compared as f64);
+        }
+        assert!(asked[1] >= asked[0] && asked[2] >= asked[0], "{asked:?}");
     }
 
     #[test]
