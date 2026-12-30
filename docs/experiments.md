@@ -4433,7 +4433,7 @@ Some margins on practice are thin: prediction 5 with habits at 16 kinds (3.100 a
 
 ### Results
 
-**The run.** The 8 official books, 3 seeds, 8 rows each for 8, 16 and 32 kinds, read in 839 s on 18 cores (`target/neighbours.html`). Rows ran in parallel, so the seconds of each row are not a measure of cost. No letter was read twice in any course, and no assert fired: no peer was asked twice, and with all before a birth no peer was born before every peer was asked. With `neighbours` at 0, `examples/peers` on practice gave byte-identical output and page, built from this branch and from the commit before it (checked in the final review).
+**The run.** The 8 official books, 3 seeds, 8 rows each for 8, 16 and 32 kinds, read in 839 s on 18 cores (`target/neighbours.html`). Rows ran in parallel, so the seconds of each row are not a measure of cost. No letter was read twice in any course, and no assert fired: no peer was asked twice, and with all before a birth no peer was born before every peer was asked. With `neighbours` at 0, `examples/peers` on practice gave byte-identical output and page, built from this branch and from main before it (df19229), checked in the final review.
 
 **At random.** Bits per letter, mean over 3 seeds; more than all: mean, then lowest and highest of the 3 seeds; peers asked per comparison, mean.
 
@@ -4474,7 +4474,7 @@ Some margins on practice are thin: prediction 5 with habits at 16 kinds (3.100 a
 | 7 | Learned and drawn within 0.05 bit; learned ask at most 0.9 times as many | 16: 0.027 and 0.63, 0.005 and 0.70; 32: 0.005 and 0.70, 0.010 and 0.60 | yes |
 | 8 | Told at least 0.15 bit better than all, every size | 0.273 to 0.307 | yes |
 
-The margin of prediction 6 with habits at 16 kinds was thin: 0.007 bit, from one seed (seeds 1 and 2 read the same in both rows, seed 3 gave 0.021).
+The margin of prediction 6 with habits at 16 kinds was thin: 0.007 bit, from one seed: seed 1 read the same in both rows, seed 2 within 0.001 (2 hops alone 0.0003 better), seed 3 gave 0.021.
 
 **Messages, peers made and the last reader**, at 32 kinds, sums or means over the 3 seeds:
 
