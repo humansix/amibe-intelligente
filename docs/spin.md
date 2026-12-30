@@ -2,7 +2,7 @@
 
 SPIN (*Surprise-routed Peer Intelligence Network*) is the kind of model this project aims at. Instead of one big model, it has many peers, each with what it has learned, and no one above them. Peers find among themselves which one should act, from nothing but how surprised each one is.
 
-This page shows what exists in the code. It is updated with each step. **Last updated: experiment 33** (`src/texts/peers.rs`, settings in `ASKING`).
+This page shows what exists in the code. It is updated with each step. **Last updated: experiment 36** (`src/texts/peers.rs`, settings in `ASKING`; bodies that sleep in files in `src/texts/sleeping.rs`).
 
 ## What exists: peers that read
 
@@ -59,6 +59,35 @@ The first peer is never young: it starts as if it had read 20,000 letters, so it
 
 **Peers that all taste every letter** are a variant, run for comparison. Every other peer is sent every letter, tastes it and answers (2 messages per letter for each peer), and peers compare at every letter on the last 500, with the same thresholds. The rules of surprise and patience are not used.
 
+## Peers that sleep in files (experiment 36)
+
+A body peer can keep its memory in files of its own instead of RAM. Once peers have compared themselves, every peer but the reading one is told to sleep; a newborn on trial, which learns every letter, stays awake. The peers' rules do not change, and they read exactly as in RAM, bit for bit.
+
+```mermaid
+flowchart LR
+    subgraph RAM["In the program's memory"]
+        R["Reading peer, awake<br/>links: file mapped in memory<br/>contexts: in RAM"]
+        S1["Peer A, asleep<br/>its file's name and a few numbers<br/>(about 480 bytes)"]
+        S2["Peer B, asleep"]
+    end
+    subgraph Disk["On the disk"]
+        F0["Reading peer's links file"]
+        F1["A: links file + contexts file"]
+        F2["B: links file + contexts file"]
+    end
+    R --- F0
+    S1 -. "asked to taste: wakes<br/>(contexts read, file mapped, under 1 ms;<br/>pages read as letters come)" .-> F1
+    F1 -. "after comparing: sleeps<br/>(file flushed and let go,<br/>contexts written: 4 to 16 ms)" .-> S1
+    S2 -.- F2
+```
+
+- **Asleep**, a peer holds no mapping and no open file: its file's name, how many records it has, and three counts that cannot change while it sleeps (numbers held, products to read or to taste a letter).
+- **It wakes** when asked to expect or read a letter, and its pages come back as letters are asked: about 9 ms for 500 letters when the system still has them in its cache, 50 to 90 ms from the disk.
+- **A copy** (a peer born from a copy, or the copy that asks about a part kept apart) is made in files of its own, asleep; on this disk, copying a sleeping peer's files shares their blocks until they change.
+- With 2 peers, a program holds 2.1 to 2.5 times less than with peers in RAM, and 1.5 to 1.65 times less than with the same files never sleeping; a course is at most 8% slower than never sleeping. 1,000 sleeping peers fit in half a megabyte.
+
+Details: [experiment 36](experiments.md#36-can-peers-sleep-in-files-holding-nothing-in-ram-while-they-do-not-read).
+
 ## What it gave (experiment 33)
 
 On 12 pairs of books where the language changes. "Peers that ask when surprised" means body peers from a copy and counts peers from a newborn.
@@ -79,4 +108,4 @@ A reader that sorts by letter frequencies faster, set in review, did better than
 - Peers that learn from each other, not only from what they read.
 - More kinds of text, more peers, and peers that find skills, not only languages.
 - Peers that act in a world, not only read.
-- Peers whose memory sleeps in a file: the body can keep its links in a file mapped in memory and wake from it in milliseconds ([experiment 34](experiments.md#34-can-a-body-that-reads-keep-its-memory-on-disk-and-read-as-fast)), but peers do not use it yet.
+- Peers that sleep in files on several machines, woken cold, and many of them working together: the 1,000 sleeping peers of experiment 36 were made only to be counted.
