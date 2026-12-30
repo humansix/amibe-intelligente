@@ -5,3 +5,4 @@ pub mod reading;
 pub mod sleeping;
 pub mod stored;
 pub mod wire;
+pub mod words;

@@ -4150,3 +4150,77 @@ About 6 minutes once the books are downloaded (5 min 27 s here). `target/distant
 python3 examples/reading/texts.py
 cargo run --release --example distant -- target/texts official
 ```
+
+## 38. Can a reader find words by its own surprise, in a text without spaces, and read better with them?
+
+*Predictions written on 30 December 2026, before the official books were read for this experiment.*
+
+### Question
+
+Every reader so far read letters, spaces included. A space tells where a word ends, so a reader that "finds words" in a text with spaces finds nothing: the text already says it. Children hear speech without spaces and still find the words. Can a reader of letters do the same, with the only signal SPIN has, its own surprise? And if it cuts what it reads into chunks, does a second stage that counts chunks read better than the reader of letters alone?
+
+This is a first step from letters to words. It does not try to give words a meaning.
+
+### Setup
+
+**Text without spaces** (`src/texts/words.rs`). Each book is read with its spaces, full stops, commas and apostrophes removed: `l'homme est là.` is read as `lhommeestlà`. Where words began is kept apart, only to score. Every number below is bits per letter of this text, so it cannot be compared with the numbers of earlier experiments, which read spaces too.
+
+**Readers of letters.** The body and counts of 5 letters, as in experiment 33. Counts of 8 letters are read alone, to see what a longer context gives without words. Each reader reads one book from its start, learning, and each letter is scored before it is learned. Everything is scored after the first 50,000 letters.
+
+**Cuts.** A chunk begins before a letter whose surprise rose by more than 2 bits over the letter before, and does not rise again at the next letter. So a cut is decided one letter late. A variant cuts by how unsure the reader was before the letter came (the entropy of its odds), rising by more than 1 bit. Cuts are scored against where words began:
+- **precision**: share of cuts at the start of a word;
+- **recall**: share of word starts that were cut;
+- **F1**: both together (twice their product over their sum);
+- **whole words**: share of chunks that are exactly a word, cut at both ends and nowhere inside;
+- **against random cuts**, drawn before each letter with the same rate as the rule's cuts in that book.
+
+**A second stage of words.** It reads over a reader of letters and gives its own odds for each letter, scored as any reader:
+- It cuts what it reads by the reader of letters' surprise, with the rule above.
+- When a chunk ends, it counts what came after each of its first letters (the next letter, or the end of the chunk). It counts this alone, and after the chunk before, if that chunk is a **cell**: a chunk met at least twice.
+- To expect the next letter, it takes the letters of the chunk begun so far. It mixes the counts that followed them, alone then after the cell before, over the odds of the reader of letters, as counts of letters do (a discount of 0.8). Where the chunk may end, the odds of the first letter of the next chunk are added, counted after this chunk.
+- Chunks longer than 16 letters are not counted.
+
+**Rows of the second stage**, over the body and over counts of 5:
+- cut by surprise;
+- cut by surprise, with no cell before (only the letters of the chunk begun count), to see what the word before gives;
+- cut by how unsure the reader was;
+- cut at random, before each letter with a chance of 0.2, about as often as by surprise;
+- **told**, cut where words began, one letter late as the others: the best this stage could do with these cuts.
+
+**Real words.** A cell is a real word if it is a word of that book, taken between its spaces and signs. Cells of one letter are left out, as an apostrophe makes many letters words (`l`, `d`, `s`). Scored on the 100 and the 1,000 cells met most.
+
+| Given | Learned |
+|---|---|
+| The rule of cuts; the stage's counting and mixing; the text without spaces | What follows each letter or context; which chunks are cells; what follows each cell |
+
+**Where the numbers come from:**
+- The rule (surprise rising by 2 bits), the cells (met twice) and the discount were chosen on the 4 practice books of experiment 33. Rises of 0.5 to 3 bits, cells met 2 or 6 times, and discounts of 0.8 and 0.95 were tried there, and the best kept. The rule for how unsure the reader was (1 bit) was set from the same tries of cuts. The random chance (0.2) was set to the rate of cuts by surprise on practice.
+- Then the predictions below were written from a run on practice.
+- **Official books**: the 8 official books of experiment 33, each read alone. They were read in experiments 33 and 37, but never for words. Before the predictions, I measured surprise by place in a word on 2,000 letters of a practice book (2852) read by the mini chat. Nothing else of this experiment was looked at on any book but the practice ones.
+- Nothing is drawn at random but the random cuts, from fixed seeds.
+
+**On practice** (4 books; ranges over the books):
+
+| Reader | F1 by surprise | Random, same rate | Whole words by surprise | Random | Alone, bits | Second stage by surprise | No cell before | Random chunks | Told |
+|---|---|---|---|---|---|---|---|---|---|
+| Body | 0.568 to 0.594 | 0.203 to 0.224 | 0.229 to 0.263 | 0.021 to 0.026 | 2.729 to 2.883 | −0.110 to −0.137 | −0.048 to −0.076 | +0.075 to +0.088 | −0.358 to −0.434 |
+| Counts of 5 | 0.590 to 0.611 | 0.208 to 0.231 | 0.258 to 0.283 | 0.022 to 0.028 | 2.548 to 2.658 | −0.030 to −0.056 | +0.003 to +0.042 | +0.102 to +0.129 | −0.187 to −0.205 |
+
+The columns of the second stage are its bits per letter minus those of its reader of letters alone, in the same book.
+
+### Predictions
+
+**Checks, not predictions:**
+- The second stage cuts where the rule cuts, one letter late (a test).
+- Told where words begin, its cells are all real words (it follows from how it is built).
+
+**Predictions**, in each of the 8 official books, for the body and for counts of 5:
+1. **Surprise finds where words begin.** Cuts by surprise have an F1 of at least 0.52, and at least 2.3 times the F1 of random cuts at the same rate.
+2. **Some chunks are whole words.** At least 0.18 of the chunks cut by surprise are exactly a word, at least 6 times the share of random cuts.
+3. **How unsure helps counts, not the body.** Cutting by how unsure it was gives counts of 5 a higher F1 than cutting by surprise, and the body a lower one.
+4. **Many cells are words.** Of the 1,000 cells met most (of 2 letters or more), by surprise, at least 0.28 are real words, and at least twice the share of cells of random chunks.
+5. **The second stage reads better.** Cut by surprise, it reads 0.08 to 0.18 bits per letter fewer than the body alone, and 0.015 to 0.08 fewer than counts of 5 alone.
+6. **Where the cuts go matters.** On random chunks, the same stage reads worse than its reader of letters alone.
+7. **The word before matters.** Without the cell before, the stage over chunks cut by surprise reads at least 0.03 bits per letter worse than with it.
+8. **Far from words told.** Told where words begin, the stage reads at least 0.18 bits per letter fewer than by surprise over the body, and at least 0.10 fewer over counts of 5.
+9. **A longer context alone does not do it.** Counts of 8 read worse than counts of 5. The body with the second stage still reads worse than counts of 5 alone.
