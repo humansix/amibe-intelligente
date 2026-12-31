@@ -4,7 +4,7 @@
 //!     cargo run --release --example neighbours -- [texts folder] [practice | official] [39 | 40]
 //!
 //! Experiment 40 writes `target/neighbours-40.html` (or `target/neighbours-practice-40.html`). `SEEDS`, `KINDS`
-//! and `ONLY` (rows whose name holds these words) shorten a run; `FADES` and `WEAK` change the scores (practice).
+//! and `ONLY` (rows whose name holds these words, and asking all) shorten a run; `FADES` and `WEAK` change the scores (practice).
 //!
 //! Each kind of text is a book written with its own cipher: its letters swapped for others, the same way all along.
 //! Peers read every kind once in order, which makes them; then kinds come back, either at random or mostly after the
@@ -173,7 +173,8 @@ fn rows() -> Vec<Row> {
         Ok(words) => all
             .into_iter()
             .filter(|r| match r {
-                Row::Peers(name, _) => name.contains(words.as_str()),
+                // Asking all is kept: the others are scored against it.
+                Row::Peers(name, _) => *name == "all" || name.contains(words.as_str()),
                 Row::Told => "told".contains(words.as_str()),
             })
             .collect(),
@@ -448,7 +449,7 @@ fn main() {
                         r["bytes"].as_f64().unwrap_or(0.0) / 1e9,
                         r["seconds"].as_f64().unwrap_or(0.0)
                     );
-                    if r["row"] != json!("told") {
+                    if experiment() == 40 && r["row"] != json!("told") {
                         println!(
                             "  {} of {} comparisons changed nothing; {} neighbours replaced",
                             r["unchanged"], r["compared"], r["replaced"]

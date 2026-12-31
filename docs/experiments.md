@@ -4676,7 +4676,7 @@ Neighbours alone, scored or not, are reported but not predicted: on practice the
 | scored neighbours, 2 hops, all before a birth | 0.737 (28 replaced) | 0.766 (37 replaced) | 0.705 (102 replaced) | 0.739 (98 replaced) | 0.718 (222 replaced) | 0.733 (252 replaced) |
 | drawn neighbours, 2 hops, all before a birth | 0.736 | 0.737 | 0.668 | 0.715 | 0.686 | 0.719 |
 
-The told row makes no comparisons; the program still prints an empty line for it, with peers asked and the share of comparisons that changed nothing both at 0.
+The told row makes no comparisons; the program still prints a line of zeros under it.
 
 **Predictions: all 5 held.** For predictions 1 and 2, each cell gives all before a birth first, then 2 hops and all before a birth.
 
@@ -4688,7 +4688,7 @@ The told row makes no comparisons; the program still prints an empty line for it
 | 4 | Scored and drawn neighbours within 0.05 bit; scored ask at most 0.85 times as many | 16 kinds: 0.005 and 0.587 at random, 0.012 and 0.550 with habits; 32 kinds: 0.011 and 0.659 at random, 0.007 and 0.624 with habits | yes |
 | 5 | Every row with all before a birth at least 0.05 bit worse than asking all, 32 kinds | lowest +0.092 (scored neighbours, 2 hops, with habits) | yes |
 
-The closest call was prediction 1 at 16 kinds at random with all before a birth: 0.863, against a bound of 0.8. For prediction 2 it was +0.027, against 0.04.
+The closest calls were prediction 1 at 16 kinds at random with all before a birth (0.863, against a bound of 0.8) and prediction 3 (0.664, against 0.6). For prediction 2 it was +0.027, against 0.04.
 
 **Messages and peers made**, at 32 kinds: messages per letter, mean over the 6 seeds; then peers made, seeds 1 to 6.
 
@@ -4702,19 +4702,20 @@ The closest call was prediction 1 at 16 kinds at random with all before a birth:
 | drawn neighbours, 2 hops, all before a birth | 8.33 | 48, 40, 46, 49, 48, 47 | 7.15 | 40, 39, 37, 44, 41, 46 |
 
 **What it shows:**
-- **Scores did not let peers ask fewer.** Asking the most helpful neighbour alone first changed peers asked per comparison by 0.863 to 1.074 times in the rows predicted. The biggest saving was 14% (16 kinds at random, all before a birth). At 32 kinds with habits, with 2 hops, scored neighbours asked 7% more.
-- **Nor did they make peers read better or worse, on the means.** Scored neighbours read within 0.027 bit per letter of the same rows without scores: better in 5 of the 8 cases, worse in 3. Those differences are small beside the spread between seeds. For example, at 16 kinds at random with all before a birth, the loss against asking all went from +0.065 to +0.240 across seeds without scores, and from +0.115 to +0.199 with them.
-- **Most comparisons change nothing.** At 16 and 32 kinds, 0.664 to 0.695 of them changed nothing even when asking all, and up to 0.917 with neighbours alone. Asking the best neighbour first cannot save a comparison in which no peer does better: the other neighbours are then asked too, and so on. This is likely why scores saved so little, but it was not measured. Nor was it measured how many of the comparisons that did change something were won by the best neighbour alone.
-- **The fewer peers asked, the more comparisons change nothing.** At 32 kinds, the share went from 0.664 to 0.695 when asking all, to 0.887 to 0.917 with neighbours alone. With fewer peers asked, the one that would do better is more often missed, as in experiment 39.
+- **Scores did not let peers ask clearly fewer.** In the rows predicted, scored neighbours asked 0.863 to 1.074 times as many peers per comparison as without scores: fewer in 7 of the 8 cases, more in 1 (1.074, at 32 kinds with habits, with 2 hops). In all, over the scored half, they asked 0.870 to 1.082 times as many peers, as they sometimes compared more often. At 16 kinds at random with all before a birth, the case with the fewest per comparison (0.863), they made 1.195 times as many comparisons and asked 1.038 times as many peers in all.
+- **Nor did they make peers read clearly better or worse.** On the means, scored neighbours read within 0.027 bit per letter of the same rows without scores: better in 5 of the 8 cases, worse in 3. Seed by seed (the courses are the same with and without scores), the differences went both ways in 7 of the 8 cases. The exception: at 16 kinds at random with 2 hops, scores read worse in all 6 seeds (+0.010 to +0.043). At 32 kinds with habits with 2 hops, they read better in 5 of 6.
+- **Most comparisons change nothing.** At 16 and 32 kinds, 0.664 to 0.695 of them changed nothing even when asking all, and up to 0.917 with neighbours alone. This count holds false alarms, and also hand-overs missed because the peer that would do better was not asked.
+- **Where the asking went.** In the rows with all before a birth and no hops, a comparison that changes nothing asks only neighbours, 3 at most: every peer is asked only when a peer would be born, and such a comparison then ends in a hand-over or a birth. So, summed over the seeds, comparisons that changed nothing took at most 0.349 to 0.422 of the peers asked at 32 kinds, and asking every peer before a birth at least 0.463 to 0.542 (counting 3 peers for every other comparison). At 16 kinds the bounds are at most 0.544 to 0.646, and at least 0.171 to 0.279. Scores can save asking only in comparisons that the best neighbour wins alone; in all the others they ask as many. How often it won alone was not measured on the official books (13 to 55 comparisons a row in the review's count on practice).
+- **The fewer peers asked, broadly, the more comparisons change nothing.** At 32 kinds, the share went from 0.664 to 0.695 when asking all, to 0.887 to 0.917 with neighbours alone, though not in every pair of rows (at 32 kinds with habits, with 2 hops, scored neighbours asked more and changed nothing more often). A likely cause, not measured here: with fewer peers asked, the one that would do better is more often missed, as in experiment 39.
 - **Scored neighbours compare with drawn ones as learned ones did in experiment 39.** At 16 and 32 kinds they read within 0.012 bit of drawn ones and asked 0.55 to 0.66 times as many peers. This repeats experiment 39: it is not a gain from scores.
-- **Neighbours alone, not predicted, moved both ways with scores.** At 32 kinds at random they read 0.038 bit worse with scores, and the same with habits (3.432 against 3.431). At 8 kinds they read 0.025 bit better at random and 0.031 worse with habits. Seeds spread widely there.
-- **The answer to the question, here: no.** Remembering which neighbour helped, and asking it first, did not make peers ask less. The cost comes from comparisons where no one helps, not from whom is asked. Two leads, not tested: a peer that learns when its surprise is a false alarm, so that it compares less often, and a peer that learns from the neighbour it asks (experiment 41).
+- **Neighbours alone, not predicted, mostly read worse with scores.** Worse in 4 of the 6 cases (+0.013 to +0.038), the same in 1 (+0.001, 32 kinds with habits), better in 1 (−0.025, 8 kinds at random). The setting was kept on practice for this row, where it read best: that advantage did not carry over to the official books.
+- **The answer to the question, here: no.** Remembering which neighbour helped, and asking it alone first, did not make peers ask clearly fewer. Scores can only save asking in comparisons the best neighbour wins alone, while at 32 kinds about half of the peers asked or more went to asking every peer before a birth, and many comparisons changed nothing. Leads, not tested: a cheaper search before a birth; a peer that learns when its surprise is a false alarm, so that it compares less often; and a peer that learns from the neighbour it asks (experiment 41).
 
 ### What this does not show
 
-- **Not that scores cannot help.** Only one rule and one setting were tried (fading by 0.8, replacing below 0.3), with 3 neighbours. On practice, the three settings tried read the same in the rows predicted.
-- **Not small effects.** These predictions said there would be no effect, and noise makes such predictions easy to hold. The spread between seeds is larger than the differences found, so a real effect below about 0.03 bit per letter, or 15% fewer peers asked, is not ruled out.
-- **Not why.** That most comparisons are false alarms is measured. That this is why scores saved little is likely, not measured.
+- **Not that scores cannot help.** Only one rule and one setting were tried (fading by 0.8, replacing below 0.3), with 3 neighbours. On practice, the three settings tried read the same on average in the rows predicted, but with 2 hops no replacement read best (3.158 against 3.177).
+- **Not small effects.** These predictions said there would be no effect, and noise makes such predictions easy to hold. Seed by seed, the differences between scored and unscored rows spread with a standard deviation of 0.014 to 0.095 bit per letter, depending on the case: an effect of a few hundredths of a bit is not ruled out.
+- **Not why.** That most comparisons change nothing is measured, not how many of them are false alarms and how many missed hand-overs. Where the asking went is bounded, not counted, and how often the best neighbour won alone was not measured on the official books.
 - **Not many machines, nor thousands of peers.** At most 64 peers in one program, with no delay.
 - **Not many languages.** As in experiment 39, the kinds are ciphers of 8 books.
 
@@ -4722,9 +4723,9 @@ The closest call was prediction 1 at 16 kinds at random with all before a birth:
 
 ```sh
 python3 examples/reading/texts.py   # the books, once
-SEEDS=1,2,3,4,5,6 cargo run --release --example neighbours -- target/texts official 40   # about 27 minutes
+SEEDS=1,2,3,4,5,6 cargo run --release --example neighbours -- target/texts official 40   # about 26 minutes
 SEEDS=1,2,3,4,5,6 cargo run --release --example neighbours -- target/texts practice 40   # the 8 practice books
-FADES=1 ONLY=scored cargo run --release --example neighbours -- target/texts practice 40   # a setting tried: no fading
+FADES=1 ONLY=scored cargo run --release --example neighbours -- target/texts practice 40   # a setting tried: no fading (asking all is always run)
 ```
 
 `WEAK=0` was the other setting tried: no neighbour is replaced. `KINDS=8,16` and `SEEDS=1` shorten the run. At 32 kinds, the peers of the 8 rows (the told row not counted) held 20.2 to 24.7 GB at once.

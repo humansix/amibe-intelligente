@@ -359,6 +359,11 @@ impl Peers {
 
     /// Peers whose messages travel on this wire.
     pub fn on(p: Asking, mut reader: Box<dyn Reader + Send>, wire: Box<dyn Wire + Send>) -> Self {
+        // Help fades for those asked that did not take the text, known only once a comparison is decided.
+        assert!(
+            !p.scored || p.delay == 0,
+            "scored neighbours assume no delay"
+        );
         let mut first = Peer::new(reader.copy());
         // Kept to make newborns from, never read.
         reader.sleeps();
@@ -406,6 +411,7 @@ impl Peers {
     }
 
     /// Comparisons by sending letters after which the same peer read on and no peer was born, since it began.
+    /// Comparisons with no peer to ask are not counted.
     pub fn unchanged(&self) -> u64 {
         self.unchanged
     }
@@ -1515,8 +1521,21 @@ mod tests {
                 read(&mut peers, text, true);
             }
             assert!(peers.peers().0 >= 3);
+            let (compared, asked) = peers.asking();
+            assert!(peers.unchanged() <= compared);
+            if hops == 0 && !floods {
+                // The most helpful neighbour is asked alone first: some comparisons stop at one.
+                assert!(
+                    compared > 0 && asked < 2 * compared,
+                    "{asked} in {compared}"
+                );
+            }
             for (i, peer) in peers.peers.iter().enumerate() {
                 assert_eq!(peer.neighbours.len(), peer.helps.len());
+                let mut seen = peer.neighbours.clone();
+                seen.sort_unstable();
+                seen.dedup();
+                assert_eq!(seen.len(), peer.neighbours.len(), "{:?}", peer.neighbours);
                 assert!(
                     peer.neighbours.len() <= 2 && !peer.neighbours.contains(&i),
                     "{i} {:?}",

@@ -201,13 +201,13 @@ flowchart LR
     B == "does better: hand over,<br/>its help rises" ==> H["It reads"]
     B -. "does no better" .-> O["The other neighbours"]
     O -. "still no one" .-> M["Hops, then every peer before a birth,<br/>as in experiment 39"]
-    O -. "after the decision: help of those asked for nothing<br/>× 0.8; below 0.3, replaced" .-> F["Neighbours renewed"]
+    R -. "after the decision: help of each neighbour<br/>asked for nothing × 0.8; below 0.3, replaced" .-> F["Neighbours renewed"]
 ```
 
 On the same books in ciphers, at 16 and 32 kinds, with 6 seeds:
-- **Scores did not make peers ask fewer**: 0.86 to 1.07 times as many peers asked per comparison as without scores.
-- **Nor read better or worse**: within 0.03 bit per letter, smaller than the spread between seeds.
-- **Most comparisons change nothing**: two thirds or more, even when asking all, and up to 9 in 10 with neighbours alone. Asking the best neighbour first cannot save a comparison where no one does better, which is likely why scores saved little (not measured).
+- **Scores did not make peers ask clearly fewer**: 0.86 to 1.07 times as many peers asked per comparison as without scores, with everyone asked before a birth (0.87 to 1.08 in all).
+- **Nor read clearly better or worse there**: within 0.03 bit per letter on the means, with differences both ways seed by seed in 7 of 8 cases. With neighbours alone, scores read worse in 4 of 6 cases.
+- **Scores can save asking only when the best neighbour alone does better.** At 32 kinds, about half of the peers asked or more went to asking everyone before a birth, and 0.66 or more of the comparisons changed nothing, even when asking all.
 
 Details: [experiment 40](experiments.md#40-do-neighbours-scored-by-their-help-let-peers-ask-fewer-of-them).
 
