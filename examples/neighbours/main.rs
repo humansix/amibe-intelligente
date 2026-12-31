@@ -1,10 +1,12 @@
-//! Experiments 39 and 40: can many peers find which of them should read by asking only a few neighbours? And
-//! with neighbours scored by their help?
+//! Experiments 39, 40 and 41: can many peers find which of them should read by asking only a few neighbours? With
+//! neighbours scored by their help? Do they read better if they learn from the neighbour they asked?
 //!
-//!     cargo run --release --example neighbours -- [texts folder] [practice | official] [39 | 40]
+//!     cargo run --release --example neighbours -- [texts folder] [practice | official] [39 | 40 | 41]
 //!
-//! Experiment 40 writes `target/neighbours-40.html` (or `target/neighbours-practice-40.html`). `SEEDS`, `KINDS`
-//! and `ONLY` (rows whose name holds these words, and asking all) shorten a run; `FADES` and `WEAK` change the scores (practice).
+//! Experiments 40 and 41 write `target/neighbours-40.html` and `target/neighbours-41.html` (or
+//! `target/neighbours-practice-40.html`...). `SEEDS`, `KINDS` and `ONLY` (rows whose name holds these words, and
+//! asking all) shorten a run; `FADES` and `WEAK` change the scores, and `MIXES` the share of what the peer asked
+//! expected (practice).
 //!
 //! Each kind of text is a book written with its own cipher: its letters swapped for others, the same way all along.
 //! Peers read every kind once in order, which makes them; then kinds come back, either at random or mostly after the
@@ -242,6 +244,23 @@ fn every_row() -> Vec<Row> {
                 shared(all),
             ),
             Row::Peers("neighbours, all before a birth, rehearsed", rehearsed(all)),
+            // The share at 1: the reading peer aims at what the peer asked expected alone.
+            Row::Peers(
+                "neighbours, all before a birth, taught fully",
+                Asking {
+                    mixes: 1.0,
+                    ..taught(all)
+                },
+            ),
+            // With the same steps as taught, and nothing from another peer.
+            Row::Peers(
+                "neighbours, all before a birth, rehearsed softly",
+                Asking {
+                    softly: true,
+                    mixes: mixes(),
+                    ..rehearsed(all)
+                },
+            ),
             Row::Told,
         ];
     }
@@ -716,11 +735,14 @@ fn main() {
                             .map(|r| r["peers"].as_f64().unwrap_or(0.0))
                             .collect::<Vec<_>>(),
                     );
+                    let sum = |f: &dyn Fn(&Value) -> f64| these.iter().map(|r| f(r)).sum::<f64>();
                     println!(
-                        "  start of visits {:.3}, messages {:.3}, peers {:.1}",
+                        "  start of visits {:.3}, messages {:.3}, peers {:.1}; learned again {} times at {} near misses, over the seeds",
                         of_all("start"),
                         of_all("messages"),
-                        peers
+                        peers,
+                        sum(&|r| r["taught"].as_f64().unwrap_or(0.0)),
+                        sum(&|r| r["openings"][0].as_f64().unwrap_or(0.0))
                     );
                     // Seed by seed, against the same row without learning again.
                     if let Some(base) = base(row) {
@@ -729,6 +751,8 @@ fn main() {
                             let d: Vec<f64> = these
                                 .iter()
                                 .zip(&bases)
+                                // Seeds with no lesson have no letters after one.
+                                .filter(|(r, _)| f != "after" || field(r, "afters") > 0.0)
                                 .map(|(r, b)| match f {
                                     // On the same letters, those after the lessons of this row.
                                     "after" => field(r, "after") - field(r, "base after"),

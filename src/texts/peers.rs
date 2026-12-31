@@ -106,6 +106,11 @@ pub struct Asking {
     /// better than it on the letters compared. What only one knows is left to that one.
     #[serde(default)]
     pub shared: bool,
+    /// With `rehearses`, the reading peer aims at what it expected itself, mixed with the letter by `mixes`, as
+    /// `teaches` mixes what the peer asked expected: it learns the letters again with steps about `1 - mixes` as large
+    /// (not exactly, when a memory is made). A control for `teaches` with the same steps, and nothing from another peer.
+    #[serde(default)]
+    pub softly: bool,
 }
 
 fn mixes() -> f32 {
@@ -149,6 +154,7 @@ pub const ASKING: Asking = Asking {
     rehearses: false,
     chooses: false,
     shared: false,
+    softly: false,
 };
 
 struct Peer {
@@ -414,6 +420,8 @@ impl Peers {
             p.teaches || !(p.chooses || p.shared),
             "choosing what to learn from a peer"
         );
+        assert!(p.rehearses || !p.softly, "rehearsing softly");
+        assert!((0.0..=1.0).contains(&p.mixes), "a share");
         let mut first = Peer::new(reader.copy());
         // Kept to make newborns from, never read.
         reader.sleeps();
@@ -1178,6 +1186,14 @@ impl Peers {
                 let pupil = &mut self.peers[now].reader;
                 work += pupil.work();
                 pupil.learns_towards(letter, &aim);
+            } else if p.softly {
+                let pupil = &mut self.peers[now].reader;
+                work += pupil.tastes() + pupil.work();
+                let expected = pupil.expects();
+                let aim: Odds = std::array::from_fn(|l| {
+                    p.mixes * expected[l] + (1.0 - p.mixes) * f32::from(l == letter as usize)
+                });
+                pupil.learns_towards(letter, &aim);
             } else {
                 let pupil = &mut self.peers[now].reader;
                 work += pupil.work();
@@ -1700,18 +1716,20 @@ mod tests {
         use crate::texts::reading::{READING, Reads};
         let texts: Vec<Vec<u8>> = kinds().into_iter().map(|t| t[..8_000].to_vec()).collect();
         let mut done = Vec::new();
-        for (teaches, rehearses, chooses, shared) in [
-            (false, false, false, false),
-            (true, false, false, false),
-            (false, true, false, false),
-            (true, false, true, false),
-            (true, false, false, true),
+        for (teaches, rehearses, chooses, shared, softly) in [
+            (false, false, false, false, false),
+            (true, false, false, false, false),
+            (false, true, false, false, false),
+            (true, false, true, false, false),
+            (true, false, false, true, false),
+            (false, true, false, false, true),
         ] {
             let p = Asking {
                 teaches,
                 rehearses,
                 chooses,
                 shared,
+                softly,
                 ..near(0, false, false)
             };
             let mut peers = Peers::new(p, Box::new(Reads::new(READING)));
@@ -1745,10 +1763,15 @@ mod tests {
     fn the_peer_that_teaches_is_left_as_it_was_and_the_one_taught_learns() {
         use crate::texts::reading::{READING, Reads};
         let texts: Vec<Vec<u8>> = kinds().into_iter().map(|t| t[..6_000].to_vec()).collect();
-        for (teaches, rehearses) in [(true, false), (false, true)] {
+        for (teaches, rehearses, softly) in [
+            (true, false, false),
+            (false, true, false),
+            (false, true, true),
+        ] {
             let p = Asking {
                 teaches,
                 rehearses,
+                softly,
                 ..near(0, false, false)
             };
             let mut peers = Peers::new(p, Box::new(Reads::new(READING)));
