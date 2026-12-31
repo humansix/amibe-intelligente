@@ -159,7 +159,7 @@
     <div class="flow">
       <div><span class="k">01 READ</span><p>One peer foresees each letter, is scored on it, then learns it.</p></div>
       <div><span class="k">02 SURPRISE</span><p>Reading much worse than usual for a while, it sends its last 500 letters to the other peers, or to a few neighbours.</p></div>
-      <div><span class="k">03 TASTE</span><p>Neighbours answer how surprised they would have been, without learning. Asking changes no one.</p></div>
+      <div><span class="k">03 TASTE</span><p>The peers asked answer how surprised they would have been, without learning. Asking changes no one.</p></div>
       <div><span class="k">04 DECIDE</span><p>The text moves to a peer that clearly does better, or stays, or a new peer is born for it.</p></div>
     </div>
     <div class="outcomes">
@@ -301,12 +301,13 @@
   addEventListener('resize', () => {
     // Phones resize as their address bar hides: start again only if the size really changed.
     const w = cv.clientWidth, h = cv.clientHeight;
-    if (w === W && h === H) return;
+    if (w === W && h === H && Math.min(devicePixelRatio || 1, 2) === D) return;
     size(); seed(); if (still) draw();
   });
   if (still) { draw(); } else {
     // Pause while the hero is out of sight.
-    new IntersectionObserver(([e]) => {
+    new IntersectionObserver(entries => {
+      const e = entries[entries.length - 1];
       const was = shown; shown = e.isIntersecting;
       if (shown && !was) { last = performance.now(); requestAnimationFrame(frame); }
     }).observe(cv);
