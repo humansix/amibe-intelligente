@@ -17,6 +17,9 @@ use serde::{Deserialize, Serialize};
 use crate::texts::reading::{LETTERS, Odds, Reader, bits};
 use crate::texts::wire::{Message, Queue, TRYING, Wire};
 
+/// In a council, a blank in place of a peer: it knows nothing, and gives every letter the same odds.
+const BLANK: usize = usize::MAX;
+
 /// How peers ask each other.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Asking {
@@ -111,6 +114,30 @@ pub struct Asking {
     /// (not exactly, when a memory is made). A control for `teaches` with the same steps, and nothing from another peer.
     #[serde(default)]
     pub softly: bool,
+    /// When a peer asked did better than the reading peer on the letters compared, but not by enough to be given the
+    /// text, the two expect the next `deliberates` letters together. Each says what it expects; the odds they give are
+    /// what each said, weighed by its voice. Both start with the same voice. After each letter, each voice is multiplied
+    /// by the odds its peer gave the letter that came, and a share `voice` of all voices is spread evenly, so that no
+    /// peer is silenced for good. Only the reading peer learns, from the letter itself: peers decide as they would
+    /// alone. Assumes no delay.
+    #[serde(default)]
+    pub deliberates: u64,
+    #[serde(default = "voice")]
+    pub voice: f32,
+    /// With `deliberates`, after every comparison that leaves the text where it is, with every peer asked.
+    #[serde(default)]
+    pub widely: bool,
+    /// With `deliberates`, the peer that joins the reading peer at a near miss is drawn at random among the others, not
+    /// the one that did best: a control.
+    #[serde(default)]
+    pub blindly: bool,
+    /// The reading peer and its neighbours expect every letter together, with voices as with `deliberates`.
+    #[serde(default)]
+    pub always: bool,
+    /// With `deliberates` or `always`, the reading peer deliberates with a blank in place of other peers: one that
+    /// knows nothing and gives every letter the same odds. A control: what mixing in other odds gives by itself.
+    #[serde(default)]
+    pub blank: bool,
 }
 
 fn mixes() -> f32 {
@@ -123,6 +150,10 @@ fn fades() -> f32 {
 
 fn weak() -> f32 {
     ASKING.weak
+}
+
+fn voice() -> f32 {
+    ASKING.voice
 }
 
 /// Set on the practice books.
@@ -155,6 +186,12 @@ pub const ASKING: Asking = Asking {
     chooses: false,
     shared: false,
     softly: false,
+    deliberates: 0,
+    voice: 0.001,
+    widely: false,
+    blindly: false,
+    always: false,
+    blank: false,
 };
 
 struct Peer {
@@ -176,6 +213,8 @@ struct Peer {
     neighbours: Vec<usize>,
     /// The help of each neighbour, if neighbours are scored.
     helps: Vec<f32>,
+    /// Whether it reads on beside the reading peer, deliberating, from a place it marked and will go back to.
+    marked: bool,
 }
 
 impl Peer {
@@ -191,6 +230,7 @@ impl Peer {
             usuals: VecDeque::new(),
             neighbours: Vec::new(),
             helps: Vec::new(),
+            marked: false,
         }
     }
 
@@ -206,6 +246,7 @@ impl Peer {
             usuals: self.usuals.clone(),
             neighbours: self.neighbours.clone(),
             helps: self.helps.clone(),
+            marked: self.marked,
         }
     }
 
@@ -394,6 +435,15 @@ pub struct Peers {
     lessons: u64,
     /// Peers asked in this comparison that did better than the reading peer.
     beaten: usize,
+    /// Peers that expect the coming letters together, the reading peer first, each with its voice; letters left; and
+    /// what the others expected of the coming letter, if they were asked already.
+    council: Vec<(usize, f32)>,
+    left: u64,
+    heard: Option<Vec<Odds>>,
+    /// Letters read together, and numbers the others sent for them, since it began.
+    together: (u64, u64),
+    /// The state of the draws of peers to deliberate with at random.
+    blind: u64,
 }
 
 impl Peers {
@@ -422,6 +472,31 @@ impl Peers {
         );
         assert!(p.rehearses || !p.softly, "rehearsing softly");
         assert!((0.0..=1.0).contains(&p.mixes), "a share");
+        assert!(
+            (p.deliberates == 0 && !p.always) || (p.delay == 0 && !p.everyone),
+            "deliberating assumes no delay, and peers that do not all taste every letter"
+        );
+        assert!(
+            !p.always || p.neighbours > 0,
+            "deliberating with neighbours"
+        );
+        assert!(
+            !(p.always && p.deliberates > 0),
+            "deliberating always, or after comparisons"
+        );
+        assert!(
+            p.deliberates > 0 || !(p.widely || p.blindly),
+            "when to deliberate, and with whom"
+        );
+        assert!(
+            !(p.widely && p.blindly),
+            "with every peer asked, or one drawn"
+        );
+        assert!(
+            !p.blank || ((p.deliberates > 0 || p.always) && !p.widely && !p.blindly),
+            "deliberating with a blank, in place of other peers"
+        );
+        assert!((0.0..=1.0).contains(&p.voice), "a share of the voices");
         let mut first = Peer::new(reader.copy());
         // Kept to make newborns from, never read.
         reader.sleeps();
@@ -460,12 +535,28 @@ impl Peers {
             taught: 0,
             lessons: 0,
             beaten: 0,
+            council: Vec::new(),
+            left: 0,
+            heard: None,
+            together: (0, 0),
+            blind: 0xb1d,
         }
     }
 
     /// Comparisons made by sending letters, and peers sent them in all, since it began.
     pub fn asking(&self) -> (u64, u64) {
         (self.compared, self.tasters)
+    }
+
+    /// Letters peers read together, deliberating, and numbers the peers other than the reading one sent for them (what
+    /// each expected of each letter), since it began.
+    pub fn deliberated(&self) -> (u64, u64) {
+        self.together
+    }
+
+    /// Whether peers expect the coming letter together.
+    pub fn deliberating(&self) -> bool {
+        self.council.len() > 1
     }
 
     /// Neighbours replaced, being too weak, since it began.
@@ -732,6 +823,10 @@ impl Peers {
             reading.usuals.pop_front();
         }
         let lately = reading.lately > reading.usual + p.worse;
+        self.sits();
+        if self.council.len() > 1 {
+            self.listens(&odds, letter);
+        }
         if p.everyone {
             for i in 0..self.peers.len() {
                 if i != now {
@@ -831,6 +926,8 @@ impl Peers {
                 }
             }
             Message::Taste { to, letters } => {
+                // A peer deliberating goes back to its place first, as if it had not read on.
+                self.recalls(to);
                 let work = letters.len() * self.peers[to].reader.tastes();
                 self.owes(work);
                 let peer = &mut self.peers[to];
@@ -930,6 +1027,7 @@ impl Peers {
                     let born = self.arriving.take().expect("a peer on its way");
                     self.peers.push(born);
                 }
+                self.recalls(to);
                 // Reads, without learning, the letters it had not seen when the text was sent, which came with it,
                 // then those read since, forwarded by the peer that gave the text away.
                 // Letters it tasted while the text was on its way are not read again.
@@ -1127,6 +1225,7 @@ impl Peers {
                     6
                 };
                 self.openings[at] += 1.0;
+                self.recalls(from);
                 let mut born = self.peers[from].copy();
                 born.age = 0;
                 let index = self.peers.len();
@@ -1159,7 +1258,168 @@ impl Peers {
                 self.learns_again(i);
             }
         }
+        if p.deliberates > 0 {
+            if p.widely {
+                let asked = self.asked.clone();
+                self.convenes(&asked);
+            } else if let Some((i, tasted)) = best
+                && tasted < mine
+            {
+                let with = if p.blank {
+                    BLANK
+                } else if p.blindly {
+                    self.draws_one()
+                } else {
+                    i
+                };
+                self.convenes(&[with]);
+            }
+        }
         false
+    }
+
+    /// The reading peer and these peers expect the next letters together, all with the same voice.
+    fn convenes(&mut self, with: &[usize]) {
+        self.adjourns();
+        let now = self.now;
+        let mut members = vec![now];
+        for &i in with {
+            if (i < self.peers.len() || i == BLANK) && !members.contains(&i) {
+                members.push(i);
+            }
+        }
+        let n = members.len() as f32;
+        self.council = if members.len() > 1 {
+            members.into_iter().map(|i| (i, 1.0 / n)).collect()
+        } else {
+            Vec::new()
+        };
+        self.left = self.p.deliberates;
+    }
+
+    /// Peers stop deliberating, and go back to their places.
+    fn adjourns(&mut self) {
+        let others: Vec<usize> = self.council.iter().skip(1).map(|c| c.0).collect();
+        for i in others {
+            self.recalls(i);
+        }
+        self.council.clear();
+        self.heard = None;
+    }
+
+    /// A peer that read on beside the reading peer goes back to the place it marked.
+    fn recalls(&mut self, i: usize) {
+        if let Some(peer) = self.peers.get_mut(i)
+            && peer.marked
+        {
+            peer.reader.returns();
+            peer.marked = false;
+        }
+    }
+
+    /// With `always`, the reading peer and its neighbours, as they are now, deliberate; voices start again equal when
+    /// they change.
+    fn sits(&mut self) {
+        if !self.p.always {
+            return;
+        }
+        let now = self.now;
+        let members: Vec<usize> = if self.p.blank {
+            vec![now, BLANK]
+        } else {
+            std::iter::once(now)
+                .chain(
+                    self.peers[now]
+                        .neighbours
+                        .iter()
+                        .copied()
+                        .filter(|&i| i != now && i < self.peers.len()),
+                )
+                .collect()
+        };
+        let same = self.council.len() == members.len()
+            && self.council.iter().zip(&members).all(|(c, &m)| c.0 == m);
+        if !same {
+            self.convenes(&members[1..]);
+            self.left = u64::MAX;
+        }
+    }
+
+    /// A peer other than the reading one, drawn at random.
+    fn draws_one(&mut self) -> usize {
+        let others: Vec<usize> = (0..self.peers.len()).filter(|&i| i != self.now).collect();
+        let at = (crate::texts::words::drawn(&mut self.blind) * others.len() as f64) as usize;
+        others[at.min(others.len() - 1)]
+    }
+
+    /// What the peers in council other than the reading one expect of the coming letter.
+    fn hears(&mut self) -> Vec<Odds> {
+        let others: Vec<usize> = self.council.iter().skip(1).map(|c| c.0).collect();
+        others
+            .into_iter()
+            .map(|i| match i {
+                BLANK => [1.0 / LETTERS as f32; LETTERS],
+                _ => self.peers[i].reader.expects(),
+            })
+            .collect()
+    }
+
+    /// The odds the council gives: what each said, weighed by its voice.
+    fn mixes(&self, own: &Odds, heard: &[Odds]) -> Odds {
+        std::array::from_fn(|l| {
+            self.council[0].1 * own[l]
+                + self.council[1..]
+                    .iter()
+                    .zip(heard)
+                    .map(|(c, o)| c.1 * o[l])
+                    .sum::<f32>()
+        })
+    }
+
+    /// Once the letter is known, each voice follows the odds its peer gave it, and the other peers read it, learning
+    /// nothing.
+    fn listens(&mut self, own: &Odds, letter: u8) {
+        let heard = match self.heard.take() {
+            Some(heard) => heard,
+            None => self.hears(),
+        };
+        let l = letter as usize;
+        let n = self.council.len();
+        self.council[0].1 *= own[l].max(f32::MIN_POSITIVE);
+        for (c, o) in self.council[1..].iter_mut().zip(&heard) {
+            c.1 *= o[l].max(f32::MIN_POSITIVE);
+        }
+        let all: f32 = self.council.iter().map(|c| c.1).sum();
+        let spread = self.p.voice;
+        for c in &mut self.council {
+            c.1 = (1.0 - spread) * c.1 / all + spread / n as f32;
+        }
+        // A blank is no peer: it reads nothing and sends nothing.
+        let others: Vec<usize> = self.council[1..]
+            .iter()
+            .map(|c| c.0)
+            .filter(|&i| i != BLANK)
+            .collect();
+        let speakers = others.len();
+        let mut work = 0;
+        for i in others {
+            let peer = &mut self.peers[i];
+            if !peer.marked {
+                peer.reader.marks();
+                peer.marked = true;
+            }
+            work += peer.reader.tastes();
+            peer.reader.reads(letter);
+        }
+        self.owes(work);
+        // What each other peer expected of the letter, one answer each.
+        self.messages += speakers as u64;
+        self.together.0 += 1;
+        self.together.1 += (speakers * LETTERS) as u64;
+        self.left = self.left.saturating_sub(1);
+        if self.left == 0 {
+            self.adjourns();
+        }
     }
 
     /// The reading peer learns the letters it compared again: aiming at what this peer expected of each, mixed with
@@ -1305,6 +1565,8 @@ impl Peers {
         self.messages += 1;
         if to != self.now {
             self.gave = Some(self.now);
+            // Peers deliberate around the reading peer: a new one starts alone.
+            self.adjourns();
         }
         self.now = to;
         self.strange = 0;
@@ -1320,6 +1582,13 @@ impl Reader for Peers {
     fn expects(&mut self) -> Odds {
         let odds = self.peers[self.now].reader.expects();
         self.given = Some(odds);
+        self.sits();
+        if self.council.len() > 1 {
+            let heard = self.hears();
+            let mixed = self.mixes(&odds, &heard);
+            self.heard = Some(heard);
+            return mixed;
+        }
         odds
     }
 
@@ -1379,6 +1648,11 @@ impl Reader for Peers {
             taught: self.taught,
             lessons: self.lessons,
             beaten: self.beaten,
+            council: self.council.clone(),
+            left: self.left,
+            heard: self.heard.clone(),
+            together: self.together,
+            blind: self.blind,
         })
     }
 
@@ -1923,5 +2197,118 @@ mod tests {
         assert!(done.turns[2].is_some_and(|t| t < 3_000), "{:?}", done.turns);
         assert!(done.messages[1] > 0.0 && done.messages[1] < 0.5);
         assert_eq!(done.sorted, 2);
+    }
+
+    #[test]
+    fn peers_that_deliberate_decide_as_peers_alone_and_only_give_other_odds() {
+        use crate::texts::reading::{READING, Reads};
+        let texts: Vec<Vec<u8>> = kinds().into_iter().map(|t| t[..8_000].to_vec()).collect();
+        let base = near(0, false, false);
+        let deliberating = Asking {
+            deliberates: 300,
+            ..base
+        };
+        for p in [
+            deliberating,
+            Asking {
+                widely: true,
+                ..deliberating
+            },
+            Asking {
+                blindly: true,
+                ..deliberating
+            },
+            Asking {
+                voice: 1.0,
+                ..deliberating
+            },
+            Asking {
+                blank: true,
+                ..deliberating
+            },
+            Asking {
+                always: true,
+                ..base
+            },
+            Asking {
+                always: true,
+                blank: true,
+                ..base
+            },
+        ] {
+            let mut alone = Peers::new(base, Box::new(Reads::new(READING)));
+            let mut together = Peers::new(p, Box::new(Reads::new(READING)));
+            let (mut with, mut differ) = (0, 0);
+            for &letter in texts.iter().chain(texts.iter()).flatten() {
+                let own = alone.expects();
+                let given = together.expects();
+                let sum: f32 = given.iter().sum();
+                assert!((sum - 1.0).abs() < 1e-3, "{sum}");
+                if together.deliberating() {
+                    with += 1;
+                    if (bits(&given, letter) - bits(&own, letter)).abs() > 1e-6 {
+                        differ += 1;
+                    }
+                } else {
+                    assert_eq!(given, own);
+                }
+                alone.learns(letter);
+                together.learns(letter);
+                // The same peer reads, the same peers are asked and born, as alone.
+                assert_eq!(alone.peers(), together.peers());
+                assert_eq!(alone.asking(), together.asking());
+                assert_eq!(alone.unchanged(), together.unchanged());
+                assert_eq!(alone.openings(), together.openings());
+            }
+            let (letters, numbers) = together.deliberated();
+            assert_eq!(letters, with);
+            assert!(with > 0 && differ > 0, "{p:?}: {with} {differ}");
+            if p.blank {
+                // A blank sends nothing.
+                assert_eq!(numbers, 0);
+                assert_eq!(together.messages(), alone.messages());
+            } else {
+                assert!(numbers >= letters * LETTERS as u64 && numbers % LETTERS as u64 == 0);
+                assert!(together.messages() >= alone.messages() + letters);
+            }
+        }
+    }
+
+    #[test]
+    fn a_voice_follows_the_odds_its_peer_gave_and_never_falls_to_nothing() {
+        use crate::texts::reading::{READING, Reads};
+        let p = Asking {
+            deliberates: 201,
+            voice: 0.01,
+            ..ASKING
+        };
+        let mut peers = Peers::new(p, Box::new(Reads::new(READING)));
+        // A peer that read the text before joins the reading peer, which never did.
+        let text = french(3_000);
+        let mut knows = Peer::new(Box::new(Reads::new(READING)));
+        for &letter in &text {
+            knows.reader.expects();
+            knows.reader.learns(letter);
+        }
+        let before = knows.reader.expects();
+        peers.peers.push(knows);
+        peers.convenes(&[1, 0, 1]);
+        assert_eq!(peers.council, vec![(0, 0.5), (1, 0.5)]);
+        for &letter in &text[..200] {
+            let own = peers.peers[0].reader.expects();
+            peers.heard = Some(peers.hears());
+            peers.listens(&own, letter);
+            peers.peers[0].reader.reads(letter);
+        }
+        let voices: Vec<f32> = peers.council.iter().map(|c| c.1).collect();
+        assert!(voices[1] > 0.9 && voices[0] >= 0.005 - 1e-6, "{voices:?}");
+        assert!((voices.iter().sum::<f32>() - 1.0).abs() < 1e-4);
+        assert_eq!(peers.deliberated(), (200, 200 * LETTERS as u64));
+        let own = peers.peers[0].reader.expects();
+        peers.listens(&own, text[200]);
+        assert!(!peers.deliberating(), "the council ends after its letters");
+        // The peer that read on beside the reading one is back where it was.
+        assert_eq!(peers.peers[1].reader.expects(), before);
+        assert!(!peers.peers[1].marked);
     }
 }

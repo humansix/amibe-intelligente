@@ -57,6 +57,14 @@ pub trait Reader {
     fn rewinds(&mut self) {
         unimplemented!("only bodies go back");
     }
+    /// Marks where it is in the text, to go back there after reading on for a while. Only bodies can, for now.
+    fn marks(&mut self) {
+        unimplemented!("only bodies mark their place");
+    }
+    /// Goes back to where it marked its place, keeping all it learned: as if it had not read on since.
+    fn returns(&mut self) {
+        unimplemented!("only bodies go back to their place");
+    }
     /// Numbers it holds.
     fn holds(&self) -> usize;
     /// A copy, to be asked without changing this one.
@@ -139,6 +147,9 @@ pub struct Reads {
     before: u8,
     earlier: u8,
     trace: Vec<f32>,
+    /// Where it was in the text when it marked its place: the last three letters and the trace.
+    #[serde(skip)]
+    mark: Option<(u8, u8, u8, Vec<f32>)>,
 }
 
 impl Reads {
@@ -150,6 +161,7 @@ impl Reads {
             before: 26,
             earlier: 26,
             trace: vec![0.0; LETTERS],
+            mark: None,
         }
     }
 
@@ -238,6 +250,18 @@ impl Reader for Reads {
         self.before = 26;
         self.earlier = 26;
         self.trace.iter_mut().for_each(|trace| *trace = 0.0);
+    }
+
+    fn marks(&mut self) {
+        self.mark = Some((self.last, self.before, self.earlier, self.trace.clone()));
+    }
+
+    fn returns(&mut self) {
+        let (last, before, earlier, trace) = self.mark.take().expect("a place marked");
+        self.last = last;
+        self.before = before;
+        self.earlier = earlier;
+        self.trace = trace;
     }
 
     fn reads(&mut self, letter: u8) {
@@ -948,6 +972,20 @@ mod tests {
         body.rewinds();
         assert_ne!(body, before);
         read(&mut body, &text[text.len() - 500..], false);
+        assert_eq!(body, before);
+    }
+
+    #[test]
+    fn a_body_that_goes_back_to_the_place_it_marked_is_as_if_it_had_not_read_on() {
+        let text =
+            letters(&"le petit chat dort sur le mur, the cat sleeps on the wall. ".repeat(30));
+        let mut body = Reads::new(READING);
+        read(&mut body, &text[..1_000], true);
+        let before = body.clone();
+        body.marks();
+        read(&mut body, &text[1_000..1_300], false);
+        assert_ne!(body.expects(), before.clone().expects());
+        body.returns();
         assert_eq!(body, before);
     }
 

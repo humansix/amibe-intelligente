@@ -1,12 +1,14 @@
-//! Experiments 39, 40 and 41: can many peers find which of them should read by asking only a few neighbours? With
-//! neighbours scored by their help? Do they read better if they learn from the neighbour they asked?
+//! Experiments 39 to 42: can many peers find which of them should read by asking only a few neighbours? With
+//! neighbours scored by their help? Do they read better if they learn from the neighbour they asked? If they expect
+//! the next letters together, deliberating?
 //!
-//!     cargo run --release --example neighbours -- [texts folder] [practice | official] [39 | 40 | 41]
+//!     cargo run --release --example neighbours -- [texts folder] [practice | official] [39 | 40 | 41 | 42]
 //!
-//! Experiments 40 and 41 write `target/neighbours-40.html` and `target/neighbours-41.html` (or
+//! Experiments 40 to 42 write `target/neighbours-40.html` to `target/neighbours-42.html` (or
 //! `target/neighbours-practice-40.html`...). `SEEDS`, `KINDS` and `ONLY` (rows whose name holds these words, and
-//! asking all) shorten a run; `FADES` and `WEAK` change the scores, and `MIXES` the share of what the peer asked
-//! expected (practice).
+//! asking all) shorten a run; `FADES` and `WEAK` change the scores, `MIXES` the share of what the peer asked
+//! expected, and `DELIBERATES` and `VOICE` how long peers deliberate and the share of voices spread evenly
+//! (practice).
 //!
 //! Each kind of text is a book written with its own cipher: its letters swapped for others, the same way all along.
 //! Peers read every kind once in order, which makes them; then kinds come back, either at random or mostly after the
@@ -159,7 +161,8 @@ fn experiment() -> u32 {
         "39" => 39,
         "40" => 40,
         "41" => 41,
-        _ => panic!("experiment 39, 40 or 41"),
+        "42" => 42,
+        _ => panic!("experiment 39, 40, 41 or 42"),
     })
 }
 
@@ -176,9 +179,20 @@ fn mixes() -> f32 {
     std::env::var("MIXES").map_or(ASKING.mixes, |v| v.parse().expect("a number"))
 }
 
-/// The same row without learning again, for a row that learns again.
+/// Letters peers deliberate for after a near miss, and the share of voices spread evenly after each letter:
+/// `ASKING`'s, unless `DELIBERATES` or `VOICE` say otherwise.
+fn deliberation() -> (u64, f32) {
+    let deliberates = std::env::var("DELIBERATES").map_or(4_000, |v| v.parse().expect("a number"));
+    let voice = std::env::var("VOICE").map_or(ASKING.voice, |v| v.parse().expect("a number"));
+    (deliberates, voice)
+}
+
+/// The same row without learning again, or without deliberating, for a row that does.
 fn base(row: &str) -> Option<&str> {
-    let at = row.rfind(", taught").or_else(|| row.rfind(", rehearsed"))?;
+    let at = row
+        .rfind(", taught")
+        .or_else(|| row.rfind(", rehearsed"))
+        .or_else(|| row.rfind(", deliberating"))?;
     Some(&row[..at])
 }
 
@@ -206,6 +220,80 @@ fn every_row() -> Vec<Row> {
         ..SETTINGS
     };
     let hops = |h: usize| Asking { hops: h, ..near };
+    if experiment() == 42 {
+        let floods = |a: Asking| Asking { floods: true, ..a };
+        let (deliberates, voice) = deliberation();
+        let deliberating = |a: Asking| Asking {
+            deliberates,
+            voice,
+            ..a
+        };
+        let all = floods(near);
+        return vec![
+            Row::Peers("all", SETTINGS),
+            Row::Peers("neighbours", near),
+            Row::Peers("neighbours, deliberating", deliberating(near)),
+            Row::Peers(
+                "neighbours, deliberating with one drawn",
+                Asking {
+                    blindly: true,
+                    ..deliberating(near)
+                },
+            ),
+            Row::Peers(
+                "neighbours, deliberating with a blank",
+                Asking {
+                    blank: true,
+                    ..deliberating(near)
+                },
+            ),
+            Row::Peers(
+                "neighbours, deliberating with equal voices",
+                Asking {
+                    voice: 1.0,
+                    ..deliberating(near)
+                },
+            ),
+            Row::Peers(
+                "neighbours, deliberating widely",
+                Asking {
+                    widely: true,
+                    ..deliberating(near)
+                },
+            ),
+            Row::Peers(
+                "neighbours, deliberating always",
+                Asking {
+                    always: true,
+                    voice,
+                    ..near
+                },
+            ),
+            Row::Peers(
+                "neighbours, deliberating always with a blank",
+                Asking {
+                    always: true,
+                    blank: true,
+                    voice,
+                    ..near
+                },
+            ),
+            Row::Peers("neighbours, all before a birth", all),
+            Row::Peers(
+                "neighbours, all before a birth, deliberating",
+                deliberating(all),
+            ),
+            Row::Peers(
+                "neighbours, all before a birth, deliberating always",
+                Asking {
+                    always: true,
+                    voice,
+                    ..all
+                },
+            ),
+            Row::Told,
+        ];
+    }
     if experiment() == 41 {
         let floods = |a: Asking| Asking { floods: true, ..a };
         let taught = |a: Asking| Asking {
@@ -347,16 +435,29 @@ struct Half {
     start: (f64, usize),
 }
 
-/// What a row read in the half scored: the bits of each letter, and the letters after which it learned again (after a
+/// What a row read in the half scored: the bits of each letter, the letters after which it learned again (after a
 /// near miss: a peer asked did better than the reading peer, but not by enough to take the text), at least `AFTER`
-/// letters apart.
+/// letters apart, and the letters peers expected together, deliberating.
 #[derive(Default)]
 struct Read {
     bits: Vec<f32>,
     near: Vec<usize>,
+    together: Vec<usize>,
 }
 
 impl Read {
+    /// Bits per letter of this row and of another on the letters this one read deliberating; and how many.
+    fn together(&self, other: &Read) -> (f64, f64, usize) {
+        let mut sums = (0.0, 0.0, 0);
+        for &at in &self.together {
+            sums.0 += f64::from(self.bits[at]);
+            sums.1 += f64::from(other.bits[at]);
+            sums.2 += 1;
+        }
+        let n = sums.2.max(1) as f64;
+        (sums.0 / n, sums.1 / n, sums.2)
+    }
+
     /// Bits per letter of this row and of another, on the `AFTER` letters after each time this one learned again; and
     /// how many letters.
     fn after(&self, other: &Read) -> (f64, f64, usize) {
@@ -381,6 +482,7 @@ fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> (Value, Read) {
     let mut unchanged = 0;
     let mut openings = [0.0; 8];
     let mut taught = (0, 0);
+    let mut deliberated = (0, 0);
     let mut halves = [Half::default(), Half::default(), Half::default()];
     let half = |v: usize| {
         if v < kinds {
@@ -432,6 +534,7 @@ fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> (Value, Read) {
             let mut replaced_then = 0;
             let mut openings_then = [0.0; 8];
             let mut taught_then = (0, 0);
+            let mut deliberated_then = (0, 0);
             // Letters until another lesson is kept.
             let mut left: usize = 0;
             for (v, (kind, text)) in course.iter().enumerate() {
@@ -441,6 +544,7 @@ fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> (Value, Read) {
                     replaced_then = peers.replaced();
                     openings_then = peers.openings();
                     taught_then = peers.taught();
+                    deliberated_then = peers.deliberated();
                 }
                 let h = &mut halves[half(v)];
                 let sent = peers.messages();
@@ -455,8 +559,12 @@ fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> (Value, Read) {
                         h.start.1 += 1;
                     }
                     let lessons = peers.taught().0;
+                    let together = peers.deliberating();
                     peers.learns(l);
                     if half(v) == 2 {
+                        if together {
+                            read.together.push(read.bits.len());
+                        }
                         read.bits.push(b);
                         left = left.saturating_sub(1);
                         if peers.taught().0 > lessons && left == 0 {
@@ -492,6 +600,10 @@ fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> (Value, Read) {
                 peers.taught().0 - taught_then.0,
                 peers.taught().1 - taught_then.1,
             );
+            deliberated = (
+                peers.deliberated().0 - deliberated_then.0,
+                peers.deliberated().1 - deliberated_then.1,
+            );
             (name.to_string(), peers.peers().0)
         }
     };
@@ -511,7 +623,7 @@ fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> (Value, Read) {
         "first": score(&halves[0]), "forming": score(&halves[1]), "scored": score(&halves[2]),
         "compared": halves[1].asked, "asked": halves[2].asked,
         "seconds": started.elapsed().as_secs_f64(), "bytes": 4 * holds, "replaced": replaced, "unchanged": unchanged, "openings": openings,
-        "taught": taught.0, "lessons": taught.1,
+        "taught": taught.0, "lessons": taught.1, "together": deliberated.0, "heard": deliberated.1,
     });
     (value, read)
 }
@@ -552,6 +664,12 @@ fn main() {
             mixes()
         );
     }
+    if experiment() == 42 {
+        let (deliberates, voice) = deliberation();
+        println!(
+            "experiment 42: peers deliberate for {deliberates} letters, {voice} of the voices spread evenly"
+        );
+    }
     let mut results = Vec::new();
     for &seed in &seeds {
         for &kinds in &sizes {
@@ -586,7 +704,11 @@ fn main() {
                     .map(|(name, read)| {
                         let base = base(name)?;
                         let (_, other) = reads.iter().find(|(n, _)| n == base)?;
-                        Some(read.after(other))
+                        Some(if experiment() == 42 {
+                            read.together(other)
+                        } else {
+                            read.after(other)
+                        })
                     })
                     .collect();
                 for (mut r, after) in done.into_iter().map(|(r, _)| r).zip(afters) {
@@ -638,6 +760,22 @@ fn main() {
                         if let Some(n) = s["afters"].as_u64() {
                             println!(
                                 "  after the lessons {:.3} bits on {n} letters, {:.3} on the same letters without learning again",
+                                s["after"].as_f64().unwrap_or(0.0),
+                                s["base after"].as_f64().unwrap_or(0.0)
+                            );
+                        }
+                    }
+                    if experiment() == 42 && r["row"] != json!("told") {
+                        println!(
+                            "  deliberated on {} letters, {} numbers sent; {} near misses; start of visits {:.3}",
+                            r["together"],
+                            r["heard"],
+                            r["openings"][0],
+                            s["start"].as_f64().unwrap_or(0.0)
+                        );
+                        if let Some(n) = s["afters"].as_u64() {
+                            println!(
+                                "  on the letters read together {:.3} bits on {n} letters, {:.3} without deliberating",
                                 s["after"].as_f64().unwrap_or(0.0),
                                 s["base after"].as_f64().unwrap_or(0.0)
                             );
@@ -725,7 +863,7 @@ fn main() {
                         nothing / compared.max(1.0)
                     );
                 }
-                if experiment() == 41 && row != "told" {
+                if (experiment() == 41 || experiment() == 42) && row != "told" {
                     let field = |r: &Value, f: &str| r["scored"][f].as_f64().unwrap_or(0.0);
                     let of_all =
                         |f: &str| mean(&these.iter().map(|r| field(r, f)).collect::<Vec<_>>());
@@ -736,18 +874,33 @@ fn main() {
                             .collect::<Vec<_>>(),
                     );
                     let sum = |f: &dyn Fn(&Value) -> f64| these.iter().map(|r| f(r)).sum::<f64>();
-                    println!(
-                        "  start of visits {:.3}, messages {:.3}, peers {:.1}; learned again {} times at {} near misses, over the seeds",
-                        of_all("start"),
-                        of_all("messages"),
-                        peers,
-                        sum(&|r| r["taught"].as_f64().unwrap_or(0.0)),
-                        sum(&|r| r["openings"][0].as_f64().unwrap_or(0.0))
-                    );
+                    if experiment() == 42 {
+                        println!(
+                            "  start of visits {:.3}, messages {:.3}, peers {:.1}; deliberated on {} letters, at {} near misses, over the seeds",
+                            of_all("start"),
+                            of_all("messages"),
+                            peers,
+                            sum(&|r| r["together"].as_f64().unwrap_or(0.0)),
+                            sum(&|r| r["openings"][0].as_f64().unwrap_or(0.0))
+                        );
+                    } else {
+                        println!(
+                            "  start of visits {:.3}, messages {:.3}, peers {:.1}; learned again {} times at {} near misses, over the seeds",
+                            of_all("start"),
+                            of_all("messages"),
+                            peers,
+                            sum(&|r| r["taught"].as_f64().unwrap_or(0.0)),
+                            sum(&|r| r["openings"][0].as_f64().unwrap_or(0.0))
+                        );
+                    }
                     // Seed by seed, against the same row without learning again.
                     if let Some(base) = base(row) {
                         let bases = of(base);
                         for f in ["bits", "after", "start"] {
+                            let name = match (f, experiment()) {
+                                ("after", 42) => "together",
+                                _ => f,
+                            };
                             let d: Vec<f64> = these
                                 .iter()
                                 .zip(&bases)
@@ -766,7 +919,7 @@ fn main() {
                             let low = d.iter().copied().fold(f64::MAX, f64::min);
                             let high = d.iter().copied().fold(f64::MIN, f64::max);
                             println!(
-                                "  {f} against \"{base}\": {m:+.3} [{low:+.3}, {high:+.3}], sd {sd:.3}, lower in {} of {}",
+                                "  {name} against \"{base}\": {m:+.3} [{low:+.3}, {high:+.3}], sd {sd:.3}, lower in {} of {}",
                                 d.iter().filter(|x| **x < 0.0).count(),
                                 d.len()
                             );
@@ -786,6 +939,7 @@ fn suffix() -> &'static str {
     match experiment() {
         40 => "-40",
         41 => "-41",
+        42 => "-42",
         _ => "",
     }
 }
