@@ -145,7 +145,7 @@ pub const ASKING: Asking = Asking {
     fades: 0.8,
     weak: 0.3,
     teaches: false,
-    mixes: 0.5,
+    mixes: 0.25,
     rehearses: false,
     chooses: false,
     shared: false,

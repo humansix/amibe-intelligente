@@ -4729,3 +4729,107 @@ FADES=1 ONLY=scored cargo run --release --example neighbours -- target/texts pra
 ```
 
 `WEAK=0` was the other setting tried: no neighbour is replaced. `KINDS=8,16` and `SEEDS=1` shorten the run. At 32 kinds, the peers of the 8 rows (the told row not counted) held 20.2 to 24.7 GB at once.
+
+## 41. Do peers read better when they learn from the neighbour they asked?
+
+*Predictions written on 31 December 2026, before the official books were read for this experiment.*
+
+### Question
+
+Until now, asking changed no one. A peer asked tasted the letters without learning and answered one number, how surprised it was. The person behind the project asked whether a peer that asks its neighbour could learn from it, as people learn from those they ask, so as not to have to ask again.
+
+In experiments 39 and 40 there was a moment for it. Sometimes a peer asked did better than the reading peer on the letters compared, but not by enough to be given the text, so the reading peer read on. Counted on practice before anything was built (seeds 7 to 9, 16 and 32 kinds, the half scored, in the rows all, neighbours, and neighbours with all before a birth), these **near misses** were 0.08 to 0.19 of the comparisons, and the peer asked did better by 0.21 to 0.42 bit per letter on average. Can the reading peer learn from that peer then, and read better? And should it learn everything, or choose?
+
+### Setup
+
+Everything is as in experiments 39 and 40 (`examples/neighbours`, run with `41` as third argument): the same 8 practice and 8 official books in ciphers, the same courses, the same settings of births and comparisons, 3 neighbours, up to twice as many peers as kinds, no delay. **Seeds 7 to 12 are new**: no row had read them before this experiment.
+
+**Learning again** (`teaches`, `mixes`, `rehearses`, `chooses` and `shared` in `Asking`). At a near miss, if no peer is born, the reading peer may learn the 500 letters compared again:
+- **taught**: the reading peer and the peer asked that did best both go back to where the 500 letters begin and read them again. They keep all they learned, only the letters before are forgotten. At each letter, the peer asked tells what it expects (43 numbers), learning nothing. The reading peer learns the letter, aiming at 0.25 × what the peer asked expected + 0.75 × the letter itself, instead of the letter alone. At the end both are where they were, as where a body is depends only on its last letters (a test checks it);
+- **rehearsed**, the control: at the same moments, the reading peer learns the 500 letters again from the letters alone. Without it, learning from the neighbour and learning the same letters twice would be confused;
+- **taught in its field**: as taught, but the reading peer takes the lesson only while it is young (its first 2,000 letters), or if it was at most 0.5 bit per letter (`worse`) above its usual surprise on the letters compared. A text far from what it knows is left to others;
+- **taught what others know**: as taught, but only if at least two of the peers asked did better than the reading peer on the letters compared. What only one peer knows is left to that one.
+
+The last two rules come from the person behind the project, during this experiment: a peer should choose whether to learn according to what it is good at, and tell a skill everyone needs (everyone walks and adds) from a speciality (not everyone becomes a mathematician). In these texts, spaces and signs are the same in every cipher; letters are not.
+
+**Cost.** The work of both peers is counted. Each lesson sends 500 answers of 43 numbers (21,500 numbers), counted apart; messages count one answer per letter.
+
+**Rows**, each scored seed by seed against the same row without learning again:
+- all (as in experiments 39 and 40);
+- neighbours; taught; taught in its field; taught what others know; rehearsed;
+- neighbours with all before a birth; and the same four;
+- told (as in experiments 39 and 40).
+
+**Measures**, on the half scored:
+- bits per letter, and the same seed by seed against the row without learning again;
+- **after the lessons**: bits per letter on the 2,000 letters after each lesson (lessons at least 2,000 letters apart), against the row without learning again on the same letters. Every row reads the same letters in the same order;
+- **start of visits**: bits per letter on the first 2,000 letters of each visit, where a peer that lost its own kind would show it, against the row without learning again;
+- lessons and near misses, numbers sent, messages per letter, peers.
+
+| Given | Learned |
+|---|---|
+| When a peer learns again (a near miss), from whom (the peer asked that did best), how much of what that peer expected it aims at (0.25), and the two rules that let it refuse | What each peer expects and learns, as before |
+
+**Where the numbers come from:**
+- **The share, chosen on practice**, seeds 7 to 9, among 0.25, 0.5 and 1 (`MIXES`). Against the same row without learning again, at 16 and 32 kinds, at random and with habits, in both rows with neighbours (8 cases), the means of the 8 cases were −0.032 (0.25), −0.021 (0.5) and −0.007 (1) bit per letter; rehearsed, −0.038. The less the reading peer aimed at what the peer asked expected, the better it read; at 0 it would be the same as rehearsed. 0.25 was kept, as the best of the three. The two rules were added while that run went on, and were run only with 1 on those seeds (−0.004 in its field, −0.011 what others know, −0.007 taught). They have no setting of their own: they use `worse` (0.5) and 2 peers.
+- **Predictions**, written from practice on seeds 10 to 12, never read before, with 0.25 (`SEEDS=10,11,12 cargo run --release --example neighbours -- target/texts practice 41`, 922 s on 18 cores).
+- **Official books**: the 8 official books of experiments 39 and 40, **12 seeds, 1 to 12**. Rows without learning again were read on seeds 1 to 6 in experiment 40, with these same courses; on seeds 7 to 12 no row has read them. No row that learns again has read any official book. Before the predictions, only their lengths were used, to check that no letter is read twice with seeds 1 to 12. 12 seeds, not 6, because practice showed differences between seeds of 0.03 to 0.10 bit per letter (standard deviation of the paired differences): with 12 seeds in 8 cases, a mean over the 8 cases moves by about 0.01 by chance.
+
+**Lessons taken**, on practice, seeds 10 to 12, summed over the seeds: taught and rehearsed learned again at every near miss; in its field took 0.48 to 0.79 of its near misses, depending on the case; what others know took 0.05 to 0.27.
+
+**On practice:**
+
+**At random.** Bits per letter, mean over seeds 10 to 12; against the same row without learning again: mean, then lowest and highest of the 3 seeds.
+
+| Peers ask | 8 kinds: bits | against | 16 kinds: bits | against | 32 kinds: bits | against |
+|---|---|---|---|---|---|---|
+| all | 3.070 |  | 3.192 |  | 3.161 |  |
+| neighbours | 3.065 |  | 3.379 |  | 3.448 |  |
+| neighbours, taught | 3.060 | −0.005 (−0.024 to +0.017) | 3.355 | −0.023 (−0.067 to +0.013) | 3.406 | −0.041 (−0.109 to −0.001) |
+| neighbours, taught in its field | 3.085 | +0.020 (−0.007 to +0.049) | 3.390 | +0.012 (−0.064 to +0.099) | 3.434 | −0.014 (−0.067 to +0.019) |
+| neighbours, taught what others know | 3.072 | +0.007 (−0.002 to +0.024) | 3.394 | +0.015 (−0.014 to +0.035) | 3.441 | −0.007 (−0.018 to −0.001) |
+| neighbours, rehearsed | 3.059 | −0.005 (−0.024 to +0.017) | 3.368 | −0.010 (−0.072 to +0.073) | 3.422 | −0.026 (−0.087 to +0.012) |
+| neighbours, all before a birth | 3.065 |  | 3.315 |  | 3.358 |  |
+| neighbours, all before a birth, taught | 3.054 | −0.011 (−0.024 to −0.000) | 3.271 | −0.044 (−0.078 to −0.018) | 3.347 | −0.011 (−0.057 to +0.028) |
+| neighbours, all before a birth, taught in its field | 3.085 | +0.020 (−0.007 to +0.049) | 3.264 | −0.051 (−0.073 to −0.019) | 3.360 | +0.002 (−0.045 to +0.046) |
+| neighbours, all before a birth, taught what others know | 3.072 | +0.007 (−0.002 to +0.024) | 3.292 | −0.023 (−0.066 to +0.004) | 3.356 | −0.002 (−0.017 to +0.013) |
+| neighbours, all before a birth, rehearsed | 3.054 | −0.011 (−0.024 to +0.001) | 3.310 | −0.004 (−0.015 to +0.017) | 3.372 | +0.014 (−0.019 to +0.037) |
+| told | 2.795 |  | 2.871 |  | 2.840 |  |
+
+**With habits.** Bits per letter, mean over seeds 10 to 12; against the same row without learning again: mean, then lowest and highest of the 3 seeds.
+
+| Peers ask | 8 kinds: bits | against | 16 kinds: bits | against | 32 kinds: bits | against |
+|---|---|---|---|---|---|---|
+| all | 3.029 |  | 3.045 |  | 3.087 |  |
+| neighbours | 3.146 |  | 3.195 |  | 3.431 |  |
+| neighbours, taught | 3.027 | −0.119 (−0.247 to −0.007) | 3.242 | +0.047 (−0.146 to +0.215) | 3.411 | −0.020 (−0.089 to +0.073) |
+| neighbours, taught in its field | 3.188 | +0.041 (−0.101 to +0.233) | 3.240 | +0.046 (−0.146 to +0.216) | 3.399 | −0.032 (−0.070 to +0.027) |
+| neighbours, taught what others know | 3.142 | −0.004 (−0.007 to −0.001) | 3.123 | −0.072 (−0.207 to −0.003) | 3.417 | −0.014 (−0.038 to −0.000) |
+| neighbours, rehearsed | 3.079 | −0.068 (−0.249 to +0.051) | 3.202 | +0.007 (−0.148 to +0.136) | 3.386 | −0.045 (−0.093 to −0.018) |
+| neighbours, all before a birth | 3.070 |  | 3.123 |  | 3.274 |  |
+| neighbours, all before a birth, taught | 3.026 | −0.045 (−0.088 to −0.009) | 3.083 | −0.040 (−0.056 to −0.027) | 3.270 | −0.005 (−0.075 to +0.076) |
+| neighbours, all before a birth, taught in its field | 3.050 | −0.020 (−0.037 to −0.007) | 3.146 | +0.023 (−0.040 to +0.062) | 3.242 | −0.032 (−0.143 to +0.113) |
+| neighbours, all before a birth, taught what others know | 3.069 | −0.002 (−0.003 to +0.000) | 3.143 | +0.020 (−0.003 to +0.050) | 3.267 | −0.008 (−0.064 to +0.044) |
+| neighbours, all before a birth, rehearsed | 3.041 | −0.029 (−0.089 to +0.011) | 3.131 | +0.008 (−0.058 to +0.089) | 3.278 | +0.004 (−0.043 to +0.097) |
+| told | 2.779 |  | 2.765 |  | 2.794 |  |
+
+Over the 8 cases at 16 and 32 kinds (the mean of the 8 means; seed pairs where the row read better, of 24), on seeds 10 to 12: taught −0.017 (18 of 24), in its field −0.006 (12), what others know −0.011 (16), rehearsed −0.006 (15). On seeds 7 to 9, those the share was chosen on: taught −0.032 (16), rehearsed −0.038 (18). Learning again, either way, read a little better on average, with large swings between seeds; taught and rehearsed changed places between the two sets of seeds. After the lessons and at the start of visits, the differences swung even more (standard deviations up to 0.4 and 0.19 bit), and are not predicted.
+
+Rows without learning again read exactly as in experiment 40 on practice, seed 1, 8 kinds.
+
+### Predictions
+
+**Checks, not predictions:**
+- Rows without learning again, on seeds 1 to 6, read exactly as in experiment 40 on the official books: the same peers, bits, messages, peers kept and found, peers asked, comparisons and GB, in every line.
+- No letter is read twice (counted). No peer is asked twice, and with all before a birth no peer is born before every peer was asked (asserts in the code).
+- Taught and rehearsed rows learn again at every near miss, the two rules at most as often (counted). Each lesson from a peer sends 21,500 numbers.
+
+**Predictions**, on the 8 official books, 12 seeds. The **8 cases** are 16 and 32 kinds, at random and with habits, in the rows with neighbours and with neighbours and all before a birth. For each row that learns again, a case's difference is the mean over the 12 seeds of the bits of the row minus those of the same row without learning again, as printed; **over the 8 cases** means the mean of these 8 printed differences, and seed pairs are counted over the 8 cases (96). A bound counts as within it; a difference of 0.000 does not count as better.
+1. **Learning the same letters again helps a little.** Rehearsed: over the 8 cases, below 0, and better in at least 53 of the 96 seed pairs.
+2. **Learning from the neighbour asked helps a little too.** Taught: over the 8 cases, below 0, and better in at least 53 of the 96 seed pairs.
+3. **The neighbour adds nothing beyond learning again.** Over the 8 cases, taught and rehearsed are within 0.02 bit per letter of each other. With these seeds, an effect of 0.02 over the 8 cases would stand about four times above the chance shifts of the means; a smaller one is not ruled out.
+4. **Choosing changes little.** Over the 8 cases, in its field and what others know are each within 0.02 bit per letter of taught.
+5. **The rules refuse lessons.** Summed over the 12 seeds, in each of the 8 cases: in its field takes 0.4 to 0.9 of its near misses; what others know takes at most 0.35.
+6. **Still far from asking all.** At 32 kinds, at random and with habits, every row with neighbours, learning again or not, reads at least 0.10 bit per letter worse than asking all (means over the 12 seeds).
+
+Not predicted, but reported: 8 kinds; each case alone (on practice, the 3 seeds of a case spread over 0.05 bit per letter or more in 26 of the 32 cases at 16 and 32 kinds); bits after the lessons and at the start of visits; messages and peers.
