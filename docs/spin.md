@@ -2,7 +2,7 @@
 
 SPIN (*Surprise-routed Peer Intelligence Network*) is the kind of model this project aims at. Instead of one big model, it has many peers, each with what it has learned, and no one above them. Peers find among themselves which one should act, from nothing but how surprised each one is.
 
-This page shows what exists in the code. It is updated with each step. **Last updated: experiment 39** (`src/texts/peers.rs`, settings in `ASKING`, neighbours in `neighbours`, `hops`, `floods` and `drawn`; the chat in `examples/chat`; words found by surprise in `src/texts/words.rs`; bodies that sleep in files in `src/texts/sleeping.rs`; messages and wires in `src/texts/wire.rs`).
+This page shows what exists in the code. It is updated with each step. **Last updated: experiment 40** (`src/texts/peers.rs`, settings in `ASKING`, neighbours in `neighbours`, `hops`, `floods` and `drawn`, scored by their help in `scored`, `fades` and `weak`; the chat in `examples/chat`; words found by surprise in `src/texts/words.rs`; bodies that sleep in files in `src/texts/sleeping.rs`; messages and wires in `src/texts/wire.rs`).
 
 ## What exists: peers that read
 
@@ -191,11 +191,31 @@ On 8 books in ciphers, as 8, 16 and 32 kinds of text, with up to twice as many p
 
 Settings here differ from experiment 33's, for short visits. Details: [experiment 39](experiments.md#39-can-many-peers-find-which-of-them-should-read-by-asking-only-a-few-neighbours).
 
+## Neighbours scored by their help (experiment 40)
+
+With `scored` set, each neighbour has a help. It starts at 1, rises by 1 each time the text goes to it or comes from it, and is multiplied by `fades` (0.8) each time the neighbour was asked and did not take the text. A neighbour below `weak` (0.3) is replaced by a neighbour of the best neighbour, when there is one.
+
+```mermaid
+flowchart LR
+    R["Reading peer, surprised"] -- "its last 500 letters" --> B["Most helpful neighbour, alone"]
+    B == "does better: hand over,<br/>its help rises" ==> H["It reads"]
+    B -. "does no better" .-> O["The other neighbours"]
+    O -. "still no one" .-> M["Hops, then every peer before a birth,<br/>as in experiment 39"]
+    O -. "after the decision: help of those asked for nothing<br/>× 0.8; below 0.3, replaced" .-> F["Neighbours renewed"]
+```
+
+On the same books in ciphers, at 16 and 32 kinds, with 6 seeds:
+- **Scores did not make peers ask fewer**: 0.86 to 1.07 times as many peers asked per comparison as without scores.
+- **Nor read better or worse**: within 0.03 bit per letter, smaller than the spread between seeds.
+- **Most comparisons change nothing**: two thirds or more, even when asking all, and up to 9 in 10 with neighbours alone. Asking the best neighbour first cannot save a comparison where no one does better, which is likely why scores saved little (not measured).
+
+Details: [experiment 40](experiments.md#40-do-neighbours-scored-by-their-help-let-peers-ask-fewer-of-them).
+
 ## Not yet
 
 - Peers on several machines. Experiment 37 ran peers with delays in one program, every message also checked through TCP on one machine; still to do: separate programs, delays that change, lost messages, and the cost of moving body copies.
 - Peers that learn from each other, not only from what they read.
-- More kinds of text, more peers, and peers that find skills, not only languages. Experiment 39 reached 64 peers in one program; neighbours chosen by how much they helped are still to try (experiment 40).
+- More kinds of text, more peers, and peers that find skills, not only languages. Experiment 39 reached 64 peers in one program. Neighbours scored by how much they helped did not make peers ask fewer (experiment 40); peers that learn when their surprise is a false alarm, and so compare less often, are still to try.
 - Peers that act in a world, not only read.
 - Words that peers share, a stage that reads words and not only letters, and words with a meaning: experiment 38 only found chunks and counted what follows them.
 - Peers that sleep in files on several machines, woken cold, and many of them working together: the 1,000 sleeping peers of experiment 36 were made only to be counted.
