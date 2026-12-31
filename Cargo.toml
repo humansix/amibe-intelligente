@@ -6,7 +6,7 @@ authors = ["Ludovic Drin"]
 rust-version = "1.89"
 description = "LUDRI (Linked Units Developing a Recursive Intelligence): peers that learn from what they meet, without tensors or backpropagation"
 homepage = "https://ludri.org"
-repository = "https://github.com/humansix/ludri"
+repository = "https://github.com/ludri-lab/ludri"
 license = "Apache-2.0"
 publish = false
 
