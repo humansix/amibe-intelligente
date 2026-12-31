@@ -4964,9 +4964,9 @@ MIXES=1 SEEDS=7,8,9 KINDS=16,32 cargo run --release --example neighbours -- targ
 
 *Predictions written on 31 December 2026, before the official books were read for this experiment. They were revised the same day after a review, still before: the first text is in commit d6e1e60.* The review found no error in the code; a stress test on practice books, with every variant, found the reading peer's odds and every decision as alone at every letter. But:
 - **Two numbers were wrong**: deliberating read better in 48 of 48 seed pairs over seeds 7 to 12, as printed, not 47; and one drawn was within 0.0005 of deliberating, not 0.0004. Means are now given exactly, as means of the printed case means.
-- **The chance shifts were given as bounds**: they are one standard deviation of a mean, and the seed pairs are not independent.
+- **The chance shifts were given as bounds**: they are one standard error of a mean, and the seed pairs are not independent.
 - **A blank barely weighs at this share of voices**: its voice soon falls to about the floor (0.001 shared by 2), so prediction 4 nearly holds by construction. It now says so, with the blank rows at other shares.
-- **Widely deliberates with the same peers as always**, the reading peer's neighbours; they differ in the letters read together, and in voices starting again at each comparison. Prediction 3 now speaks of letters read together.
+- **Widely deliberates with the same peers as always**, the reading peer's neighbours; they differ in the letters read together, and in voices starting again at each comparison. Prediction 3 now speaks of letters, and peers, read together.
 - **Prediction 6 compared 8 cases to 4**, and its band is more than half the effect; it is now on the same 4 cases, with a caveat.
 - **A member that was not just asked** reads along from older letters, which may handicap one drawn and always a little.
 
@@ -5084,10 +5084,10 @@ Rows alone read exactly as in experiment 41 on practice: 72 of 72 lines, seeds 1
 **Predictions**, on the 8 official books, 12 seeds. For each row that deliberates, a case's difference is the mean over the 12 seeds of the bits of the row minus those of the same row alone, as printed ("bits against"). **Over the cases** means the mean of these printed differences: over the 8 cases (16 and 32 kinds, at random and with habits, with neighbours and with all before a birth) for deliberating and always, over the 4 cases with neighbours for the others. Seed pairs are those printed as "lower in", counted over the cases: 96 over 8 cases. A contrast between two rows that deliberate is the difference of their means over the cases. A bound counts as within it; a printed mean of 0.000 does not count as below 0.
 1. **Deliberating always helps.** Always: over its 8 cases, at most −0.02 bit per letter, and better in at least 90 of the 96 seed pairs.
 2. **Deliberating at near misses helps a little.** Deliberating: over its 8 cases, at most −0.003, and better in at least 80 of the 96 seed pairs.
-3. **The more letters read together, the more it helps.** Over the 4 cases with neighbours, always reads at least 0.003 better than widely, and widely at least 0.003 better than deliberating.
+3. **The more letters, and peers, read together, the more it helps.** Over the 4 cases with neighbours, always reads at least 0.003 better than widely, and widely at least 0.003 better than deliberating.
 4. **Under this voice rule, odds that know nothing do not help.** With a blank and always with a blank: each, over its 4 cases, between −0.002 and +0.005.
 5. **Voices matter.** With equal voices: over its 4 cases, at least 0.01 worse than the row alone.
-6. **A peer drawn at random helps about as much as the peer asked that did best.** Over the same 4 cases with neighbours, with one drawn is within 0.005 of deliberating. The band is more than half the effect of deliberating on practice: this would show that the peer that did best adds less than 0.005 beyond any other, not that it adds nothing.
+6. **A peer drawn at random helps about as much as the peer asked that did best.** Over the same 4 cases with neighbours, with one drawn is within 0.005 of deliberating. The band is more than half the effect of deliberating on practice: this would show that the peer that did best adds at most 0.005 beyond a peer drawn at random, not that it adds nothing.
 7. **Deliberating always helps most at the start of visits.** Over its 8 cases, the start of visits against the row alone ("start against") is at least 1.5 times the bits against it, both below 0.
 
 Not predicted, but reported: 8 kinds; each case alone; the letters read together; the start of visits but for always; messages and letters read together.
