@@ -222,13 +222,13 @@ flowchart LR
     N -. "the best did better,<br/>not by enough to take the text" .-> M{"Near miss:<br/>learn again?"}
     M -- "taught: the peer asked tells<br/>what it expects, learning nothing" --> T["Reading peer learns the 500 letters again,<br/>aiming at 0.25 × what was expected<br/>+ 0.75 × the letter"]
     M -- "rehearsed: the letters alone" --> L["Reading peer learns<br/>the 500 letters again"]
-    M -. "in its field (chooses): only while young<br/>or near its usual surprise;<br/>what others know (shared): only if<br/>2 peers asked did better" .-> T
+    M -. "in its field (chooses): only while young<br/>or near its usual surprise;<br/>what others know (shared): only if<br/>at least 2 peers asked did better" .-> T
 ```
 
 On the same books in ciphers, at 16 and 32 kinds, with 12 seeds:
 - **Learning the 500 letters again at a near miss helped a little**: 0.020 bit per letter better than not learning again, on the means, better in 62 of 96 seed pairs.
-- **What the neighbour expected added nothing that could be seen**: at a share of 0.25, taught read 0.0125 better than not learning again, within 0.008 of learning the letters alone. Aiming at what the neighbour expected alone (a share of 1) read 0.025 worse than learning the letters again.
-- **Choosing which lessons to take**, two rules from the person behind the project: only in its field (while young, or when its surprise is near its usual one) read as taking every lesson, for 0.60 to 0.68 times the numbers sent; only when two peers asked did better read 0.021 worse than taking every lesson.
+- **What the neighbour expected added nothing that could be seen**: at a share of 0.25, taught read 0.0125 better than not learning again, within 0.008 of learning the letters alone. Aiming at what the neighbour expected alone (a share of 1) read 0.025 worse than learning the letters again, with everyone asked before a birth.
+- **Choosing which lessons to take**, two rules from the person behind the project: only in its field (while young, or when its surprise is near its usual one) read about as well as taking every lesson, for 0.62 to 0.68 times the numbers sent; only when at least two peers asked did better read 0.021 worse than taking every lesson.
 - **Cost**: each lesson from a peer sends 500 answers of 43 numbers (21,500 numbers). All of this is off by default.
 
 Details: [experiment 41](experiments.md#41-do-peers-read-better-when-they-learn-from-the-neighbour-they-asked).
