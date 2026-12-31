@@ -134,7 +134,7 @@
     <div class="label"><span class="acc">L</span>inked <span class="acc">U</span>nits <span class="acc">D</span>eveloping a <span class="acc">R</span>ecursive <span class="acc">I</span>ntelligence</div>
     <h1>LUDRI</h1>
     <p class="lead">Many small peers that learn from what they meet, and find among themselves which one should act, from nothing but how surprised each one is. <b>No tensors. No backpropagation.</b></p>
-    <div class="meta"><span>40 experiments</span><span>Rust</span><span>Open source</span></div>
+    <div class="meta"><span>41 experiments</span><span>Rust</span><span>Open source</span></div>
     <a class="cta" href="https://github.com/ludri-lab/ludri">Read the code</a><a class="cta" href="https://github.com/ludri-lab/ludri/blob/main/docs/experiments.md">Experiment log</a>
   </div>
   <div class="fig label">fig. 0 — peers, neighbours, messages<br>an illustration, not a run</div>
@@ -159,7 +159,7 @@
     <div class="flow">
       <div><span class="k">01 READ</span><p>One peer foresees each letter, is scored on it, then learns it.</p></div>
       <div><span class="k">02 SURPRISE</span><p>Reading much worse than usual for a while, it sends its last 500 letters to the other peers, or to a few neighbours.</p></div>
-      <div><span class="k">03 TASTE</span><p>The peers asked answer how surprised they would have been, without learning. Asking changes no one.</p></div>
+      <div><span class="k">03 TASTE</span><p>The peers asked answer how surprised they would have been, without learning. By default, asking changes no one.</p></div>
       <div><span class="k">04 DECIDE</span><p>The text moves to a peer that clearly does better, or stays, or a new peer is born for it.</p></div>
     </div>
     <div class="outcomes">
@@ -180,7 +180,7 @@
       <tr><th scope="row">What it does</th><td>Small bodies of cells learn within one life what to do, from what they eat. A reader foresees letters, and learns a second language as fast as a newborn while keeping the first, once it is given a way to tell kinds of text apart. Several readers, as peers, find among themselves which one should read, from surprise alone.</td></tr>
       <tr><th scope="row">What is given</th><td>The senses, a few basic acts, the learning rules and their settings, which cells push and which hold, and in most experiments which kind of moment it is. The aim is to give less and less.</td></tr>
       <tr><th scope="row">What it is not</th><td>It does not understand language and is nowhere near a large language model: on letters, simple counts still read better. Its worlds are tiny.</td></tr>
-      <tr><th scope="row">Latest</th><td><span class="tag on">exp. 40</span>Neighbours scored by their help did not make peers ask clearly fewer: scores can save asking only when the best neighbour alone does better, and most comparisons change nothing.</td></tr>
+      <tr><th scope="row">Latest</th><td><span class="tag on">exp. 41</span>On 8 books in ciphers, a peer that learned again the 500 letters on which a neighbour it asked had done better read a little better (0.02 bit per letter). Learning them from what the neighbour expected added nothing that could be seen; aiming at what it expected alone read worse than learning them again.</td></tr>
       </tbody>
     </table>
   </div>
@@ -190,8 +190,7 @@
   <header><div class="n">04</div><h2>Next</h2></header>
   <div class="body">
     <ol class="road">
-      <li class="now"><span class="label">Now</span><p>Peers that learn from the neighbour they ask.</p></li>
-      <li><span class="label">Then</span><p>Peers that deliberate together before one acts.</p></li>
+      <li class="now"><span class="label">Now</span><p>Peers that deliberate together before one acts.</p></li>
       <li><span class="label">Stacking</span><p>The same mechanism, stage over stage: letters into words, words into sentences, sentences into themes.</p></li>
       <li><span class="label">The test</span><p>Learn one language and theme, then another, without slowing down and without forgetting the first.</p></li>
       <li><span class="label">Later</span><p>Peers spread over many machines.</p></li>
