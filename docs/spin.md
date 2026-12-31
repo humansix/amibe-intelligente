@@ -214,8 +214,10 @@ Details: [experiment 40](experiments.md#40-do-neighbours-scored-by-their-help-le
 ## Not yet
 
 - Peers on several machines. Experiment 37 ran peers with delays in one program, every message also checked through TCP on one machine; still to do: separate programs, delays that change, lost messages, and the cost of moving body copies.
-- Peers that learn from each other, not only from what they read.
+- Peers that learn from each other, not only from what they read (experiment 41: learning from the neighbour asked).
 - More kinds of text, more peers, and peers that find skills, not only languages. Experiment 39 reached 64 peers in one program. Neighbours scored by how much they helped did not make peers ask fewer (experiment 40); peers that learn when their surprise is a false alarm, and so compare less often, are still to try.
 - Peers that act in a world, not only read.
-- Words that peers share, a stage that reads words and not only letters, and words with a meaning: experiment 38 only found chunks and counted what follows them.
+- Words that peers share, a stage that reads words and not only letters, and words with a meaning: experiment 38 only found chunks and counted what follows them. Further on, the same mechanism stacked stage over stage: letters into words, words into sentences, sentences into themes.
+- Peers that deliberate together before one acts (experiment 42, planned after experiment 41).
+- The test the project aims at: learn one language and theme, then another, without slowing down and without forgetting the first.
 - Peers that sleep in files on several machines, woken cold, and many of them working together: the 1,000 sleeping peers of experiment 36 were made only to be counted.
