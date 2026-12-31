@@ -119,7 +119,7 @@ pub struct Asking {
     /// what each said, weighed by its voice. Both start with the same voice. After each letter, each voice is multiplied
     /// by the odds its peer gave the letter that came, and a share `voice` of all voices is spread evenly, so that no
     /// peer is silenced for good. Only the reading peer learns, from the letter itself: peers decide as they would
-    /// alone. Assumes no delay.
+    /// alone. Assumes no delay, and readers that can mark their place and go back to it.
     #[serde(default)]
     pub deliberates: u64,
     #[serde(default = "voice")]
@@ -496,7 +496,10 @@ impl Peers {
             !p.blank || ((p.deliberates > 0 || p.always) && !p.widely && !p.blindly),
             "deliberating with a blank, in place of other peers"
         );
-        assert!((0.0..=1.0).contains(&p.voice), "a share of the voices");
+        assert!(
+            p.voice > 0.0 && p.voice <= 1.0,
+            "a share of the voices, never none"
+        );
         let mut first = Peer::new(reader.copy());
         // Kept to make newborns from, never read.
         reader.sleeps();
@@ -2244,6 +2247,8 @@ mod tests {
                 let given = together.expects();
                 let sum: f32 = given.iter().sum();
                 assert!((sum - 1.0).abs() < 1e-3, "{sum}");
+                // The reading peer expects as alone, in a council or not.
+                assert_eq!(together.given, Some(own));
                 if together.deliberating() {
                     with += 1;
                     if (bits(&given, letter) - bits(&own, letter)).abs() > 1e-6 {
@@ -2269,7 +2274,11 @@ mod tests {
                 assert_eq!(together.messages(), alone.messages());
             } else {
                 assert!(numbers >= letters * LETTERS as u64 && numbers % LETTERS as u64 == 0);
-                assert!(together.messages() >= alone.messages() + letters);
+                // Each other peer is sent each letter and answers: two messages.
+                assert_eq!(
+                    together.messages(),
+                    alone.messages() + 2 * numbers / LETTERS as u64
+                );
             }
         }
     }
