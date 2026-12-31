@@ -1412,8 +1412,8 @@ impl Peers {
             peer.reader.reads(letter);
         }
         self.owes(work);
-        // What each other peer expected of the letter, one answer each.
-        self.messages += speakers as u64;
+        // Each other peer is sent the letter, and answers what it expects of the next: two messages each.
+        self.messages += 2 * speakers as u64;
         self.together.0 += 1;
         self.together.1 += (speakers * LETTERS) as u64;
         self.left = self.left.saturating_sub(1);
