@@ -9,10 +9,10 @@
 use std::path::Path;
 use std::time::Instant;
 
-use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::speech::gestures::shore;
-use amibe_intelligente::speech::jobs::{Keeps, Living, Told, body};
-use amibe_intelligente::storage::persistence::{Error, Keep, Store};
+use ludri::lab::in_parallel;
+use ludri::speech::gestures::shore;
+use ludri::speech::jobs::{Keeps, Living, Told, body};
+use ludri::storage::persistence::{Error, Keep, Store};
 
 /// Steps learned before being saved.
 const LEARNS: usize = 160_000;

@@ -4,10 +4,10 @@
 
 use std::time::Instant;
 
-use amibe_intelligente::base::engine::{Engine, SIZE};
-use amibe_intelligente::lab::{Life, Trial, free_living, live, live_many, live_reference};
-use amibe_intelligente::life::body::Physiology;
-use amibe_intelligente::worlds::world::{Scents, World};
+use ludri::base::engine::{Engine, SIZE};
+use ludri::lab::{Life, Trial, free_living, live, live_many, live_reference};
+use ludri::life::body::Physiology;
+use ludri::worlds::world::{Scents, World};
 
 fn main() {
     let trial = Trial {

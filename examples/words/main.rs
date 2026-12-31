@@ -9,8 +9,8 @@
 use std::collections::HashSet;
 use std::thread;
 
-use amibe_intelligente::texts::reading::{Counts, READING, Reader, Reads, bits, letters};
-use amibe_intelligente::texts::words::{
+use ludri::texts::reading::{Counts, READING, Reader, Reads, bits, letters};
+use ludri::texts::words::{
     Chunking, Cutting, Signal, WORDING, Wording, Words, cuts, drawn, scored, spelled, spoken,
     unsure, whole,
 };

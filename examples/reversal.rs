@@ -6,9 +6,9 @@
 
 use std::ops::Range;
 
-use amibe_intelligente::lab::{Life, Trial, free_living, live_many};
-use amibe_intelligente::life::body::Physiology;
-use amibe_intelligente::worlds::world::Scents;
+use ludri::lab::{Life, Trial, free_living, live_many};
+use ludri::life::body::Physiology;
+use ludri::worlds::world::Scents;
 
 const WORLDS: u64 = 200;
 const EVERY: u64 = 1_000;

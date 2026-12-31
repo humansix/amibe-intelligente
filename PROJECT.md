@@ -1,4 +1,6 @@
-# "Amibe Intelligente" project (Artificial Life + Actor Model)
+# LUDRI project (Artificial Life + Actor Model)
+
+> The project was first named "Amibe Intelligente" (*amibe* is French for amoeba). It was renamed LUDRI, *Linked Units Developing a Recursive Intelligence*, on 31 December 2026; the founding text below keeps its first name.
 
 > Founding text of the project, translated from French.
 > Progress: steps 1 and 3 have a first version (Ractor + SQLite, colonies that share a soup, bodies whose cells divide labour), and step 4 has begun on one machine. Evolution exists in the lab. The supervisor does not exist yet, nor the cluster: a soup links two programs, tried on one machine only.

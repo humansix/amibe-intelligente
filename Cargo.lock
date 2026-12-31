@@ -3,22 +3,6 @@
 version = 4
 
 [[package]]
-name = "amibe-intelligente"
-version = "0.1.0"
-dependencies = [
- "bytemuck",
- "chacha20",
- "libc",
- "memmap2",
- "ractor",
- "rand",
- "rusqlite",
- "serde",
- "serde_json",
- "tokio",
-]
-
-[[package]]
 name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -367,6 +351,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "224399e74b87b5f3557511d98dff8b14089b3dadafcab6bb93eab67d3aace965"
 dependencies = [
  "scopeguard",
+]
+
+[[package]]
+name = "ludri"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "chacha20",
+ "libc",
+ "memmap2",
+ "ractor",
+ "rand",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

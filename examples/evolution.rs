@@ -4,9 +4,9 @@
 //!
 //! Protocol and results: `docs/experiments.md`.
 
-use amibe_intelligente::genes::evolution::{Evolution, Genome, RANGES, Selection};
-use amibe_intelligente::lab::{Life, Trial, free_living, live_many};
-use amibe_intelligente::worlds::world::Scents;
+use ludri::genes::evolution::{Evolution, Genome, RANGES, Selection};
+use ludri::lab::{Life, Trial, free_living, live_many};
+use ludri::worlds::world::Scents;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();

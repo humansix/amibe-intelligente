@@ -2,11 +2,11 @@
 //!
 //!     cargo run --release --example trades -- [first seed] [worlds]
 
-use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::life::bodies::{
+use ludri::lab::in_parallel;
+use ludri::life::bodies::{
     Bodies, Calling, DIGESTING, Herd, MOVING, Member, Pasture, SENSING, Shares, Tie, Trades,
 };
-use amibe_intelligente::worlds::commons::sociable;
+use ludri::worlds::commons::sociable;
 
 type Worlds = Vec<Vec<Member>>;
 

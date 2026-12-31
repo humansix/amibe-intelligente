@@ -1,7 +1,11 @@
-# Amibe intelligente
+# LUDRI
+
+*Linked Units Developing a Recursive Intelligence.* Site: [ludri.org](https://ludri.org).
 
 Artificial life made of actors: no tensors, no backpropagation. Each compound has its own memory, energy and
-connections, and learns only from what it perceives itself. *Amibe* is French for amoeba.
+connections, and learns only from what it perceives itself. The project was first named *Amibe intelligente*
+(*amibe* is French for amoeba): the amoeba was step 1, and the aim is now many peers that keep learning, joined in a
+network of the kind we call SPIN.
 
 Vision and steps: [PROJECT.md](PROJECT.md).
 Details: [architecture](docs/architecture.md), [biology](docs/biological-inspiration.md), [scaling](docs/scaling.md), [experiments](docs/experiments.md), [how SPIN works](docs/spin.md).

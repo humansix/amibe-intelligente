@@ -2,9 +2,9 @@
 //!
 //!     cargo run --release --example phrase -- [first seed] [bodies]
 
-use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::speech::gestures::shore;
-use amibe_intelligente::speech::phrase::{By, Phrase, Told, Voice, both, odds, says};
+use ludri::lab::in_parallel;
+use ludri::speech::gestures::shore;
+use ludri::speech::phrase::{By, Phrase, Told, Voice, both, odds, says};
 
 const PERIODS: usize = 12;
 const PERIOD: usize = 20_000;

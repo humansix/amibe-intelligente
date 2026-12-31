@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LUDRI — Linked Units Developing a Recursive Intelligence</title>
+<meta name="description" content="A research notebook on peers that learn from what they meet and route work by surprise. No tensors, no backpropagation.">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%23050607%27/%3E%3Crect x=%276%27 y=%276%27 width=%274%27 height=%274%27 fill=%27%23d4ff3f%27/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #050607; --ink: #d9dde2; --dim: #7a828c; --faint: #3a4048; --line: rgba(255,255,255,.08);
+    --acc: #d4ff3f;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", "IBM Plex Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg); }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+  body { color: var(--ink); font: 400 12.5px/1.75 var(--mono); letter-spacing: .01em; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; text-decoration: none; }
+  ::selection { background: var(--acc); color: var(--bg); }
+  .label { font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+  .acc { color: var(--acc); }
+
+  /* top bar */
+  .bar { position: fixed; inset: 0 0 auto 0; z-index: 10; display: flex; justify-content: space-between; align-items: center;
+         padding: 18px 32px; border-bottom: 1px solid var(--line); background: rgba(5,6,7,.72); backdrop-filter: blur(8px); }
+  .bar .id { font-size: 11px; letter-spacing: .3em; }
+  .bar .id span { color: var(--dim); letter-spacing: .12em; margin-left: 14px; }
+  .bar nav a { font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); margin-left: 26px; }
+  .bar nav a:hover, .bar nav a.gh { color: var(--ink); }
+  .bar nav a i { font-style: normal; color: var(--faint); margin-right: 6px; }
+
+  /* hero */
+  .hero { position: relative; height: 100vh; min-height: 620px; overflow: hidden; border-bottom: 1px solid var(--line); }
+  #net { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hero::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+                 background: linear-gradient(90deg, rgba(5,6,7,.92) 0%, rgba(5,6,7,.5) 30%, rgba(5,6,7,0) 50%),
+                             linear-gradient(0deg, rgba(5,6,7,.9) 0%, rgba(5,6,7,0) 35%); }
+  .hero .copy { position: absolute; left: 32px; bottom: 56px; z-index: 2; max-width: 560px; }
+  .hero h1 { font-weight: 300; font-size: 92px; line-height: .95; letter-spacing: .32em; margin: 18px 0 22px -4px; }
+  .hero .lead { font-size: 13px; color: var(--ink); max-width: 470px; }
+  .hero .lead b { font-weight: 400; color: var(--acc); }
+  .hero .meta { margin-top: 26px; display: flex; gap: 22px; flex-wrap: wrap; }
+  .hero .meta span { font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+  .hero .meta span::before { content: "■"; color: var(--faint); margin-right: 8px; font-size: 8px; vertical-align: 1px; }
+  .hero .fig { position: absolute; right: 32px; bottom: 56px; z-index: 2; text-align: right; }
+  .cta { display: inline-block; margin-top: 30px; padding: 10px 16px; border: 1px solid var(--faint); font-size: 10.5px;
+         letter-spacing: .16em; text-transform: uppercase; transition: border-color .2s, color .2s; }
+  .cta:hover { border-color: var(--acc); color: var(--acc); }
+  .cta + .cta { margin-left: 10px; color: var(--dim); }
+
+  /* sections */
+  section { display: grid; grid-template-columns: 220px 1fr; gap: 32px; padding: 88px 32px; border-bottom: 1px solid var(--line); }
+  section > header .n { font-size: 10.5px; color: var(--acc); letter-spacing: .16em; }
+  section > header h2 { font-weight: 400; font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); margin-top: 6px; }
+  .body { max-width: 860px; }
+  .body > p { max-width: 620px; margin-bottom: 18px; }
+  h3 { font-weight: 400; font-size: 12.5px; color: var(--ink); margin-bottom: 8px; }
+  .cols { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); }
+  .cols > div { padding: 22px 24px 4px 0; }
+  .cols > div + div { padding-left: 24px; border-left: 1px solid var(--line); }
+  .cols p { color: var(--dim); }
+  .cols .k { font-size: 10.5px; color: var(--dim); letter-spacing: .14em; margin-bottom: 14px; display: block; }
+
+  /* flow */
+  .flow { display: grid; grid-template-columns: repeat(4, 1fr); margin: 34px 0 10px; border: 1px solid var(--line); }
+  .flow > div { padding: 18px 18px 20px; position: relative; }
+  .flow > div + div { border-left: 1px solid var(--line); }
+  .flow > div + div::before { content: "→"; position: absolute; left: -7px; top: 16px; background: var(--bg); color: var(--acc); font-size: 11px; line-height: 1; padding: 2px 0; }
+  .flow .k { font-size: 10.5px; color: var(--acc); letter-spacing: .14em; display: block; margin-bottom: 10px; }
+  .flow p { color: var(--dim); }
+  .outcomes { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-top: 0; }
+  .outcomes > div { padding: 14px 18px; color: var(--dim); }
+  .outcomes > div + div { border-left: 1px solid var(--line); }
+  .outcomes b { font-weight: 400; color: var(--ink); }
+  .caption { font-size: 10.5px; color: var(--dim); letter-spacing: .06em; margin-top: 12px; }
+  .caption a { text-decoration: underline; text-underline-offset: 3px; }
+
+  /* spec sheet */
+  table.spec { width: 100%; max-width: 860px; border-collapse: collapse; margin-bottom: 40px; }
+  table.spec th, table.spec td { padding: 11px 0; border-top: 1px solid var(--line); vertical-align: top; text-align: left; }
+  table.spec tr:last-child th, table.spec tr:last-child td { border-bottom: 1px solid var(--line); }
+  table.spec th { font-weight: 400; width: 200px; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); padding-top: 13px; }
+  .tag { display: inline-block; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; padding: 1px 6px; border: 1px solid var(--faint); color: var(--dim); margin-right: 8px; vertical-align: 1px; }
+  .tag.on { border-color: var(--acc); color: var(--acc); }
+
+  /* roadmap */
+  ol.road { list-style: none; border-left: 1px solid var(--line); margin-left: 4px; }
+  ol.road li { position: relative; padding: 0 0 26px 28px; }
+  ol.road li::before { content: ""; position: absolute; left: -4px; top: 7px; width: 7px; height: 7px; background: var(--bg); border: 1px solid var(--faint); }
+  ol.road li.now::before { background: var(--acc); border-color: var(--acc); box-shadow: 0 0 12px var(--acc); }
+  ol.road .label { display: block; margin-bottom: 2px; }
+  ol.road li.now .label { color: var(--acc); }
+  ol.road p { color: var(--dim); max-width: 620px; }
+
+  footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding: 28px 32px 40px; }
+  footer span { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+  footer a:hover { color: var(--acc); }
+
+  @media (max-width: 860px) {
+    .bar { padding: 14px 18px; }
+    .bar .id span, .bar nav a:not(.gh) { display: none; }
+    .hero .copy { left: 18px; right: 18px; bottom: 40px; }
+    .hero h1 { font-size: 54px; letter-spacing: .24em; }
+    .hero .fig { display: none; }
+    .hero::after { background: linear-gradient(0deg, rgba(5,6,7,.96) 0%, rgba(5,6,7,.75) 45%, rgba(5,6,7,.1) 80%); }
+    section { grid-template-columns: 1fr; gap: 22px; padding: 64px 18px; }
+    .cols, .flow, .outcomes { grid-template-columns: 1fr; }
+    .cols > div + div, .flow > div + div, .outcomes > div + div { border-left: 0; border-top: 1px solid var(--line); padding-left: 0; }
+    .flow > div, .outcomes > div { padding-left: 18px; }
+    .flow > div + div::before { content: "↓"; left: 18px; top: -9px; padding: 0 4px; }
+    table.spec th { width: 120px; }
+    footer { padding: 24px 18px 36px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <a class="id" href="#">LUDRI<span>research notebook</span></a>
+  <nav>
+    <a href="#idea"><i>01</i>Idea</a>
+    <a href="#spin"><i>02</i>SPIN</a>
+    <a href="#status"><i>03</i>Status</a>
+    <a href="#next"><i>04</i>Next</a>
+    <a class="gh" href="https://github.com/humansix/ludri">GitHub ↗</a>
+  </nav>
+</div>
+
+<div class="hero">
+  <canvas id="net" aria-hidden="true"></canvas>
+  <div class="copy">
+    <div class="label"><span class="acc">L</span>inked <span class="acc">U</span>nits <span class="acc">D</span>eveloping a <span class="acc">R</span>ecursive <span class="acc">I</span>ntelligence</div>
+    <h1>LUDRI</h1>
+    <p class="lead">Many small peers that learn from what they meet, and find among themselves which one should act, from nothing but how surprised each one is. <b>No tensors. No backpropagation.</b></p>
+    <div class="meta"><span>40 experiments</span><span>Rust</span><span>Open source</span></div>
+    <a class="cta" href="https://github.com/humansix/ludri">Read the code</a><a class="cta" href="https://github.com/humansix/ludri/blob/main/docs/experiments.md">Experiment log</a>
+  </div>
+  <div class="fig label">fig. 0 — peers, neighbours, messages<br>an illustration, not a run</div>
+</div>
+
+<section id="idea">
+  <header><div class="n">01</div><h2>The idea</h2></header>
+  <div class="body">
+    <p>The aim: not one large model, but a society of small ones. Each keeps what it has learned. None is above the others.</p>
+    <div class="cols">
+      <div><span class="k">A</span><h3>Peers, not a monolith</h3><p>Many peers, each with its own memory, joined by nearness and by what they are good at.</p></div>
+      <div><span class="k">B</span><h3>Surprise routes the work</h3><p>A surprised peer asks the others, or only a few neighbours. The one that would be least surprised takes over.</p></div>
+      <div><span class="k">C</span><h3>Learning never stops</h3><p>Inherited genes, links learned along the way, and a memory of what mattered. No training phase to end.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="spin">
+  <header><div class="n">02</div><h2>How it works</h2></header>
+  <div class="body">
+    <p>LUDRI is a network of the kind we call <span class="acc">SPIN</span>, a <em>Surprise-routed Peer Intelligence Network</em>. Today its peers read text, one letter at a time.</p>
+    <div class="flow">
+      <div><span class="k">01 READ</span><p>One peer foresees each letter, is scored on it, then learns it.</p></div>
+      <div><span class="k">02 SURPRISE</span><p>Reading much worse than usual for a while, it sends its last 500 letters to the other peers, or to a few neighbours.</p></div>
+      <div><span class="k">03 TASTE</span><p>The peers asked answer how surprised they would have been, without learning. Asking changes no one.</p></div>
+      <div><span class="k">04 DECIDE</span><p>The text moves to a peer that clearly does better, or stays, or a new peer is born for it.</p></div>
+    </div>
+    <div class="outcomes">
+      <div><b>Hand over</b> — a neighbour reads from now on.</div>
+      <div><b>Keep</b> — no one does better; the peer reads on.</div>
+      <div><b>Birth</b> — the text is new; a peer is born for it.</div>
+    </div>
+    <div class="caption">fig. 1 — one comparison. Details in <a href="https://github.com/humansix/ludri/blob/main/docs/spin.md">docs/spin.md</a>.</div>
+  </div>
+</section>
+
+<section id="status">
+  <header><div class="n">03</div><h2>Where it stands</h2></header>
+  <div class="body">
+    <table class="spec">
+      <tbody>
+      <tr><th scope="row">Form</th><td>A research notebook more than a tool. Each experiment has a question, controls, results and what it does not show; most have predictions written before the run. Failed predictions and mistakes found in review are kept.</td></tr>
+      <tr><th scope="row">What it does</th><td>Small bodies of cells learn within one life what to do, from what they eat. A reader foresees letters, and learns a second language as fast as a newborn while keeping the first, once it is given a way to tell kinds of text apart. Several readers, as peers, find among themselves which one should read, from surprise alone.</td></tr>
+      <tr><th scope="row">What is given</th><td>The senses, a few basic acts, the learning rules and their settings, which cells push and which hold, and in most experiments which kind of moment it is. The aim is to give less and less.</td></tr>
+      <tr><th scope="row">What it is not</th><td>It does not understand language and is nowhere near a large language model: on letters, simple counts still read better. Its worlds are tiny.</td></tr>
+      <tr><th scope="row">Latest</th><td><span class="tag on">exp. 40</span>Neighbours scored by their help did not make peers ask clearly fewer: scores can save asking only when the best neighbour alone does better, and most comparisons change nothing.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="next">
+  <header><div class="n">04</div><h2>Next</h2></header>
+  <div class="body">
+    <ol class="road">
+      <li class="now"><span class="label">Now</span><p>Peers that learn from the neighbour they ask.</p></li>
+      <li><span class="label">Then</span><p>Peers that deliberate together before one acts.</p></li>
+      <li><span class="label">Stacking</span><p>The same mechanism, stage over stage: letters into words, words into sentences, sentences into themes.</p></li>
+      <li><span class="label">The test</span><p>Learn one language and theme, then another, without slowing down and without forgetting the first.</p></li>
+      <li><span class="label">Later</span><p>Peers spread over many machines.</p></li>
+    </ol>
+  </div>
+</section>
+
+<footer>
+  <span>LUDRI · Apache-2.0 · written with Claude</span>
+  <span><a href="https://github.com/humansix/ludri">github.com/humansix/ludri ↗</a></span>
+</footer>
+
+<script>
+// fig. 0 — an illustration of SPIN: a reading peer, when surprised, asks its 3 nearest peers;
+// most of the time nothing changes, sometimes the text moves, rarely a peer is born.
+(() => {
+  const cv = document.getElementById('net'), cx = cv.getContext('2d');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ACC = '212,255,63';
+  let gen = 0, W = 0, H = 0, D, nodes = [], pulses = [], reader = 0, clock = 0, last = 0, next = 1.2, shown = true;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const left = () => (W > 860 ? .4 : .02);
+  function size() {
+    D = Math.min(devicePixelRatio || 1, 2);
+    W = cv.clientWidth; H = cv.clientHeight;
+    cv.width = W * D; cv.height = H * D; cx.setTransform(D, 0, 0, D, 0, 0);
+  }
+  function seed() {
+    nodes = []; pulses = []; gen++;
+    const n = Math.round(Math.min(90, W * H / 14000));
+    for (let i = 0; i < n; i++) add(rnd(W * left(), W * .98), rnd(H * .1, H * .95), 1);
+    reader = nodes.length >> 1;
+  }
+  function add(x, y, a) { nodes.push({ x, y, vx: rnd(-.06, .06), vy: rnd(-.06, .06), a, glow: 0, born: a < 1 }); }
+  function near(i, k) {
+    const p = nodes[i];
+    return nodes.map((q, j) => [j, (q.x - p.x) ** 2 + (q.y - p.y) ** 2]).filter(e => e[0] !== i)
+      .sort((a, b) => a[1] - b[1]).slice(0, k).map(e => e[0]);
+  }
+  function surprise() {
+    const ns = near(reader, 3), from = reader;
+    nodes[from].glow = 1;
+    ns.forEach(j => pulses.push({ a: from, b: j, t: 0, back: false }));
+    const r = Math.random(), g = gen;
+    setTimeout(() => {
+      if (g !== gen) return;
+      if (r < .22) { reader = ns[Math.floor(Math.random() * ns.length)]; nodes[reader].glow = 1; }
+      else if (r < .3 && nodes.length < 110) {
+        const p = nodes[from]; add(p.x + rnd(-40, 40), p.y + rnd(-40, 40), 0); reader = nodes.length - 1;
+      }
+    }, 1500);
+  }
+  function step(dt) {
+    for (const p of nodes) {
+      p.x += p.vx * dt * 60; p.y += p.vy * dt * 60;
+      if (p.x < W * left() - 30) p.vx = Math.abs(p.vx);
+      if (p.x > W) p.vx = -Math.abs(p.vx);
+      if (p.y < 0) p.vy = Math.abs(p.vy);
+      if (p.y > H) p.vy = -Math.abs(p.vy);
+      if (p.a < 1) p.a = Math.min(1, p.a + dt * .5);
+      p.glow = Math.max(0, p.glow - dt * .6);
+    }
+    for (const s of pulses) s.t += dt * 1.4;
+    pulses.filter(s => s.t >= 1 && !s.back).forEach(s => { s.back = true; nodes[s.b].glow = Math.max(nodes[s.b].glow, .6); pulses.push({ a: s.b, b: s.a, t: 0, back: true, reply: true }); });
+    pulses = pulses.filter(s => s.t < 1);
+  }
+  function draw() {
+    cx.clearRect(0, 0, W, H);
+    cx.lineWidth = 1;
+    const nb = nodes.map((_, i) => near(i, 3));
+    for (let i = 0; i < nodes.length; i++) {
+      const p = nodes[i];
+      for (const j of nb[i]) {
+        if (j < i && nb[j].includes(i)) continue;
+        const q = nodes[j];
+        cx.strokeStyle = `rgba(255,255,255,${.075 * Math.min(p.a, q.a)})`;
+        cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(q.x, q.y); cx.stroke();
+      }
+    }
+    for (const s of pulses) {
+      const p = nodes[s.a], q = nodes[s.b];
+      if (!p || !q) continue;
+      const x = p.x + (q.x - p.x) * s.t, y = p.y + (q.y - p.y) * s.t;
+      cx.strokeStyle = `rgba(${ACC},${s.reply ? .18 : .35})`;
+      cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(x, y); cx.stroke();
+      cx.fillStyle = `rgba(${ACC},${s.reply ? .6 : 1})`;
+      cx.fillRect(x - 1.5, y - 1.5, 3, 3);
+    }
+    nodes.forEach((p, i) => {
+      const r = i === reader ? 4 : 2;
+      if (p.glow > 0) {
+        cx.strokeStyle = `rgba(${ACC},${p.glow * .5})`;
+        cx.beginPath(); cx.arc(p.x, p.y, r + 4 + (1 - p.glow) * 18, 0, 7); cx.stroke();
+      }
+      cx.fillStyle = i === reader ? `rgba(${ACC},${p.a})` : `rgba(217,221,226,${(.45 + p.glow * .5) * p.a})`;
+      cx.fillRect(p.x - r / 2, p.y - r / 2, r, r);
+      if (i === reader) { cx.strokeStyle = `rgba(${ACC},.35)`; cx.strokeRect(p.x - 7, p.y - 7, 14, 14); }
+    });
+  }
+  function frame(t) {
+    const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; clock += dt;
+    if (clock > next) { clock = 0; next = rnd(1.8, 3.2); surprise(); }
+    step(dt); draw();
+    if (!still && shown) requestAnimationFrame(frame);
+  }
+  size(); seed();
+  addEventListener('resize', () => {
+    // Phones resize as their address bar hides: start again only if the size really changed.
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (w === W && h === H && Math.min(devicePixelRatio || 1, 2) === D) return;
+    size(); seed(); if (still) draw();
+  });
+  if (still) { draw(); } else {
+    // Pause while the hero is out of sight.
+    new IntersectionObserver(entries => {
+      const e = entries[entries.length - 1];
+      const was = shown; shown = e.isIntersecting;
+      if (shown && !was) { last = performance.now(); requestAnimationFrame(frame); }
+    }).observe(cv);
+    requestAnimationFrame(frame);
+  }
+})();
+</script>
+</body>
+</html>

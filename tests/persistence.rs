@@ -1,13 +1,13 @@
 use std::time::Duration;
 
-use amibe_intelligente::genes::lineage::{Lineage, Population, Way, World};
-use amibe_intelligente::life::amibe::Amibe;
-use amibe_intelligente::life::body::{Body, Physiology};
-use amibe_intelligente::speech::gestures::shore;
-use amibe_intelligente::speech::jobs::{self, Living};
-use amibe_intelligente::speech::phrase::both;
-use amibe_intelligente::storage::persistence::{Keep, Store};
-use amibe_intelligente::worlds::environment::{EnvironmentArgs, Stimulus, live};
+use ludri::genes::lineage::{Lineage, Population, Way, World};
+use ludri::life::amibe::Amibe;
+use ludri::life::body::{Body, Physiology};
+use ludri::speech::gestures::shore;
+use ludri::speech::jobs::{self, Living};
+use ludri::speech::phrase::both;
+use ludri::storage::persistence::{Keep, Store};
+use ludri::worlds::environment::{EnvironmentArgs, Stimulus, live};
 use serde::{Deserialize, Serialize};
 
 struct TempDb(std::path::PathBuf);

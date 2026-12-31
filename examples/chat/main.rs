@@ -13,8 +13,8 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use amibe_intelligente::texts::peers::{ASKING, Asking, Peers};
-use amibe_intelligente::texts::reading::{
+use ludri::texts::peers::{ASKING, Asking, Peers};
+use ludri::texts::reading::{
     ALPHABET, Counts, LETTERS, Odds, READING, Reader, Reads, bits, floored, letters,
 };
 use rand::rngs::StdRng;
@@ -501,7 +501,7 @@ fn serve(spin: &Mutex<Spin>, mut stream: TcpStream) {
         }
         ("GET", "/v1/models") => send(
             &mut stream,
-            &json!({ "object": "list", "data": [{ "id": "spin", "object": "model", "created": 0, "owned_by": "amibe-intelligente" }] }),
+            &json!({ "object": "list", "data": [{ "id": "spin", "object": "model", "created": 0, "owned_by": "ludri" }] }),
         ),
         ("POST", "/v1/chat/completions") => completion(spin, &mut stream, &asked),
         _ => refuse(&mut stream, "404 Not Found", "unknown path"),

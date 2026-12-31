@@ -11,13 +11,13 @@ use std::io::{BufReader, Write};
 use std::net::{TcpListener, TcpStream};
 use std::time::Instant;
 
-use amibe_intelligente::base::link::read_note;
-use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::texts::peers::{ASKING, Asking, Peers};
-use amibe_intelligente::texts::reading::{
+use ludri::base::link::read_note;
+use ludri::lab::in_parallel;
+use ludri::texts::peers::{ASKING, Asking, Peers};
+use ludri::texts::reading::{
     Counts, Course, READING, Reader, Reads, SORTING, Sorting, Sorts, Way, course, letters,
 };
-use amibe_intelligente::texts::wire::{Message, TRYING, Tcp};
+use ludri::texts::wire::{Message, TRYING, Tcp};
 use serde_json::{Value, json};
 
 /// As in experiment 33.

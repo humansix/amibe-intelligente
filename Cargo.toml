@@ -1,10 +1,12 @@
 [package]
-name = "amibe-intelligente"
+name = "ludri"
 version = "0.1.0"
 edition = "2024"
 authors = ["Ludovic Drin"]
 rust-version = "1.89"
-description = "Artificial life made of actors, without tensors or backpropagation"
+description = "LUDRI (Linked Units Developing a Recursive Intelligence): peers that learn from what they meet, without tensors or backpropagation"
+homepage = "https://ludri.org"
+repository = "https://github.com/humansix/ludri"
 license = "Apache-2.0"
 publish = false
 

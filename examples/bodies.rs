@@ -2,9 +2,9 @@
 //!
 //!     cargo run --release --example bodies -- [first seed] [worlds]
 
-use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::life::bodies::{Bodies, Herd, Member, Pasture, Tie};
-use amibe_intelligente::worlds::commons::sociable;
+use ludri::lab::in_parallel;
+use ludri::life::bodies::{Bodies, Herd, Member, Pasture, Tie};
+use ludri::worlds::commons::sociable;
 
 type Worlds = Vec<(Vec<Member>, u32)>;
 

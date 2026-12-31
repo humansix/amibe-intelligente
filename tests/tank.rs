@@ -1,9 +1,9 @@
-use amibe_intelligente::base::link::{self, Frame};
-use amibe_intelligente::lab::free_living;
-use amibe_intelligente::life::organism::{Birth, Organism, OrganismMsg, live};
-use amibe_intelligente::storage::persistence::Store;
-use amibe_intelligente::worlds::tank::{Tank, TankMsg, Tanks};
-use amibe_intelligente::worlds::world::Scents;
+use ludri::base::link::{self, Frame};
+use ludri::lab::free_living;
+use ludri::life::organism::{Birth, Organism, OrganismMsg, live};
+use ludri::storage::persistence::Store;
+use ludri::worlds::tank::{Tank, TankMsg, Tanks};
+use ludri::worlds::world::Scents;
 use ractor::Actor;
 use tokio::net::{TcpListener, TcpStream};
 

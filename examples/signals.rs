@@ -4,9 +4,9 @@
 //!
 //! Protocol and results: `docs/experiments.md`.
 
-use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::speech::language::{WINDOW, alike, habit, left, same};
-use amibe_intelligente::worlds::commons::{Commons, Land, Restraint, Speaker, Speech, sociable};
+use ludri::lab::in_parallel;
+use ludri::speech::language::{WINDOW, alike, habit, left, same};
+use ludri::worlds::commons::{Commons, Land, Restraint, Speaker, Speech, sociable};
 
 const SIGNALS: usize = 4;
 const LIMIT: u64 = 5_000;

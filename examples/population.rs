@@ -4,10 +4,10 @@
 
 use std::time::Instant;
 
-use amibe_intelligente::lab::free_living;
-use amibe_intelligente::life::organism::{Birth, Organism, SAVE_EVERY, live};
-use amibe_intelligente::storage::persistence::{Error, Store};
-use amibe_intelligente::worlds::world::Scents;
+use ludri::lab::free_living;
+use ludri::life::organism::{Birth, Organism, SAVE_EVERY, live};
+use ludri::storage::persistence::{Error, Store};
+use ludri::worlds::world::Scents;
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {
