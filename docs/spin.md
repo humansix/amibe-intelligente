@@ -2,7 +2,7 @@
 
 SPIN (*Surprise-routed Peer Intelligence Network*) is the kind of model this project aims at. Instead of one big model, it has many peers, each with what it has learned, and no one above them. Peers find among themselves which one should act, from nothing but how surprised each one is.
 
-This page shows what exists in the code. It is updated with each step. **Last updated: experiment 40** (`src/texts/peers.rs`, settings in `ASKING`, neighbours in `neighbours`, `hops`, `floods` and `drawn`, scored by their help in `scored`, `fades` and `weak`; the chat in `examples/chat`; words found by surprise in `src/texts/words.rs`; bodies that sleep in files in `src/texts/sleeping.rs`; messages and wires in `src/texts/wire.rs`).
+This page shows what exists in the code. It is updated with each step. **Last updated: experiment 41** (`src/texts/peers.rs`, settings in `ASKING`, neighbours in `neighbours`, `hops`, `floods` and `drawn`, scored by their help in `scored`, `fades` and `weak`, lessons from the neighbour asked in `teaches`, `mixes`, `rehearses`, `chooses`, `shared` and `softly`; the chat in `examples/chat`; words found by surprise in `src/texts/words.rs`; bodies that sleep in files in `src/texts/sleeping.rs`; messages and wires in `src/texts/wire.rs`).
 
 ## What exists: peers that read
 
@@ -31,7 +31,7 @@ flowchart LR
     R == "hand over: the text goes to<br/>the least surprised other peer" ==> A
 ```
 
-Only one peer reads at a time. The other peers keep what they know and spend nothing until they are sent letters. A peer that is sent letters only tastes them: it expects them without learning, so asking does not change it. The newborn on trial is the exception: it learns every letter, at full cost.
+Only one peer reads at a time. The other peers keep what they know and spend nothing until they are sent letters. A peer that is sent letters only tastes them: it expects them without learning, so asking does not change it. The newborn on trial is the exception: it learns every letter, at full cost. With the lessons of experiment 41, set apart, the reading peer may learn again from what a peer asked expected; the peer asked still learns nothing.
 
 ## What happens at each letter
 
@@ -211,13 +211,35 @@ On the same books in ciphers, at 16 and 32 kinds, with 6 seeds:
 
 Details: [experiment 40](experiments.md#40-do-neighbours-scored-by-their-help-let-peers-ask-fewer-of-them).
 
+## Peers that learn again from the neighbour asked (experiment 41)
+
+Sometimes a peer asked does better than the reading peer on the 500 letters compared, but not by enough to be given the text: a **near miss**. With `teaches` set, the reading peer then learns those letters again from that peer. Both go back to where the letters begin; at each letter the peer asked tells what it expects, learning nothing, and the reading peer learns the letter, aiming at 0.25 (`mixes`) of what the peer asked expected and 0.75 of the letter itself. At the end both are where they were. With `rehearses` set instead, the reading peer learns the same letters again from the letters alone, as a control; `softly` gives it taught's steps.
+
+```mermaid
+flowchart LR
+    R["Reading peer, surprised"] -- "its last 500 letters" --> N["Neighbours asked"]
+    N -- "answer: bits per letter" --> R
+    N -. "the best did better,<br/>not by enough to take the text" .-> M{"Near miss:<br/>learn again?"}
+    M -- "taught: the peer asked tells<br/>what it expects, learning nothing" --> T["Reading peer learns the 500 letters again,<br/>aiming at 0.25 × what was expected<br/>+ 0.75 × the letter"]
+    M -- "rehearsed: the letters alone" --> L["Reading peer learns<br/>the 500 letters again"]
+    M -. "in its field (chooses): only while young<br/>or near its usual surprise;<br/>what others know (shared): only if<br/>2 peers asked did better" .-> T
+```
+
+On the same books in ciphers, at 16 and 32 kinds, with 12 seeds:
+- **Learning the 500 letters again at a near miss helped a little**: 0.020 bit per letter better than not learning again, on the means, better in 62 of 96 seed pairs.
+- **What the neighbour expected added nothing that could be seen**: at a share of 0.25, taught read 0.0125 better than not learning again, within 0.008 of learning the letters alone. Aiming at what the neighbour expected alone (a share of 1) read 0.025 worse than learning the letters again.
+- **Choosing which lessons to take**, two rules from the person behind the project: only in its field (while young, or when its surprise is near its usual one) read as taking every lesson, for 0.60 to 0.68 times the numbers sent; only when two peers asked did better read 0.021 worse than taking every lesson.
+- **Cost**: each lesson from a peer sends 500 answers of 43 numbers (21,500 numbers). All of this is off by default.
+
+Details: [experiment 41](experiments.md#41-do-peers-read-better-when-they-learn-from-the-neighbour-they-asked).
+
 ## Not yet
 
 - Peers on several machines. Experiment 37 ran peers with delays in one program, every message also checked through TCP on one machine; still to do: separate programs, delays that change, lost messages, and the cost of moving body copies.
-- Peers that learn from each other, not only from what they read (experiment 41: learning from the neighbour asked).
+- Peers that learn from each other in a way that adds to learning again: in experiment 41, what the neighbour asked expected added nothing that could be seen beyond learning the same letters again.
 - More kinds of text, more peers, and peers that find skills, not only languages. Experiment 39 reached 64 peers in one program. Neighbours scored by how much they helped did not make peers ask fewer (experiment 40); peers that learn when their surprise is a false alarm, and so compare less often, are still to try.
 - Peers that act in a world, not only read.
 - Words that peers share, a stage that reads words and not only letters, and words with a meaning: experiment 38 only found chunks and counted what follows them. Further on, the same mechanism stacked stage over stage: letters into words, words into sentences, sentences into themes.
-- Peers that deliberate together before one acts (experiment 42, planned after experiment 41).
+- Peers that deliberate together before one acts (experiment 42, next).
 - The test the project aims at: learn one language and theme, then another, without slowing down and without forgetting the first.
 - Peers that sleep in files on several machines, woken cold, and many of them working together: the 1,000 sleeping peers of experiment 36 were made only to be counted.
