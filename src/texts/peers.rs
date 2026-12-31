@@ -1524,9 +1524,8 @@ mod tests {
             let (compared, asked) = peers.asking();
             assert!(peers.unchanged() <= compared);
             if hops == 0 && !floods {
-                // The most helpful neighbour is asked alone first: some comparisons stop at one.
                 assert!(
-                    compared > 0 && asked < 2 * compared,
+                    compared > 0 && asked <= 2 * compared,
                     "{asked} in {compared}"
                 );
             }

@@ -207,7 +207,7 @@ flowchart LR
 On the same books in ciphers, at 16 and 32 kinds, with 6 seeds:
 - **Scores did not make peers ask clearly fewer**: 0.86 to 1.07 times as many peers asked per comparison as without scores, with everyone asked before a birth (0.87 to 1.08 in all).
 - **Nor read clearly better or worse there**: within 0.03 bit per letter on the means, with differences both ways seed by seed in 7 of 8 cases. With neighbours alone, scores read worse in 4 of 6 cases.
-- **Scores can save asking only when the best neighbour alone does better.** At 32 kinds, about half of the peers asked or more went to asking everyone before a birth, and 0.66 or more of the comparisons changed nothing, even when asking all.
+- **Scores can save asking only when the best neighbour alone does better.** At 32 kinds without hops, about half of the peers asked or more went to asking everyone before a birth, and 0.66 or more of the comparisons changed nothing, even when asking all.
 
 Details: [experiment 40](experiments.md#40-do-neighbours-scored-by-their-help-let-peers-ask-fewer-of-them).
 
