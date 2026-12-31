@@ -297,7 +297,9 @@ enum Pending {
         best: Option<(usize, f32)>,
         learns: bool,
         surprised: bool,
-        /// Times the letters went on to the neighbours of those asked, and where those asked last begin in `asked`.
+        /// Times the letters went on to the neighbours of those asked (hops), and where those whose neighbours the
+        /// next hop asks begin in `asked`. With scored neighbours, the reading peer's other neighbours are asked
+        /// before any hop, and the next hop starts from all of them.
         hopped: usize,
         ring: usize,
     },
@@ -1048,8 +1050,9 @@ impl Peers {
         false
     }
 
-    /// If the letters should go on to the neighbours of those asked last (from `ring` in `asked`), those not asked
-    /// yet.
+    /// If the letters should go on, where to, and whether that is a hop: with scored neighbours, first to the
+    /// reading peer's other neighbours; then to the neighbours of those asked last (from `ring` in `asked`), not
+    /// asked yet; then, before a birth, to every peer not asked yet.
     fn relay(
         &mut self,
         mine: f32,

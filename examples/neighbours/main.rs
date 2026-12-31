@@ -316,10 +316,12 @@ fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> Value {
             let mut last_reader = vec![usize::MAX; kinds];
             let mut asking_then = (0, 0);
             let mut unchanged_then = 0;
+            let mut replaced_then = 0;
             for (v, (kind, text)) in course.iter().enumerate() {
                 if half(v) == 2 && (v == 0 || half(v - 1) != 2) {
                     asking_then = peers.asking();
                     unchanged_then = peers.unchanged();
+                    replaced_then = peers.replaced();
                 }
                 let h = &mut halves[half(v)];
                 let sent = peers.messages();
@@ -350,7 +352,7 @@ fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> Value {
             halves[2].asked = asked - asking_then.1;
             halves[1].asked = compared - asking_then.0;
             holds = peers.holds();
-            replaced = peers.replaced();
+            replaced = peers.replaced() - replaced_then;
             unchanged = peers.unchanged() - unchanged_then;
             (name.to_string(), peers.peers().0)
         }
@@ -505,6 +507,13 @@ fn main() {
                     })
                     .collect();
                 let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len().max(1) as f64;
+                // Comparisons that changed nothing, over all comparisons, summed over the seeds.
+                let (nothing, compared) = these.iter().fold((0.0, 0.0), |(n, c), r| {
+                    (
+                        n + r["unchanged"].as_f64().unwrap_or(0.0),
+                        c + r["compared"].as_f64().unwrap_or(0.0),
+                    )
+                });
                 let low = more.iter().copied().fold(f64::MAX, f64::min);
                 let high = more.iter().copied().fold(f64::MIN, f64::max);
                 println!(
@@ -514,6 +523,13 @@ fn main() {
                     mean(&more),
                     mean(&per)
                 );
+                if experiment() == 40 {
+                    println!(
+                        "  asked {:.3} per comparison; changed nothing {:.3} of comparisons",
+                        mean(&per),
+                        nothing / compared.max(1.0)
+                    );
+                }
             }
         }
     }
