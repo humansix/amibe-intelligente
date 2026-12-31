@@ -1,6 +1,10 @@
-//! Experiment 39: can many peers find which of them should read by asking only a few neighbours?
+//! Experiments 39 and 40: can many peers find which of them should read by asking only a few neighbours? And
+//! with neighbours scored by their help?
 //!
-//!     cargo run --release --example neighbours -- [texts folder] [practice | official]
+//!     cargo run --release --example neighbours -- [texts folder] [practice | official] [39 | 40]
+//!
+//! Experiment 40 writes `target/neighbours-40.html` (or `target/neighbours-practice-40.html`). `SEEDS`, `KINDS`
+//! and `ONLY` (rows whose name holds these words, and asking all) shorten a run; `FADES` and `WEAK` change the scores (practice).
 //!
 //! Each kind of text is a book written with its own cipher: its letters swapped for others, the same way all along.
 //! Peers read every kind once in order, which makes them; then kinds come back, either at random or mostly after the
@@ -147,12 +151,76 @@ enum Row {
     Told,
 }
 
+/// Which experiment: 39 (neighbours, hops, all before a birth) or 40 (neighbours scored by their help).
+fn experiment() -> u32 {
+    std::env::args().nth(3).map_or(39, |e| match e.as_str() {
+        "39" => 39,
+        "40" => 40,
+        _ => panic!("experiment 39 or 40"),
+    })
+}
+
+/// How help fades and when a neighbour is weak: `ASKING`'s, unless `FADES` or `WEAK` say otherwise.
+fn scores() -> (f32, f32) {
+    let env =
+        |name: &str, or: f32| std::env::var(name).map_or(or, |v| v.parse().expect("a number"));
+    (env("FADES", ASKING.fades), env("WEAK", ASKING.weak))
+}
+
 fn rows() -> Vec<Row> {
+    let all = every_row();
+    match std::env::var("ONLY") {
+        Ok(words) => all
+            .into_iter()
+            .filter(|r| match r {
+                // Asking all is kept: the others are scored against it.
+                Row::Peers(name, _) => *name == "all" || name.contains(words.as_str()),
+                Row::Told => "told".contains(words.as_str()),
+            })
+            .collect(),
+        Err(_) => all,
+    }
+}
+
+fn every_row() -> Vec<Row> {
     let near = Asking {
         neighbours: NEIGHBOURS,
         ..SETTINGS
     };
     let hops = |h: usize| Asking { hops: h, ..near };
+    if experiment() == 40 {
+        let (fades, weak) = scores();
+        let scored = |a: Asking| Asking {
+            scored: true,
+            fades,
+            weak,
+            ..a
+        };
+        let floods = |a: Asking| Asking { floods: true, ..a };
+        return vec![
+            Row::Peers("all", SETTINGS),
+            Row::Peers("neighbours", near),
+            Row::Peers("scored neighbours", scored(near)),
+            Row::Peers("neighbours, all before a birth", floods(near)),
+            Row::Peers(
+                "scored neighbours, all before a birth",
+                scored(floods(near)),
+            ),
+            Row::Peers("neighbours, 2 hops, all before a birth", floods(hops(2))),
+            Row::Peers(
+                "scored neighbours, 2 hops, all before a birth",
+                scored(floods(hops(2))),
+            ),
+            Row::Peers(
+                "drawn neighbours, 2 hops, all before a birth",
+                Asking {
+                    drawn: true,
+                    ..floods(hops(2))
+                },
+            ),
+            Row::Told,
+        ];
+    }
     vec![
         Row::Peers("all", SETTINGS),
         Row::Peers("neighbours", near),
@@ -204,6 +272,8 @@ struct Half {
 fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> Value {
     let started = std::time::Instant::now();
     let mut holds = 0;
+    let mut replaced = 0;
+    let mut unchanged = 0;
     let mut halves = [Half::default(), Half::default(), Half::default()];
     let half = |v: usize| {
         if v < kinds {
@@ -246,9 +316,13 @@ fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> Value {
             let mut peers = Peers::new(p, Box::new(Reads::new(READING)));
             let mut last_reader = vec![usize::MAX; kinds];
             let mut asking_then = (0, 0);
+            let mut unchanged_then = 0;
+            let mut replaced_then = 0;
             for (v, (kind, text)) in course.iter().enumerate() {
                 if half(v) == 2 && (v == 0 || half(v - 1) != 2) {
                     asking_then = peers.asking();
+                    unchanged_then = peers.unchanged();
+                    replaced_then = peers.replaced();
                 }
                 let h = &mut halves[half(v)];
                 let sent = peers.messages();
@@ -279,6 +353,8 @@ fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> Value {
             halves[2].asked = asked - asking_then.1;
             halves[1].asked = compared - asking_then.0;
             holds = peers.holds();
+            replaced = peers.replaced() - replaced_then;
+            unchanged = peers.unchanged() - unchanged_then;
             (name.to_string(), peers.peers().0)
         }
     };
@@ -296,7 +372,7 @@ fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> Value {
         "row": name, "kinds": kinds, "peers": made,
         "first": score(&halves[0]), "forming": score(&halves[1]), "scored": score(&halves[2]),
         "compared": halves[1].asked, "asked": halves[2].asked,
-        "seconds": started.elapsed().as_secs_f64(), "bytes": 4 * holds,
+        "seconds": started.elapsed().as_secs_f64(), "bytes": 4 * holds, "replaced": replaced, "unchanged": unchanged,
     })
 }
 
@@ -326,6 +402,10 @@ fn main() {
         .map(|k| k.split(',').map(|n| n.parse().expect("a number")).collect())
         .unwrap_or_else(|_| vec![1, 2, 3]);
     let started = std::time::Instant::now();
+    if experiment() == 40 {
+        let (fades, weak) = scores();
+        println!("experiment 40: help fades by {fades}, weak below {weak}");
+    }
     let mut results = Vec::new();
     for &seed in &seeds {
         for &kinds in &sizes {
@@ -369,6 +449,12 @@ fn main() {
                         r["bytes"].as_f64().unwrap_or(0.0) / 1e9,
                         r["seconds"].as_f64().unwrap_or(0.0)
                     );
+                    if experiment() == 40 && r["row"] != json!("told") {
+                        println!(
+                            "  {} of {} comparisons changed nothing; {} neighbours replaced",
+                            r["unchanged"], r["compared"], r["replaced"]
+                        );
+                    }
                     r["habits"] = json!(habits);
                     r["seed"] = json!(seed);
                     r["again"] = json!(again);
@@ -422,6 +508,13 @@ fn main() {
                     })
                     .collect();
                 let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len().max(1) as f64;
+                // Comparisons that changed nothing, over all comparisons, summed over the seeds.
+                let (nothing, compared) = these.iter().fold((0.0, 0.0), |(n, c), r| {
+                    (
+                        n + r["unchanged"].as_f64().unwrap_or(0.0),
+                        c + r["compared"].as_f64().unwrap_or(0.0),
+                    )
+                });
                 let low = more.iter().copied().fold(f64::MAX, f64::min);
                 let high = more.iter().copied().fold(f64::MIN, f64::max);
                 println!(
@@ -431,6 +524,13 @@ fn main() {
                     mean(&more),
                     mean(&per)
                 );
+                if experiment() == 40 {
+                    println!(
+                        "  asked {:.3} per comparison; changed nothing {:.3} of comparisons",
+                        mean(&per),
+                        nothing / compared.max(1.0)
+                    );
+                }
             }
         }
     }
@@ -441,13 +541,21 @@ fn main() {
 
 /// Writes the page, which reloads itself until the run is done.
 fn write(set: &str, seconds: f64, results: &[Value], done: bool) -> String {
+    let (fades, weak) = scores();
     let data = json!({"set": set, "seconds": seconds, "visit": VISIT, "returns": RETURNS,
-        "neighbours": NEIGHBOURS, "habit": HABIT, "done": done, "results": results});
+        "neighbours": NEIGHBOURS, "habit": HABIT, "experiment": experiment(), "fades": fades, "weak": weak,
+        "done": done, "results": results});
     let page = include_str!("page.html").replace("/* data */ null", &data.to_string());
     let path = if set == "official" {
-        "target/neighbours.html".to_string()
+        format!(
+            "target/neighbours{}.html",
+            if experiment() == 40 { "-40" } else { "" }
+        )
     } else {
-        format!("target/neighbours-{set}.html")
+        format!(
+            "target/neighbours-{set}{}.html",
+            if experiment() == 40 { "-40" } else { "" }
+        )
     };
     std::fs::write(&path, page).expect("the page");
     path
