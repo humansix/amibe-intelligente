@@ -5,11 +5,11 @@
 
 use std::time::{Duration, Instant};
 
-use amibe_intelligente::base::compound::CompoundMsg;
-use amibe_intelligente::base::signals::Signal;
-use amibe_intelligente::life::amibe::Amibe;
-use amibe_intelligente::life::body::Physiology;
-use amibe_intelligente::storage::persistence::{Error, Store};
+use ludri::base::compound::CompoundMsg;
+use ludri::base::signals::Signal;
+use ludri::life::amibe::Amibe;
+use ludri::life::body::Physiology;
+use ludri::storage::persistence::{Error, Store};
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {

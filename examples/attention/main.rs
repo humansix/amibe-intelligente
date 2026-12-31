@@ -6,12 +6,10 @@
 use std::fmt::Write;
 use std::time::Instant;
 
-use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::life::attention::{
-    Gate, HEED, Listens, Meadow, Opens, PUSHES, Scene, Told, meadow,
-};
-use amibe_intelligente::life::nerves::Plasticity;
-use amibe_intelligente::speech::gestures::shore;
+use ludri::lab::in_parallel;
+use ludri::life::attention::{Gate, HEED, Listens, Meadow, Opens, PUSHES, Scene, Told, meadow};
+use ludri::life::nerves::Plasticity;
+use ludri::speech::gestures::shore;
 
 const PERIODS: usize = 10;
 const PERIOD: usize = 6_000;

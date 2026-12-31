@@ -1,4 +1,5 @@
-//! Amibe intelligente: artificial life made of actors, without tensors or backpropagation.
+//! LUDRI (Linked Units Developing a Recursive Intelligence), first named Amibe intelligente: artificial life made of
+//! actors, without tensors or backpropagation.
 
 pub mod base;
 pub mod genes;

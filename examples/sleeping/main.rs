@@ -22,13 +22,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::storage::links::{Links, Mapped};
-use amibe_intelligente::texts::peers::{ASKING, Asking, Peers};
-use amibe_intelligente::texts::reading::{
+use ludri::lab::in_parallel;
+use ludri::storage::links::{Links, Mapped};
+use ludri::texts::peers::{ASKING, Asking, Peers};
+use ludri::texts::reading::{
     Course, INPUTS, LETTERS, READING, Reader, Reads, Way, bits, course, letters,
 };
-use amibe_intelligente::texts::sleeping::{SLEEPING, SLEEPS, Sleeps, WAKES, WAKING};
+use ludri::texts::sleeping::{SLEEPING, SLEEPS, Sleeps, WAKES, WAKING};
 use serde_json::{Value, json};
 
 /// As in experiment 33: letters of the first text, of the second, then of the first again; kept apart at the end of

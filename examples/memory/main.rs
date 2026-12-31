@@ -16,13 +16,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Instant;
 
-use amibe_intelligente::storage::links::{
-    Cached, DiskUse, Links, Logged, Mapped, Plain, Ram, Sqlite,
-};
-use amibe_intelligente::texts::reading::{
-    INPUTS, LETTERS, Odds, READING, Reader, Reads, bits, letters,
-};
-use amibe_intelligente::texts::stored::{Head, Stored};
+use ludri::storage::links::{Cached, DiskUse, Links, Logged, Mapped, Plain, Ram, Sqlite};
+use ludri::texts::reading::{INPUTS, LETTERS, Odds, READING, Reader, Reads, bits, letters};
+use ludri::texts::stored::{Head, Stored};
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
 

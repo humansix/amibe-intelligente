@@ -6,10 +6,10 @@
 use std::fmt::Write;
 use std::ops::Range;
 
-use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::life::nerves::{Memory, Plasticity};
-use amibe_intelligente::speech::gestures::shore;
-use amibe_intelligente::speech::jobs::{
+use ludri::lab::in_parallel;
+use ludri::life::nerves::{Memory, Plasticity};
+use ludri::speech::gestures::shore;
+use ludri::speech::jobs::{
     Body, Event, HEEDS, Hears, Heed, LEGS, MOUTHS, NOSES, Scene, Told, body,
 };
 

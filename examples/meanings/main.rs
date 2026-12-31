@@ -2,12 +2,12 @@
 //!
 //!     cargo run --release --example meanings -- [first seed] [lives]
 
-use amibe_intelligente::base::dice::Dice;
-use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::speech::gestures::shore;
-use amibe_intelligente::speech::jobs::{Body, DOUBTS, Doubt, HEEDS, Hears, Heed, body};
-use amibe_intelligente::worlds::situations::FINDS;
-use amibe_intelligente::worlds::versions::{TURNS, Turns};
+use ludri::base::dice::Dice;
+use ludri::lab::in_parallel;
+use ludri::speech::gestures::shore;
+use ludri::speech::jobs::{Body, DOUBTS, Doubt, HEEDS, Hears, Heed, body};
+use ludri::worlds::situations::FINDS;
+use ludri::worlds::versions::{TURNS, Turns};
 use rand::SeedableRng;
 use std::collections::HashSet;
 

@@ -3,10 +3,10 @@
 //!
 //!     cargo run --release --example doubt -- [first seed] [lives]
 
-use amibe_intelligente::base::dice::Dice;
-use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::speech::gestures::shore;
-use amibe_intelligente::speech::jobs::{
+use ludri::base::dice::Dice;
+use ludri::lab::in_parallel;
+use ludri::speech::gestures::shore;
+use ludri::speech::jobs::{
     Body, DOUBTS, DOUBTS_ALL, Doubt, HEEDS, Hears, Heed, Living, SURE, body,
 };
 use rand::SeedableRng;

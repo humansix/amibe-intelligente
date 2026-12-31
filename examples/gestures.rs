@@ -2,9 +2,9 @@
 //!
 //!     cargo run --release --example gestures -- [first seed] [amibes]
 
-use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::life::nerves::{FADING, Memory, PLASTICITY, Plasticity};
-use amibe_intelligente::speech::gestures::{Change, Days, LEARNED, Mind, Shore, WRITTEN, shore};
+use ludri::lab::in_parallel;
+use ludri::life::nerves::{FADING, Memory, PLASTICITY, Plasticity};
+use ludri::speech::gestures::{Change, Days, LEARNED, Mind, Shore, WRITTEN, shore};
 
 const PERIODS: usize = 12;
 const PERIOD: usize = 5_000;

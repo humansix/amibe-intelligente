@@ -6,12 +6,12 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use amibe_intelligente::lab::{SIZE, Trial, free_living, live_many};
-use amibe_intelligente::life::amibe::{Amibe, is_alive};
-use amibe_intelligente::life::body::Physiology;
-use amibe_intelligente::storage::persistence::{Error, Store};
-use amibe_intelligente::worlds::environment::{EnvironmentArgs, live};
-use amibe_intelligente::worlds::world::{Scents, World};
+use ludri::lab::{SIZE, Trial, free_living, live_many};
+use ludri::life::amibe::{Amibe, is_alive};
+use ludri::life::body::Physiology;
+use ludri::storage::persistence::{Error, Store};
+use ludri::worlds::environment::{EnvironmentArgs, live};
+use ludri::worlds::world::{Scents, World};
 
 const WORLDS: u64 = 30;
 /// State is sampled at this interval: ages are rounded up to the next sample.

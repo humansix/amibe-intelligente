@@ -8,14 +8,14 @@
 
 use std::time::Duration;
 
-use amibe_intelligente::base::link::{self, Frame};
-use amibe_intelligente::lab::{free_living, in_parallel};
-use amibe_intelligente::life::body::Physiology;
-use amibe_intelligente::life::organism::{Birth, Organism, OrganismMsg, live};
-use amibe_intelligente::storage::persistence::{Error, Store};
-use amibe_intelligente::worlds::soup::{Circles, Colony, Soup};
-use amibe_intelligente::worlds::tank::{Tank, TankMsg, Tanks};
-use amibe_intelligente::worlds::world::{Scents, World};
+use ludri::base::link::{self, Frame};
+use ludri::lab::{free_living, in_parallel};
+use ludri::life::body::Physiology;
+use ludri::life::organism::{Birth, Organism, OrganismMsg, live};
+use ludri::storage::persistence::{Error, Store};
+use ludri::worlds::soup::{Circles, Colony, Soup};
+use ludri::worlds::tank::{Tank, TankMsg, Tanks};
+use ludri::worlds::world::{Scents, World};
 use ractor::Actor;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -245,7 +245,7 @@ async fn first(first_seed: u64) -> Result<(), Error> {
         };
         let seeds: Vec<u64> = (first_seed..first_seed + COLONIES).collect();
         let lives = in_parallel(&seeds, |&seed| colony.live(seed));
-        let row = |life: amibe_intelligente::lab::Life| {
+        let row = |life: ludri::lab::Life| {
             let food = life.eaten.iter().filter(|&&food| food).count() as u64;
             let mut row = [0; NUMBERS];
             row[..4].copy_from_slice(&[

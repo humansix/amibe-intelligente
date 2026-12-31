@@ -13,9 +13,9 @@
 
 use std::thread;
 
-use amibe_intelligente::texts::peers::{ASKING, Asking, Peers};
-use amibe_intelligente::texts::reading::{ALPHABET, READING, Reader, Reads, bits, letters};
-use amibe_intelligente::texts::words::drawn;
+use ludri::texts::peers::{ASKING, Asking, Peers};
+use ludri::texts::reading::{ALPHABET, READING, Reader, Reads, bits, letters};
+use ludri::texts::words::drawn;
 use serde_json::{Value, json};
 
 /// Letters a kind is read for at each visit; visits after the first, by kind.

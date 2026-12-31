@@ -2,12 +2,10 @@
 //!
 //!     cargo run --release --example situations -- [first seed] [lives]
 
-use amibe_intelligente::lab::in_parallel;
-use amibe_intelligente::speech::gestures::shore;
-use amibe_intelligente::speech::jobs::{
-    Body, Event, HEEDS, Hears, Heed, MOMENTS, MORE_MOMENTS, body,
-};
-use amibe_intelligente::worlds::situations::{FINDS, Finds};
+use ludri::lab::in_parallel;
+use ludri::speech::gestures::shore;
+use ludri::speech::jobs::{Body, Event, HEEDS, Hears, Heed, MOMENTS, MORE_MOMENTS, body};
+use ludri::worlds::situations::{FINDS, Finds};
 
 const PERIOD: usize = 10_000;
 /// Periods with four kinds of moments, then with two more.
