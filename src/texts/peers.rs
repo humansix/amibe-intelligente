@@ -14,7 +14,7 @@ use std::collections::VecDeque;
 
 use serde::{Deserialize, Serialize};
 
-use crate::texts::reading::{Odds, Reader, bits};
+use crate::texts::reading::{LETTERS, Odds, Reader, bits};
 use crate::texts::wire::{Message, Queue, TRYING, Wire};
 
 /// How peers ask each other.
@@ -86,6 +86,30 @@ pub struct Asking {
     pub fades: f32,
     #[serde(default = "weak")]
     pub weak: f32,
+    /// When a peer asked did better than the reading peer on the letters compared, but not by enough to be given the
+    /// text, the reading peer learns those letters again, aiming at what that peer expected of each, mixed with the
+    /// letter itself: `mixes` is the share of what that peer expected. It learns from the peer it asked. Assumes no
+    /// delay, and readers that can go back to where a text begins.
+    #[serde(default)]
+    pub teaches: bool,
+    #[serde(default = "mixes")]
+    pub mixes: f32,
+    /// At the same moments, the reading peer learns those letters again from the letters alone, with no peer to learn
+    /// from: a control for `teaches`.
+    #[serde(default)]
+    pub rehearses: bool,
+    /// With `teaches`, the reading peer learns only in its own field: while it is young, or if it was not more than
+    /// `worse` above its usual surprise on the letters compared. A text far from what it knows is left to others.
+    #[serde(default)]
+    pub chooses: bool,
+    /// With `teaches`, the reading peer learns only what several peers know: if at least two of the peers asked did
+    /// better than it on the letters compared. What only one knows is left to that one.
+    #[serde(default)]
+    pub shared: bool,
+}
+
+fn mixes() -> f32 {
+    ASKING.mixes
 }
 
 fn fades() -> f32 {
@@ -120,6 +144,11 @@ pub const ASKING: Asking = Asking {
     scored: false,
     fades: 0.8,
     weak: 0.3,
+    teaches: false,
+    mixes: 0.5,
+    rehearses: false,
+    chooses: false,
+    shared: false,
 };
 
 struct Peer {
@@ -350,6 +379,15 @@ pub struct Peers {
     replaced: u64,
     /// Comparisons by sending letters after which the same peer read on and no peer was born, since it began.
     unchanged: u64,
+    /// Where a peer could learn from another, since it began: see `openings`.
+    openings: [f64; 8],
+    /// The peer that gave the text to the one reading, the last time it changed hands.
+    gave: Option<usize>,
+    /// Times the reading peer learned letters again, since it began; and numbers it was sent to learn them from.
+    taught: u64,
+    lessons: u64,
+    /// Peers asked in this comparison that did better than the reading peer.
+    beaten: usize,
 }
 
 impl Peers {
@@ -363,6 +401,18 @@ impl Peers {
         assert!(
             !p.scored || p.delay == 0,
             "scored neighbours assume no delay"
+        );
+        assert!(
+            !(p.teaches || p.rehearses) || (p.delay == 0 && !p.recent && !p.everyone),
+            "learning again assumes no delay, and that the last letters are those compared"
+        );
+        assert!(
+            !(p.teaches && p.rehearses),
+            "learning from a peer, or from the letters alone"
+        );
+        assert!(
+            p.teaches || !(p.chooses || p.shared),
+            "choosing what to learn from a peer"
         );
         let mut first = Peer::new(reader.copy());
         // Kept to make newborns from, never read.
@@ -397,6 +447,11 @@ impl Peers {
             flooded: false,
             replaced: 0,
             unchanged: 0,
+            openings: [0.0; 8],
+            gave: None,
+            taught: 0,
+            lessons: 0,
+            beaten: 0,
         }
     }
 
@@ -414,6 +469,20 @@ impl Peers {
     /// Comparisons with no peer to ask are not counted.
     pub fn unchanged(&self) -> u64 {
         self.unchanged
+    }
+
+    /// Since it began: comparisons that changed nothing though a peer asked did better than the reading peer, by less
+    /// than it takes to hand over, and the bits per letter it did better by, summed; hand-overs to a neighbour of the
+    /// reading peer, and to another peer; peers born as copies of the reading peer, of one of its neighbours, and of
+    /// another peer; and hand-overs back to the peer that gave the text, the last time it changed hands.
+    pub fn openings(&self) -> [f64; 8] {
+        self.openings
+    }
+
+    /// Times the reading peer learned the letters compared again (with `teaches` or `rehearses`), and numbers it was
+    /// sent by the peers it learned from, since it began.
+    pub fn taught(&self) -> (u64, u64) {
+        (self.taught, self.lessons)
     }
 
     /// The neighbours of each peer, if peers ask only neighbours.
@@ -780,6 +849,9 @@ impl Peers {
                         Some((_, b)) if bits >= b => best,
                         _ => Some((from, bits)),
                     };
+                    if bits < mine {
+                        self.beaten += 1;
+                    }
                     if waiting > 1 {
                         self.pending = Some(Pending::Comparing {
                             mine,
@@ -916,6 +988,7 @@ impl Peers {
         };
         let others = self.asked.len();
         self.flooded = false;
+        self.beaten = 0;
         self.compared += 1;
         self.tasters += others as u64;
         if others == 0 {
@@ -1014,6 +1087,11 @@ impl Peers {
         if let Some((i, tasted)) = best
             && tasted < mine - better
         {
+            let known = self.peers[now].neighbours.contains(&i);
+            self.openings[if known { 2 } else { 3 }] += 1.0;
+            if self.gave == Some(i) {
+                self.openings[7] += 1.0;
+            }
             self.trying = None;
             self.met(now, i);
             self.gives_to(i);
@@ -1033,6 +1111,14 @@ impl Peers {
                     Some((i, tasted)) if tasted < mine => i,
                     _ => now,
                 };
+                let at = if from == now {
+                    4
+                } else if self.peers[now].neighbours.contains(&from) {
+                    5
+                } else {
+                    6
+                };
+                self.openings[at] += 1.0;
                 let mut born = self.peers[from].copy();
                 born.age = 0;
                 let index = self.peers.len();
@@ -1053,7 +1139,58 @@ impl Peers {
             }
             return true;
         }
+        if let Some((i, tasted)) = best
+            && tasted < mine
+        {
+            self.openings[0] += 1.0;
+            self.openings[1] += f64::from(mine - tasted);
+            // In its own field, if it chooses; what several know, if it learns only that.
+            let field = !p.chooses || self.peers[now].age <= p.trial || mine <= usual + p.worse;
+            let shared = !p.shared || self.beaten >= 2;
+            if learns && (p.teaches || p.rehearses) && field && shared {
+                self.learns_again(i);
+            }
+        }
         false
+    }
+
+    /// The reading peer learns the letters it compared again: aiming at what this peer expected of each, mixed with
+    /// the letter, if it `teaches`; at the letters alone, if it `rehearses`. Both go back to where the letters begin
+    /// and read them to the end, so that they are where they were after.
+    fn learns_again(&mut self, from: usize) {
+        let p = self.p;
+        let now = self.now;
+        let letters = self.latest(p.taste);
+        let mut work = 0;
+        self.peers[now].reader.rewinds();
+        if p.teaches {
+            self.peers[from].reader.rewinds();
+        }
+        for &letter in &letters {
+            if p.teaches {
+                let teacher = &mut self.peers[from].reader;
+                work += teacher.tastes();
+                let expected = teacher.expects();
+                teacher.reads(letter);
+                let aim: Odds = std::array::from_fn(|l| {
+                    p.mixes * expected[l] + (1.0 - p.mixes) * f32::from(l == letter as usize)
+                });
+                let pupil = &mut self.peers[now].reader;
+                work += pupil.work();
+                pupil.learns_towards(letter, &aim);
+            } else {
+                let pupil = &mut self.peers[now].reader;
+                work += pupil.work();
+                pupil.learns(letter);
+            }
+        }
+        if p.teaches {
+            // What it expected of each letter, sent back.
+            self.messages += letters.len() as u64;
+            self.lessons += (letters.len() * LETTERS) as u64;
+        }
+        self.taught += 1;
+        self.owes(work);
     }
 
     /// If the letters should go on, where to, and whether that is a hop: with scored neighbours, first to the
@@ -1150,6 +1287,9 @@ impl Peers {
 
     fn gives(&mut self, to: usize) {
         self.messages += 1;
+        if to != self.now {
+            self.gave = Some(self.now);
+        }
         self.now = to;
         self.strange = 0;
         let taste = self.p.taste;
@@ -1218,6 +1358,11 @@ impl Reader for Peers {
             flooded: self.flooded,
             replaced: self.replaced,
             unchanged: self.unchanged,
+            openings: self.openings,
+            gave: self.gave,
+            taught: self.taught,
+            lessons: self.lessons,
+            beaten: self.beaten,
         })
     }
 
@@ -1547,6 +1692,90 @@ mod tests {
                 );
                 assert!(peer.helps.iter().all(|&h| h > 0.0));
             }
+        }
+    }
+
+    #[test]
+    fn a_peer_learns_again_from_the_peer_that_did_better_or_from_the_letters_alone() {
+        use crate::texts::reading::{READING, Reads};
+        let texts: Vec<Vec<u8>> = kinds().into_iter().map(|t| t[..8_000].to_vec()).collect();
+        let mut done = Vec::new();
+        for (teaches, rehearses, chooses, shared) in [
+            (false, false, false, false),
+            (true, false, false, false),
+            (false, true, false, false),
+            (true, false, true, false),
+            (true, false, false, true),
+        ] {
+            let p = Asking {
+                teaches,
+                rehearses,
+                chooses,
+                shared,
+                ..near(0, false, false)
+            };
+            let mut peers = Peers::new(p, Box::new(Reads::new(READING)));
+            for text in texts.iter().chain(texts.iter()) {
+                read(&mut peers, text, true);
+            }
+            let (taught, lessons) = peers.taught();
+            let near_misses = peers.openings()[0] as u64;
+            if chooses || shared {
+                // Some lessons may be refused; never more given than near misses.
+                assert!(taught <= near_misses, "{taught} {near_misses}");
+            } else if teaches || rehearses {
+                assert_eq!(taught, near_misses);
+            } else {
+                assert_eq!(taught, 0);
+            }
+            assert_eq!(
+                lessons,
+                if teaches {
+                    taught * 500 * LETTERS as u64
+                } else {
+                    0
+                }
+            );
+            done.push((taught, near_misses));
+        }
+        assert!(done[1].0 > 0 && done[2].0 > 0, "{done:?}");
+    }
+
+    #[test]
+    fn the_peer_that_teaches_is_left_as_it_was_and_the_one_taught_learns() {
+        use crate::texts::reading::{READING, Reads};
+        let texts: Vec<Vec<u8>> = kinds().into_iter().map(|t| t[..6_000].to_vec()).collect();
+        for (teaches, rehearses) in [(true, false), (false, true)] {
+            let p = Asking {
+                teaches,
+                rehearses,
+                ..near(0, false, false)
+            };
+            let mut peers = Peers::new(p, Box::new(Reads::new(READING)));
+            for text in &texts {
+                read(&mut peers, text, true);
+            }
+            assert!(peers.peers().0 >= 2);
+            let now = peers.now;
+            let from = (0..peers.peers.len())
+                .find(|&i| i != now)
+                .expect("another peer");
+            // The other peer tastes the last letters, as when it is asked.
+            let letters = peers.latest(500);
+            let room = peers.room();
+            peers.peers[from].tastes(0, &letters, 500, room);
+            let (teacher, holds) = (
+                peers.peers[from].reader.expects(),
+                peers.peers[from].reader.holds(),
+            );
+            let mut pupil = peers.peers[now].reader.copy();
+            let owed = peers.owed;
+            peers.learns_again(from);
+            assert_eq!(peers.peers[from].reader.expects(), teacher);
+            assert_eq!(peers.peers[from].reader.holds(), holds);
+            assert!(peers.owed > owed);
+            // It learned: it expects otherwise than before.
+            assert_ne!(peers.peers[now].reader.expects(), pupil.expects());
         }
     }
 

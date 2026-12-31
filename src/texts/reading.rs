@@ -46,6 +46,17 @@ pub trait Reader {
     fn learns(&mut self, letter: u8);
     /// The letter that came, from which it learns nothing.
     fn reads(&mut self, letter: u8);
+    /// The letter that came, from which it learns, aiming at these odds rather than at the letter alone: at what
+    /// another reader expected, mixed with the letter. Only bodies can, for now.
+    fn learns_towards(&mut self, letter: u8, aim: &Odds) {
+        let _ = (letter, aim);
+        unimplemented!("only bodies learn towards odds");
+    }
+    /// Goes back to where a text begins, keeping all it learned: to read letters again from the start of a window.
+    /// Only bodies can, for now.
+    fn rewinds(&mut self) {
+        unimplemented!("only bodies go back");
+    }
     /// Numbers it holds.
     fn holds(&self) -> usize;
     /// A copy, to be asked without changing this one.
@@ -215,35 +226,18 @@ impl Reader for Reads {
     }
 
     fn learns(&mut self, letter: u8) {
-        let inputs = self.inputs();
-        let mut asked = self.nearest(&inputs);
-        let mine = &mut self.memories[self.last as usize];
-        if asked.first().is_none_or(|one| one.1 > self.p.near) && mine.len() < self.p.most {
-            // Starts from what the nearest one knows.
-            let links = asked
-                .first()
-                .map_or(vec![vec![0.0; INPUTS]; LETTERS], |one| {
-                    mine[one.0].links.clone()
-                });
-            mine.push(Memory {
-                context: inputs.to_vec(),
-                links,
-            });
-            asked = self.nearest(&inputs);
-        }
-        let odds = self.odds(&asked, &inputs);
-        let strength: f32 = inputs.iter().map(|one| one * one).sum();
-        let mine = &mut self.memories[self.last as usize];
-        for &(one, _, share) in &asked {
-            for (to, links) in mine[one].links.iter_mut().enumerate() {
-                let error = f32::from(to == letter as usize) - odds[to];
-                let step = self.p.rate * share * error / strength;
-                for (link, input) in links.iter_mut().zip(&inputs) {
-                    *link += step * input;
-                }
-            }
-        }
-        self.moves_on(letter);
+        self.aims(letter, None);
+    }
+
+    fn learns_towards(&mut self, letter: u8, aim: &Odds) {
+        self.aims(letter, Some(aim));
+    }
+
+    fn rewinds(&mut self) {
+        self.last = 26;
+        self.before = 26;
+        self.earlier = 26;
+        self.trace.iter_mut().for_each(|trace| *trace = 0.0);
     }
 
     fn reads(&mut self, letter: u8) {
@@ -268,6 +262,42 @@ impl Reader for Reads {
     fn tastes(&self) -> usize {
         let mine = self.memories[self.last as usize].len();
         mine * INPUTS + self.p.asks.min(mine) * LETTERS * INPUTS
+    }
+}
+
+impl Reads {
+    /// Learns the letter that came, aiming at these odds if any, else at the letter alone.
+    fn aims(&mut self, letter: u8, aim: Option<&Odds>) {
+        let inputs = self.inputs();
+        let mut asked = self.nearest(&inputs);
+        let mine = &mut self.memories[self.last as usize];
+        if asked.first().is_none_or(|one| one.1 > self.p.near) && mine.len() < self.p.most {
+            // Starts from what the nearest one knows.
+            let links = asked
+                .first()
+                .map_or(vec![vec![0.0; INPUTS]; LETTERS], |one| {
+                    mine[one.0].links.clone()
+                });
+            mine.push(Memory {
+                context: inputs.to_vec(),
+                links,
+            });
+            asked = self.nearest(&inputs);
+        }
+        let odds = self.odds(&asked, &inputs);
+        let strength: f32 = inputs.iter().map(|one| one * one).sum();
+        let mine = &mut self.memories[self.last as usize];
+        for &(one, _, share) in &asked {
+            for (to, links) in mine[one].links.iter_mut().enumerate() {
+                let wanted = aim.map_or(f32::from(to == letter as usize), |aim| aim[to]);
+                let error = wanted - odds[to];
+                let step = self.p.rate * share * error / strength;
+                for (link, input) in links.iter_mut().zip(&inputs) {
+                    *link += step * input;
+                }
+            }
+        }
+        self.moves_on(letter);
     }
 }
 
@@ -888,6 +918,37 @@ mod tests {
 
     fn repeated(times: usize) -> Vec<u8> {
         letters(&"le chat dort. le chien court. ".repeat(times))
+    }
+
+    #[test]
+    fn a_body_aiming_at_the_letter_alone_learns_as_from_the_letter() {
+        let text = repeated(40);
+        let (mut one, mut other) = (Reads::new(READING), Reads::new(READING));
+        for &letter in &text {
+            one.learns(letter);
+            let mut aim = [0.0; LETTERS];
+            aim[letter as usize] = 1.0;
+            other.learns_towards(letter, &aim);
+        }
+        assert_eq!(one, other);
+        // Aiming elsewhere, it learns otherwise.
+        let flat = [1.0 / LETTERS as f32; LETTERS];
+        other.learns_towards(text[0], &flat);
+        one.learns(text[0]);
+        assert_ne!(one, other);
+    }
+
+    #[test]
+    fn a_body_that_goes_back_and_reads_the_last_letters_again_is_where_it_was() {
+        let text =
+            letters(&"le petit chat dort sur le mur, the cat sleeps on the wall. ".repeat(30));
+        let mut body = Reads::new(READING);
+        read(&mut body, &text, true);
+        let before = body.clone();
+        body.rewinds();
+        assert_ne!(body, before);
+        read(&mut body, &text[text.len() - 500..], false);
+        assert_eq!(body, before);
     }
 
     #[test]
