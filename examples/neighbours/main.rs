@@ -1,14 +1,14 @@
-//! Experiments 39 to 42: can many peers find which of them should read by asking only a few neighbours? With
+//! Experiments 39 to 43: can many peers find which of them should read by asking only a few neighbours? With
 //! neighbours scored by their help? Do they read better if they learn from the neighbour they asked? If they expect
-//! the next letters together, deliberating?
+//! the next letters together, deliberating? If the reading peer learns from what they expected together?
 //!
-//!     cargo run --release --example neighbours -- [texts folder] [practice | official] [39 | 40 | 41 | 42]
+//!     cargo run --release --example neighbours -- [texts folder] [practice | official] [39 | 40 | 41 | 42 | 43]
 //!
-//! Experiments 40 to 42 write `target/neighbours-40.html` to `target/neighbours-42.html` (or
+//! Experiments 40 to 43 write `target/neighbours-40.html` to `target/neighbours-43.html` (or
 //! `target/neighbours-practice-40.html`...). `SEEDS`, `KINDS` and `ONLY` (rows whose name holds these words, and
 //! asking all) shorten a run; `FADES` and `WEAK` change the scores, `MIXES` the share of what the peer asked
-//! expected, and `DELIBERATES` and `VOICE` how long peers deliberate and the share of voices spread evenly
-//! (practice).
+//! expected, `DELIBERATES` and `VOICE` how long peers deliberate and the share of voices spread evenly, and `HEEDS`
+//! and `DWELLS` how the reading peer learns from its council (practice).
 //!
 //! Each kind of text is a book written with its own cipher: its letters swapped for others, the same way all along.
 //! Peers read every kind once in order, which makes them; then kinds come back, either at random or mostly after the
@@ -162,7 +162,8 @@ fn experiment() -> u32 {
         "40" => 40,
         "41" => 41,
         "42" => 42,
-        _ => panic!("experiment 39, 40, 41 or 42"),
+        "43" => 43,
+        _ => panic!("experiment 39, 40, 41, 42 or 43"),
     })
 }
 
@@ -187,10 +188,26 @@ fn deliberation() -> (u64, f32) {
     (deliberates, voice)
 }
 
-/// The same row without learning again, or without deliberating, for a row that does.
+/// How the reading peer learns from its council: the share of the council's odds it aims at; the bits less surprise
+/// the council must have given a letter for it to learn that letter twice; and, for the control, the bits of its own
+/// surprise. `HEEDS`, `DWELLS` and `SURPRISED` change them.
+fn council_learning() -> (f32, f32, f32) {
+    let env =
+        |name: &str, or: f32| std::env::var(name).map_or(or, |v| v.parse().expect("a number"));
+    (
+        env("HEEDS", 0.05),
+        env("DWELLS", 0.2),
+        env("SURPRISED", 6.4),
+    )
+}
+
+/// The same row without learning again, without deliberating, or without learning from its council, for a row that
+/// does.
 fn base(row: &str) -> Option<&str> {
     let at = row
-        .rfind(", taught")
+        .rfind(", heeding")
+        .or_else(|| row.rfind(", dwelling"))
+        .or_else(|| row.rfind(", taught"))
         .or_else(|| row.rfind(", rehearsed"))
         .or_else(|| row.rfind(", deliberating"))?;
     Some(&row[..at])
@@ -220,6 +237,60 @@ fn every_row() -> Vec<Row> {
         ..SETTINGS
     };
     let hops = |h: usize| Asking { hops: h, ..near };
+    if experiment() == 43 {
+        let (deliberates, voice) = deliberation();
+        let (heeds, dwells, surprised) = council_learning();
+        let deliberating = Asking {
+            deliberates,
+            voice,
+            ..near
+        };
+        let always = Asking {
+            always: true,
+            voice,
+            ..near
+        };
+        let heeding = |a: Asking| Asking { heeds, ..a };
+        let dwelling = |a: Asking| Asking { dwells, ..a };
+        return vec![
+            Row::Peers("all", SETTINGS),
+            Row::Peers("neighbours", near),
+            Row::Peers("neighbours, deliberating", deliberating),
+            Row::Peers("neighbours, deliberating, dwelling", dwelling(deliberating)),
+            Row::Peers("neighbours, deliberating always", always),
+            Row::Peers(
+                "neighbours, deliberating always, heeding the council",
+                heeding(always),
+            ),
+            Row::Peers(
+                "neighbours, deliberating always, heeding itself",
+                Asking {
+                    echoes: true,
+                    ..heeding(always)
+                },
+            ),
+            Row::Peers(
+                "neighbours, deliberating always, dwelling",
+                dwelling(always),
+            ),
+            Row::Peers(
+                "neighbours, deliberating always, dwelling a letter late",
+                Asking {
+                    late: true,
+                    ..dwelling(always)
+                },
+            ),
+            Row::Peers(
+                "neighbours, deliberating always, dwelling where surprised",
+                Asking {
+                    dwells: surprised,
+                    surprised: true,
+                    ..always
+                },
+            ),
+            Row::Told,
+        ];
+    }
     if experiment() == 42 {
         let floods = |a: Asking| Asking { floods: true, ..a };
         let (deliberates, voice) = deliberation();
@@ -433,6 +504,8 @@ struct Half {
     asked: u64,
     /// Bits and letters in the first `AFTER` letters of each visit.
     start: (f64, usize),
+    /// Bits of what the reading peer itself expected, before any council.
+    own: f64,
 }
 
 /// What a row read in the half scored: the bits of each letter, the letters after which it learned again (after a
@@ -483,6 +556,7 @@ fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> (Value, Read) {
     let mut openings = [0.0; 8];
     let mut taught = (0, 0);
     let mut deliberated = (0, 0);
+    let mut dwelt = 0;
     let mut halves = [Half::default(), Half::default(), Half::default()];
     let half = |v: usize| {
         if v < kinds {
@@ -510,6 +584,7 @@ fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> (Value, Read) {
                 for (i, &l) in text.iter().enumerate() {
                     let b = bits(&body.expects(), l);
                     h.bits += f64::from(b);
+                    h.own += f64::from(b);
                     if i < AFTER {
                         h.start.0 += f64::from(b);
                         h.start.1 += 1;
@@ -535,6 +610,7 @@ fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> (Value, Read) {
             let mut openings_then = [0.0; 8];
             let mut taught_then = (0, 0);
             let mut deliberated_then = (0, 0);
+            let mut dwelt_then = 0;
             // Letters until another lesson is kept.
             let mut left: usize = 0;
             for (v, (kind, text)) in course.iter().enumerate() {
@@ -545,6 +621,7 @@ fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> (Value, Read) {
                     openings_then = peers.openings();
                     taught_then = peers.taught();
                     deliberated_then = peers.deliberated();
+                    dwelt_then = peers.dwelt();
                 }
                 let h = &mut halves[half(v)];
                 let sent = peers.messages();
@@ -554,6 +631,7 @@ fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> (Value, Read) {
                 for (i, &l) in text.iter().enumerate() {
                     let b = bits(&peers.expects(), l);
                     h.bits += f64::from(b);
+                    h.own += f64::from(peers.own().map_or(b, |own| bits(&own, l)));
                     if i < AFTER {
                         h.start.0 += f64::from(b);
                         h.start.1 += 1;
@@ -604,6 +682,7 @@ fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> (Value, Read) {
                 peers.deliberated().0 - deliberated_then.0,
                 peers.deliberated().1 - deliberated_then.1,
             );
+            dwelt = peers.dwelt() - dwelt_then;
             (name.to_string(), peers.peers().0)
         }
     };
@@ -616,6 +695,7 @@ fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> (Value, Read) {
             "visits": h.visits, "kept": h.kept, "found": h.found, "ended": h.ended,
             "median": turns.get(turns.len() / 2),
             "start": h.start.0 / h.start.1.max(1) as f64,
+            "own": h.own / h.letters as f64,
         })
     };
     let value = json!({
@@ -623,7 +703,7 @@ fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> (Value, Read) {
         "first": score(&halves[0]), "forming": score(&halves[1]), "scored": score(&halves[2]),
         "compared": halves[1].asked, "asked": halves[2].asked,
         "seconds": started.elapsed().as_secs_f64(), "bytes": 4 * holds, "replaced": replaced, "unchanged": unchanged, "openings": openings,
-        "taught": taught.0, "lessons": taught.1, "together": deliberated.0, "heard": deliberated.1,
+        "taught": taught.0, "lessons": taught.1, "together": deliberated.0, "heard": deliberated.1, "dwelt": dwelt,
     });
     (value, read)
 }
@@ -670,6 +750,13 @@ fn main() {
             "experiment 42: peers deliberate for {deliberates} letters, {voice} of the voices spread evenly"
         );
     }
+    if experiment() == 43 {
+        let (deliberates, voice) = deliberation();
+        let (heeds, dwells, surprised) = council_learning();
+        println!(
+            "experiment 43: peers deliberate for {deliberates} letters, {voice} of the voices spread evenly; the reading peer heeds {heeds} of the council, or dwells on letters the council knew {dwells} bits better, or {surprised} bits surprising"
+        );
+    }
     let mut results = Vec::new();
     for &seed in &seeds {
         for &kinds in &sizes {
@@ -704,7 +791,7 @@ fn main() {
                     .map(|(name, read)| {
                         let base = base(name)?;
                         let (_, other) = reads.iter().find(|(n, _)| n == base)?;
-                        Some(if experiment() == 42 {
+                        Some(if experiment() >= 42 {
                             read.together(other)
                         } else {
                             read.after(other)
@@ -765,7 +852,7 @@ fn main() {
                             );
                         }
                     }
-                    if experiment() == 42 && r["row"] != json!("told") {
+                    if experiment() >= 42 && r["row"] != json!("told") {
                         println!(
                             "  deliberated on {} letters, {} numbers sent; {} near misses; start of visits {:.3}",
                             r["together"],
@@ -773,6 +860,13 @@ fn main() {
                             r["openings"][0],
                             s["start"].as_f64().unwrap_or(0.0)
                         );
+                        if experiment() == 43 {
+                            println!(
+                                "  own bits {:.3}; learned twice {} letters",
+                                s["own"].as_f64().unwrap_or(0.0),
+                                r["dwelt"]
+                            );
+                        }
                         if let Some(n) = s["afters"].as_u64() {
                             println!(
                                 "  on the letters read together {:.3} bits on {n} letters, {:.3} without deliberating",
@@ -863,7 +957,7 @@ fn main() {
                         nothing / compared.max(1.0)
                     );
                 }
-                if (experiment() == 41 || experiment() == 42) && row != "told" {
+                if experiment() >= 41 && row != "told" {
                     let field = |r: &Value, f: &str| r["scored"][f].as_f64().unwrap_or(0.0);
                     let of_all =
                         |f: &str| mean(&these.iter().map(|r| field(r, f)).collect::<Vec<_>>());
@@ -874,7 +968,7 @@ fn main() {
                             .collect::<Vec<_>>(),
                     );
                     let sum = |f: &dyn Fn(&Value) -> f64| these.iter().map(|r| f(r)).sum::<f64>();
-                    if experiment() == 42 {
+                    if experiment() >= 42 {
                         println!(
                             "  start of visits {:.3}, messages {:.3}, peers {:.1}; deliberated on {} letters, at {} near misses, over the seeds",
                             of_all("start"),
@@ -883,6 +977,13 @@ fn main() {
                             sum(&|r| r["together"].as_f64().unwrap_or(0.0)),
                             sum(&|r| r["openings"][0].as_f64().unwrap_or(0.0))
                         );
+                        if experiment() == 43 {
+                            println!(
+                                "  own bits {:.3}; learned twice {} letters, over the seeds",
+                                of_all("own"),
+                                sum(&|r| r["dwelt"].as_f64().unwrap_or(0.0))
+                            );
+                        }
                     } else {
                         println!(
                             "  start of visits {:.3}, messages {:.3}, peers {:.1}; learned again {} times at {} near misses, over the seeds",
@@ -896,9 +997,14 @@ fn main() {
                     // Seed by seed, against the same row without learning again.
                     if let Some(base) = base(row) {
                         let bases = of(base);
-                        for f in ["bits", "after", "start"] {
+                        let fields: &[&str] = if experiment() == 43 {
+                            &["bits", "own", "after", "start"]
+                        } else {
+                            &["bits", "after", "start"]
+                        };
+                        for &f in fields {
                             let name = match (f, experiment()) {
-                                ("after", 42) => "together",
+                                ("after", 42 | 43) => "together",
                                 _ => f,
                             };
                             let d: Vec<f64> = these
@@ -940,6 +1046,7 @@ fn suffix() -> &'static str {
         40 => "-40",
         41 => "-41",
         42 => "-42",
+        43 => "-43",
         _ => "",
     }
 }

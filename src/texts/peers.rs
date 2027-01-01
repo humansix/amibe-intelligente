@@ -138,6 +138,26 @@ pub struct Asking {
     /// knows nothing and gives every letter the same odds. A control: what mixing in other odds gives by itself.
     #[serde(default)]
     pub blank: bool,
+    /// With a council, the reading peer learns each letter read together aiming at what the council gave, mixed with
+    /// the letter: `heeds` is the share of the council's odds (0: it learns from the letter alone).
+    #[serde(default)]
+    pub heeds: f32,
+    /// With `heeds`, the reading peer aims at its own odds instead of the council's, with the same share: a control
+    /// with the same steps, and nothing from the council.
+    #[serde(default)]
+    pub echoes: bool,
+    /// With a council, the reading peer learns a letter read together twice, at the same place, when the council gave it
+    /// at least `dwells` bits less surprise than the reading peer did (0: never).
+    #[serde(default)]
+    pub dwells: f32,
+    /// With `dwells`, it learns twice the letter after each such letter, not the letter itself: a control with as many
+    /// steps again, on letters the council did not know better.
+    #[serde(default)]
+    pub late: bool,
+    /// With `dwells`, it learns twice the letters read together on which its own surprise was at least `dwells` bits,
+    /// whatever the council gave: a control, on letters chosen by its own surprise.
+    #[serde(default)]
+    pub surprised: bool,
 }
 
 fn mixes() -> f32 {
@@ -192,6 +212,11 @@ pub const ASKING: Asking = Asking {
     blindly: false,
     always: false,
     blank: false,
+    heeds: 0.0,
+    echoes: false,
+    dwells: 0.0,
+    late: false,
+    surprised: false,
 };
 
 struct Peer {
@@ -444,6 +469,9 @@ pub struct Peers {
     together: (u64, u64),
     /// The state of the draws of peers to deliberate with at random.
     blind: u64,
+    /// Letters the reading peer learned twice, since it began; and whether it learns the next one twice, with `late`.
+    dwelt: u64,
+    dwells_next: bool,
 }
 
 impl Peers {
@@ -500,6 +528,25 @@ impl Peers {
             p.voice > 0.0 && p.voice <= 1.0,
             "a share of the voices, never none"
         );
+        assert!(
+            (0.0..=1.0).contains(&p.heeds),
+            "a share of the council's odds"
+        );
+        assert!(p.dwells >= 0.0, "bits");
+        assert!(
+            (p.heeds == 0.0 && p.dwells == 0.0) || p.deliberates > 0 || p.always,
+            "learning from a council, with one"
+        );
+        assert!(
+            p.heeds == 0.0 || p.dwells == 0.0,
+            "one way to learn from the council"
+        );
+        assert!(!p.echoes || p.heeds > 0.0, "echoes with heeds");
+        assert!(!p.late || p.dwells > 0.0, "late with dwells");
+        assert!(
+            !p.surprised || (p.dwells > 0.0 && !p.late),
+            "surprised with dwells, not late"
+        );
         let mut first = Peer::new(reader.copy());
         // Kept to make newborns from, never read.
         reader.sleeps();
@@ -543,6 +590,8 @@ impl Peers {
             heard: None,
             together: (0, 0),
             blind: 0xb1d,
+            dwelt: 0,
+            dwells_next: false,
         }
     }
 
@@ -560,6 +609,16 @@ impl Peers {
     /// Whether peers expect the coming letter together.
     pub fn deliberating(&self) -> bool {
         self.council.len() > 1
+    }
+
+    /// What the reading peer itself expects of the coming letter, once asked for the odds.
+    pub fn own(&self) -> Option<Odds> {
+        self.given
+    }
+
+    /// Letters the reading peer learned twice, with `dwells`, since it began.
+    pub fn dwelt(&self) -> u64 {
+        self.dwelt
     }
 
     /// Neighbours replaced, being too weak, since it began.
@@ -795,9 +854,43 @@ impl Peers {
             )
         );
         let learning = learns && !(p.pauses && waits);
+        // What the council gave, for the reading peer to learn from.
+        let council = if self.council.len() > 1 && (p.heeds > 0.0 || p.dwells > 0.0) {
+            self.heard.as_ref().map(|heard| self.mixes(&odds, heard))
+        } else {
+            None
+        };
+        let aim: Option<Odds> = council.filter(|_| p.heeds > 0.0).map(|given| {
+            let from = if p.echoes { odds } else { given };
+            std::array::from_fn(|l| {
+                p.heeds * from[l] + (1.0 - p.heeds) * f32::from(l == letter as usize)
+            })
+        });
+        let knew = council.is_some_and(|given| {
+            p.dwells > 0.0
+                && if p.surprised {
+                    surprise >= p.dwells
+                } else {
+                    surprise - bits(&given, letter) >= p.dwells
+                }
+        });
+        let twice = learning
+            && if p.late {
+                std::mem::replace(&mut self.dwells_next, knew)
+            } else {
+                knew
+            };
         let reading = &mut self.peers[now];
+        let mut again = 0;
         if learning {
-            reading.reader.learns(letter);
+            if let Some(aim) = aim {
+                reading.reader.learns_towards(letter, &aim);
+            } else if twice {
+                again = reading.reader.work();
+                reading.reader.learns_twice(letter);
+            } else {
+                reading.reader.learns(letter);
+            }
         } else {
             reading.reader.reads(letter);
         }
@@ -826,6 +919,10 @@ impl Peers {
             reading.usuals.pop_front();
         }
         let lately = reading.lately > reading.usual + p.worse;
+        if twice {
+            self.dwelt += 1;
+            self.owes(again);
+        }
         self.sits();
         if self.council.len() > 1 {
             self.listens(&odds, letter);
@@ -1656,6 +1753,8 @@ impl Reader for Peers {
             heard: self.heard.clone(),
             together: self.together,
             blind: self.blind,
+            dwelt: self.dwelt,
+            dwells_next: self.dwells_next,
         })
     }
 
@@ -2280,6 +2379,79 @@ mod tests {
                     alone.messages() + 2 * numbers / LETTERS as u64
                 );
             }
+        }
+    }
+
+    #[test]
+    fn peers_that_learn_from_their_council_learn_otherwise_only_when_they_should() {
+        use crate::texts::reading::{READING, Reads};
+        let texts: Vec<Vec<u8>> = kinds().into_iter().map(|t| t[..8_000].to_vec()).collect();
+        let always = Asking {
+            always: true,
+            ..near(0, false, false)
+        };
+        let run = |p: Asking, with: &Asking| {
+            let mut alone = Peers::new(*with, Box::new(Reads::new(READING)));
+            let mut learning = Peers::new(p, Box::new(Reads::new(READING)));
+            let mut same = true;
+            for &letter in texts.iter().flatten() {
+                let given = learning.expects();
+                let sum: f32 = given.iter().sum();
+                assert!((sum - 1.0).abs() < 1e-3, "{sum}");
+                same &= given == alone.expects();
+                alone.learns(letter);
+                learning.learns(letter);
+            }
+            (same, learning.dwelt())
+        };
+        // A council that never knew better by so much: as the council alone.
+        let never = Asking {
+            dwells: 1_000.0,
+            ..always
+        };
+        assert_eq!(run(never, &always), (true, 0));
+        assert_eq!(
+            run(
+                Asking {
+                    late: true,
+                    ..never
+                },
+                &always
+            ),
+            (true, 0)
+        );
+        // Otherwise they learn some letters twice, and read otherwise.
+        for p in [
+            Asking {
+                dwells: 0.1,
+                ..always
+            },
+            Asking {
+                dwells: 0.1,
+                late: true,
+                ..always
+            },
+            Asking {
+                dwells: 6.0,
+                surprised: true,
+                ..always
+            },
+        ] {
+            let (same, dwelt) = run(p, &always);
+            assert!(!same && dwelt > 0, "{p:?}: {dwelt}");
+        }
+        for p in [
+            Asking {
+                heeds: 0.25,
+                ..always
+            },
+            Asking {
+                heeds: 0.25,
+                echoes: true,
+                ..always
+            },
+        ] {
+            assert_eq!(run(p, &always), (false, 0));
         }
     }
 
