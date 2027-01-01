@@ -150,8 +150,8 @@ pub struct Asking {
     /// at least `dwells` bits less surprise than the reading peer did (0: never).
     #[serde(default)]
     pub dwells: f32,
-    /// With `dwells`, it learns twice the letter after each such letter, not the letter itself: a control with as many
-    /// steps again, on letters the council did not know better.
+    /// With `dwells`, it learns twice the letter after each such letter, not the letter itself, whatever the council knew
+    /// of it: a control with as many steps again, at nearly the same moments.
     #[serde(default)]
     pub late: bool,
     /// With `dwells`, it learns twice the letters read together on which its own surprise was at least `dwells` bits,
@@ -874,12 +874,8 @@ impl Peers {
                     surprise - bits(&given, letter) >= p.dwells
                 }
         });
-        let twice = learning
-            && if p.late {
-                std::mem::replace(&mut self.dwells_next, knew)
-            } else {
-                knew
-            };
+        let next = std::mem::replace(&mut self.dwells_next, knew);
+        let twice = learning && if p.late { next } else { knew };
         let reading = &mut self.peers[now];
         let mut again = 0;
         if learning {

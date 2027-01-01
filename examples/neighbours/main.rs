@@ -869,9 +869,14 @@ fn main() {
                         }
                         if let Some(n) = s["afters"].as_u64() {
                             println!(
-                                "  on the letters read together {:.3} bits on {n} letters, {:.3} without deliberating",
+                                "  on the letters read together {:.3} bits on {n} letters, {:.3} {}",
                                 s["after"].as_f64().unwrap_or(0.0),
-                                s["base after"].as_f64().unwrap_or(0.0)
+                                s["base after"].as_f64().unwrap_or(0.0),
+                                if experiment() == 43 {
+                                    "in the row it is scored against"
+                                } else {
+                                    "without deliberating"
+                                }
                             );
                         }
                     }
