@@ -57,6 +57,11 @@ pub trait Reader {
     fn rewinds(&mut self) {
         unimplemented!("only bodies go back");
     }
+    /// Learns the letter twice at the same place, then moves on, as after learning it once. Only bodies can, for now.
+    fn learns_twice(&mut self, letter: u8) {
+        let _ = letter;
+        unimplemented!("only bodies learn twice");
+    }
     /// Marks where it is in the text, to go back there after reading on for a while. Only bodies can, for now.
     fn marks(&mut self) {
         unimplemented!("only bodies mark their place");
@@ -243,6 +248,13 @@ impl Reader for Reads {
 
     fn learns_towards(&mut self, letter: u8, aim: &Odds) {
         self.aims(letter, Some(aim));
+    }
+
+    fn learns_twice(&mut self, letter: u8) {
+        let place = (self.last, self.before, self.earlier, self.trace.clone());
+        self.aims(letter, None);
+        (self.last, self.before, self.earlier, self.trace) = place;
+        self.aims(letter, None);
     }
 
     fn rewinds(&mut self) {
@@ -987,6 +999,28 @@ mod tests {
         assert_ne!(body.expects(), before.clone().expects());
         body.returns();
         assert_eq!(body, before);
+    }
+
+    #[test]
+    fn a_body_that_learns_a_letter_twice_ends_where_once_would_and_expects_it_more() {
+        let text =
+            letters(&"le petit chat dort sur le mur, the cat sleeps on the wall. ".repeat(30));
+        let mut once = Reads::new(READING);
+        read(&mut once, &text[..500], true);
+        let mut twice = once.clone();
+        let letter = text[500];
+        once.marks();
+        twice.marks();
+        once.learns(letter);
+        twice.learns_twice(letter);
+        assert_eq!(
+            (once.last, once.before, once.earlier, &once.trace),
+            (twice.last, twice.before, twice.earlier, &twice.trace)
+        );
+        once.returns();
+        twice.returns();
+        let l = letter as usize;
+        assert!(twice.expects()[l] > once.expects()[l]);
     }
 
     #[test]
