@@ -674,7 +674,7 @@ fn main() {
         neighbours: false,
         council: false,
         dwells: 0.0,
-        relearns: 5.0,
+        relearns: 0.0,
     };
     let mut relearns = None;
     let mut args = std::env::args().skip(1);
@@ -719,11 +719,14 @@ fn main() {
     }
 }
 
+/// Bits of surprise from which the reading peer learns a letter twice by default, as in experiment 44.
+const RELEARNS: f32 = 5.0;
+
 /// The bits of surprise from which the reading peer learns a letter twice: those asked, or by default 5 with the body
 /// reader when it does not dwell (learning twice needs the body reader, and cannot go with dwelling).
 fn relearning(kind: &str, dwells: f32, asked: Option<f32>) -> f32 {
     asked.unwrap_or(if kind == "body" && dwells == 0.0 {
-        5.0
+        RELEARNS
     } else {
         0.0
     })
