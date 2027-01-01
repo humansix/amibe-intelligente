@@ -151,7 +151,8 @@ pub struct Asking {
     #[serde(default)]
     pub dwells: f32,
     /// With `dwells`, it learns twice the letter after each such letter, not the letter itself, whatever the council knew
-    /// of it: a control with as many steps again, at nearly the same moments.
+    /// of it: a control with as many steps again, at nearly the same moments. The flag carries over a hand-over or the
+    /// end of a visit, so, rarely, the letter after is another peer's or a visit's first.
     #[serde(default)]
     pub late: bool,
     /// With `dwells`, it learns twice the letters read together on which its own surprise was at least `dwells` bits,
@@ -430,7 +431,8 @@ pub struct Peers {
     since: u64,
     newborn: Box<dyn Reader + Send>,
     messages: u64,
-    /// Products spent by peers other than the reading one while it read this letter, and the last letter.
+    /// Products spent by peers other than the reading one while it read this letter, and the last letter, and by the
+    /// reading peer's second step when it learns a letter twice.
     owed: usize,
     spent: usize,
     wire: Box<dyn Wire + Send>,
@@ -1755,7 +1757,7 @@ impl Reader for Peers {
     }
 
     fn work(&self) -> usize {
-        // The reading peer, and what the others spent on the last letter.
+        // The reading peer, and what the others (and a second step of learning) spent on the last letter.
         self.peers[self.now].reader.work() + self.spent
     }
 

@@ -265,14 +265,14 @@ flowchart LR
     L["Letter known"] --> C{"Council's surprise<br/>0.2 bit or more<br/>below its own?"}
     C -- "yes" --> T["Reading peer learns it twice,<br/>at the same place"]
     C -- "no" --> O["Reading peer learns it once"]
-    T --> N["Later: it foresees better by itself;<br/>decisions change"]
+    T --> N["Later: what it foresees changes;<br/>so do decisions"]
     O --> N
 ```
 
 On the same books in ciphers, at 16 and 32 kinds, with 24 seeds, councils at every letter with its neighbours:
 - **Learning twice the letters where the council knew better**, the reading peer foresaw 0.038 bit per letter better by itself than when it learns as alone, better in 68 of 96 seed pairs, and the odds given were 0.034 better. Learning twice the letter after instead gained 0.017.
-- **But learning twice the letters that surprised it most did about as well** (0.0315), using nothing the council gave but the moments, and better at 8 kinds. So it is not shown that the council's knowledge is what taught. Whether it helps a peer reading alone was not tested.
-- **Heeding a share of 0.05 of the council read worse** (+0.011), as much as heeding its own odds.
+- **But learning twice the letters that surprised it most did about as well** (0.0315), using nothing the council gave but the moments, and better at 8 kinds. So it is not shown that the council's knowledge is what taught. Whether learning twice its most surprising letters helps a peer reading alone was not tested.
+- **Heeding a share of 0.05 of the council read worse** (+0.011), nearly as much as heeding its own odds (about 0.001 better, in 66 of 96 seed pairs).
 - **Cost**: no message more; about one letter in 15 of the half scored is learned twice. Asking all still read better at 16 and 32 kinds.
 
 Details: [experiment 43](experiments.md#43-does-the-reading-peer-read-better-when-it-learns-from-what-its-council-foresaw).

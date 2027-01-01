@@ -7,8 +7,8 @@
 //! Experiments 40 to 43 write `target/neighbours-40.html` to `target/neighbours-43.html` (or
 //! `target/neighbours-practice-40.html`...). `SEEDS`, `KINDS` and `ONLY` (rows whose name holds these words, and
 //! asking all) shorten a run; `FADES` and `WEAK` change the scores, `MIXES` the share of what the peer asked
-//! expected, `DELIBERATES` and `VOICE` how long peers deliberate and the share of voices spread evenly, and `HEEDS`
-//! and `DWELLS` how the reading peer learns from its council (practice).
+//! expected, `DELIBERATES` and `VOICE` how long peers deliberate and the share of voices spread evenly, and `HEEDS`,
+//! `DWELLS` and `SURPRISED` how the reading peer learns from its council (practice).
 //!
 //! Each kind of text is a book written with its own cipher: its letters swapped for others, the same way all along.
 //! Peers read every kind once in order, which makes them; then kinds come back, either at random or mostly after the
