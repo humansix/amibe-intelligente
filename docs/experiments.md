@@ -5183,3 +5183,116 @@ DELIBERATES=1000 VOICE=0.01 SEEDS=7,8,9 KINDS=16,32 cargo run --release --exampl
 ```
 
 `DELIBERATES` and `VOICE` must not be set for the official run: its first line reads "peers deliberate for 4000 letters, 0.001 of the voices spread evenly". The summary is printed at the end only.
+
+## 43. Does the reading peer read better when it learns from what its council foresaw?
+
+*Predictions written on 1 January 2027, before the official books were read for this experiment.*
+
+### Question
+
+In experiment 42, a council of peers foresaw each next letter better than the reading peer alone, but no peer learned from it, and no decision changed. Can the reading peer learn from what the council foresaw, and so foresee better by itself?
+
+### Setup
+
+Everything is as in experiment 42 (`examples/neighbours`, run with `43` as third argument): the same books in ciphers, courses and settings, and the same councils (at near misses for 4,000 letters, or always with the neighbours; a share of 0.001 of the voices spread evenly). What changes is how the reading peer learns each letter read together (`heeds`, `echoes`, `dwells`, `late` and `surprised` in `Asking`):
+- **heeding the council**: it aims at 0.05 of the odds the council gave and 0.95 of the letter, instead of the letter alone;
+- **heeding itself**, a control: it aims at 0.05 of its own odds instead; the same steps, nothing from the council;
+- **dwelling**: it learns twice, at the same place, each letter to which the council gave at least 0.2 bit less surprise than it did itself: the letters where the others knew better;
+- **dwelling a letter late**, a control: it learns twice the letter after each such letter instead, as many times, at nearly the same moments;
+- **dwelling where surprised**, a control: it learns twice the letters read together that surprised it by at least 6.4 bits, whatever the council gave; the threshold was chosen so that about as many letters are learned twice.
+
+Now the reading peer learns otherwise, so peers no longer decide as alone: later surprises, comparisons and hand-overs change, and rows spread much more from seed to seed than in experiment 42.
+
+**Rows**: all; neighbours; deliberating (at near misses); deliberating, dwelling; deliberating always; always, heeding the council; always, heeding itself; always, dwelling; always, dwelling a letter late; always, dwelling where surprised; told. The first five and told are as in experiment 42.
+
+**Measures**, on the half scored:
+- bits per letter of the odds given (the council's, when there is one);
+- **own bits**: bits per letter of what the reading peer itself expected, before any council. This is what tells whether it learned;
+- both against the same row without learning from its council (deliberating, or always), seed by seed;
+- letters learned twice.
+
+**Cost.** Learning a letter twice costs the reading peer one more step of learning (counted in the code, not printed). No message is added: the council's odds are already sent.
+
+| Given | Learned |
+|---|---|
+| The councils of experiment 42; how the reading peer uses what the council gave: a share of 0.05 of its odds, or learning twice the letters where it gave 0.2 bit less surprise | What each peer expects, as before, now also from the letters where the council knew better |
+
+**Where the numbers come from:**
+- **A first try**, seed 7 at 8 kinds, with a share of 0.25 and 0.1 bit. Heeding read much worse in own bits, and heeding itself as much: 3.162 and 3.156 against 3.063 for always alone at random, 3.020 and 3.021 against 2.948 with habits. So smaller shares were tried.
+- **The share**, among 0.02, 0.05 and 0.1, on seeds 7 to 9 at 16 and 32 kinds, with always: means of the printed differences in own bits to always alone in the 4 cases, heeding the council +0.0045, +0.01125 and +0.00925, heeding itself +0.00875, +0.02425 and +0.016. Every share read worse than not heeding, heeding the council a little less worse than heeding itself. 0.05 was kept, a middle value.
+- **How much better the council must have known**, among 0.05, 0.2 and 0.5 bit, on seeds 7 to 9: dwelling −0.064, −0.064 and −0.01875 in own bits against always alone; dwelling a letter late −0.0215, −0.03075 and −0.0025. 0.2 was kept: as good as 0.05 in own bits, better in the bits given (−0.06375 against −0.05375).
+- **The threshold of surprise**, on seed 7 only, at 16 and 32 kinds: 6, 7 and 8 bits had it learn 128,757, 43,657 and 11,678 letters twice, against 84,374 for dwelling; 6.4 was kept. On seeds 7 to 9 with every row, dwelling learned 244,598 letters twice, dwelling a letter late 244,151, and dwelling where surprised 261,389.
+- **Predictions**, written from practice on seeds 10 to 12, never read before by these rows (`SEEDS=10,11,12 cargo run --release --example neighbours -- target/texts practice 43`, 820 s on 18 cores).
+- **Official books**: the 8 official books of experiments 39 to 42, **24 seeds, 1 to 24**. Seeds 1 to 12 are those of experiments 41 and 42, so the rows as in experiment 42 can be checked line by line; seeds 13 to 24 are new courses of the same books. No row that learns from its council has read any official book. Before the predictions, only the lengths of the books were used, to check that no letter is read twice, in all 144 courses.
+- **Why 24 seeds**: on practice, the differences in own bits to always alone spread with a standard deviation of 0.066 to 0.071 per seed pair (seeds 7 to 9, and 10 to 12), and the contrasts in own bits between rows that learn from the council 0.026 to 0.091. With 24 seeds, a mean over the 4 cases moves by about 0.014 by chance, and a contrast by about 0.005 to 0.019 (twice the standard deviation over the root of 96; a rough guide). With 12 seeds these would be about 1.4 times as large.
+
+**On practice:**
+
+**At random.** Bits per letter given, then bits of what the reading peer itself expected (own), mean over seeds 10 to 12; against the same row without learning from its council: mean, and seed pairs where it read better.
+
+| Peers | 8 kinds: bits | own | against | 16 kinds: bits | own | against | 32 kinds: bits | own | against |
+|---|---|---|---|---|---|---|---|---|---|
+| all | 3.070 | 3.070 |  | 3.192 | 3.192 |  | 3.161 | 3.161 |  |
+| neighbours | 3.065 | 3.065 |  | 3.379 | 3.379 |  | 3.448 | 3.448 |  |
+| neighbours, deliberating | 3.050 | 3.065 |  | 3.366 | 3.379 |  | 3.443 | 3.448 |  |
+| neighbours, deliberating, dwelling | 3.047 | 3.058 | −0.002 (3 of 3), own −0.007 | 3.356 | 3.361 | −0.010 (1 of 3), own −0.018 | 3.448 | 3.450 | +0.004 (1 of 3), own +0.002 |
+| neighbours, deliberating always | 3.008 | 3.065 |  | 3.327 | 3.379 |  | 3.425 | 3.448 |  |
+| neighbours, deliberating always, heeding the council | 3.029 | 3.080 | +0.021 (1 of 3), own +0.015 | 3.344 | 3.403 | +0.017 (1 of 3), own +0.024 | 3.409 | 3.436 | −0.016 (1 of 3), own −0.012 |
+| neighbours, deliberating always, heeding itself | 3.025 | 3.088 | +0.017 (1 of 3), own +0.023 | 3.335 | 3.387 | +0.007 (1 of 3), own +0.009 | 3.433 | 3.456 | +0.007 (1 of 3), own +0.009 |
+| neighbours, deliberating always, dwelling | 3.050 | 3.078 | +0.042 (0 of 3), own +0.013 | 3.299 | 3.358 | −0.029 (1 of 3), own −0.020 | 3.395 | 3.414 | −0.030 (2 of 3), own −0.033 |
+| neighbours, deliberating always, dwelling a letter late | 3.007 | 3.084 | −0.001 (1 of 3), own +0.019 | 3.307 | 3.356 | −0.020 (1 of 3), own −0.023 | 3.425 | 3.444 | +0.000 (1 of 3), own −0.004 |
+| neighbours, deliberating always, dwelling where surprised | 3.000 | 3.048 | −0.008 (2 of 3), own −0.017 | 3.361 | 3.401 | +0.034 (1 of 3), own +0.022 | 3.424 | 3.447 | −0.001 (1 of 3), own −0.001 |
+| told | 2.795 | 2.795 |  | 2.871 | 2.871 |  | 2.840 | 2.840 |  |
+
+**With habits.** Bits per letter given, then bits of what the reading peer itself expected (own), mean over seeds 10 to 12; against the same row without learning from its council: mean, and seed pairs where it read better.
+
+| Peers | 8 kinds: bits | own | against | 16 kinds: bits | own | against | 32 kinds: bits | own | against |
+|---|---|---|---|---|---|---|---|---|---|
+| all | 3.029 | 3.029 |  | 3.045 | 3.045 |  | 3.087 | 3.087 |  |
+| neighbours | 3.146 | 3.146 |  | 3.195 | 3.195 |  | 3.431 | 3.431 |  |
+| neighbours, deliberating | 3.144 | 3.146 |  | 3.181 | 3.195 |  | 3.427 | 3.431 |  |
+| neighbours, deliberating, dwelling | 3.040 | 3.050 | −0.104 (3 of 3), own −0.096 | 3.170 | 3.184 | −0.011 (3 of 3), own −0.011 | 3.433 | 3.436 | +0.006 (2 of 3), own +0.005 |
+| neighbours, deliberating always | 3.104 | 3.146 |  | 3.131 | 3.195 |  | 3.408 | 3.431 |  |
+| neighbours, deliberating always, heeding the council | 3.086 | 3.125 | −0.018 (1 of 3), own −0.021 | 3.091 | 3.147 | −0.040 (1 of 3), own −0.048 | 3.410 | 3.430 | +0.002 (1 of 3), own −0.001 |
+| neighbours, deliberating always, heeding itself | 3.087 | 3.126 | −0.017 (1 of 3), own −0.020 | 3.086 | 3.145 | −0.045 (2 of 3), own −0.050 | 3.410 | 3.431 | +0.003 (1 of 3), own −0.000 |
+| neighbours, deliberating always, dwelling | 3.037 | 3.082 | −0.067 (2 of 3), own −0.064 | 3.131 | 3.185 | +0.000 (2 of 3), own −0.010 | 3.335 | 3.356 | −0.072 (3 of 3), own −0.075 |
+| neighbours, deliberating always, dwelling a letter late | 3.024 | 3.066 | −0.080 (2 of 3), own −0.080 | 3.120 | 3.164 | −0.011 (2 of 3), own −0.031 | 3.419 | 3.438 | +0.011 (1 of 3), own +0.007 |
+| neighbours, deliberating always, dwelling where surprised | 3.058 | 3.104 | −0.046 (3 of 3), own −0.043 | 3.130 | 3.177 | −0.000 (2 of 3), own −0.018 | 3.360 | 3.384 | −0.048 (3 of 3), own −0.047 |
+| told | 2.779 | 2.779 |  | 2.765 | 2.765 |  | 2.794 | 2.794 |  |
+
+Over the 4 cases at 16 and 32 kinds (the mean of the printed case means; seed pairs where the row read better, as printed), seeds 10 to 12, and in brackets seeds 7 to 9:
+- **dwelling**: own bits −0.0345 against always alone, better in 8 of 12 seed pairs (−0.064, 11 of 12); bits given −0.03275 (−0.06375);
+- **dwelling a letter late**: own −0.01275, 6 of 12 (−0.03075, 7 of 12); **dwelling where surprised**: own −0.011, 7 of 12 (−0.02025, 10 of 12). So dwelling read 0.02175 better in own bits than dwelling a letter late and 0.0235 better than dwelling where surprised (0.03325 and 0.04375);
+- **heeding the council**: own −0.00925 (+0.01125); **heeding itself**: own −0.008 (+0.02425): heeding the council 0.00125 better (0.013);
+- **deliberating, dwelling**, at near misses only: own −0.0055 against deliberating alone, 7 of 12 (−0.00975, 8 of 12).
+
+Letters learned twice on seeds 10 to 12, summed over the 4 cases: dwelling 237,177, dwelling a letter late 226,149, dwelling where surprised 263,526 (1.11 times dwelling's).
+
+Rows as in experiment 42 read exactly as there on practice: 90 of 90 lines, seeds 10 to 12 at 8, 16 and 32 kinds.
+
+### Predictions
+
+**Checks, not predictions:**
+- Rows as in experiment 42 (all, neighbours, deliberating, deliberating always, told) read exactly as there on seeds 1 to 12 of the official books: the same peers, bits, messages, peers kept and found, end, median, peers asked, comparisons and GB, in every line.
+- The own bits of deliberating and of deliberating always are those of neighbours (the reading peer decides and learns as alone), in every case.
+- No letter is read twice (counted). Heeding rows learn no letter twice.
+
+**Predictions**, on the 8 official books, 24 seeds, at 16 and 32 kinds. For each row that learns from its council, a case's difference is the mean over the 24 seeds of its bits minus those of the same row without learning from its council, as printed ("bits against", and "own against" for own bits). **Over the cases** means the mean of these printed differences over the 4 cases (16 and 32 kinds, at random and with habits). Seed pairs are those printed as "lower in": 96 over the 4 cases. A contrast between two rows is the difference of their means over the cases. A bound counts as within it; a printed mean of 0.000 does not count as below 0.
+1. **Dwelling on the letters where the council knew better makes the reading peer foresee better by itself.** Always, dwelling: own bits over the cases at most −0.015, and better in at least 60 of the 96 seed pairs.
+2. **It is what the council knew that counts, not learning twice.** In own bits, dwelling is at least 0.01 better than dwelling a letter late, and at least 0.01 better than dwelling where surprised.
+3. **The odds given are better too.** Always, dwelling: bits given over the cases at most −0.015.
+4. **Heeding a small share of the council adds nothing that can be seen.** In own bits, heeding the council is within 0.02 of heeding itself.
+5. **The surprise control learns about as many letters twice.** Summed over the 4 cases and 24 seeds, dwelling where surprised learns 0.8 to 1.25 times as many letters twice as dwelling.
+
+Not predicted, but reported: 8 kinds; each case alone; dwelling at near misses; heeding against always alone; the start of visits.
+
+### Run it again
+
+```sh
+python3 examples/reading/texts.py   # the books, once
+SEEDS=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24 caffeinate -i cargo run --release --example neighbours -- target/texts official 43   # about 2 hours; caffeinate keeps the Mac awake
+SEEDS=10,11,12 cargo run --release --example neighbours -- target/texts practice 43   # the practice the predictions come from
+HEEDS=0.1 DWELLS=0.05 SURPRISED=7 SEEDS=7,8,9 KINDS=16,32 cargo run --release --example neighbours -- target/texts practice 43   # settings tried
+```
+
+`HEEDS`, `DWELLS` and `SURPRISED` must not be set for the official run: its first line ends "heeds 0.05 of the council, or dwells on letters the council knew 0.2 bits better, or 6.4 bits surprising". The summary is printed at the end only.
