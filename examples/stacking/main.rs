@@ -1,7 +1,7 @@
 //! Experiment 45: does a stage of words over SPIN's peers, in texts with spaces as in the chat, foresee letters
 //! better, and make what SPIN says closer to words?
 //!
-//!     cargo run --release --example stacking -- [texts folder] [practice | rehearsal | official]
+//!     cargo run --release --example stacking -- [texts folder] [practice | rehearsal | official] [45 | 46]
 //!
 //! Each course is two books, as in the chat: a French one then an English one, or the other way round, 150,000
 //! letters each. SPIN's peers read them as in the chat. In each peer, or over all of them, a second stage cuts what
@@ -10,7 +10,12 @@
 //! signs (told), or at random; or counts slide over the last letters, with no chunks. Then SPIN speaks: it draws
 //! letters from a copy at warmth 1, and what it says is compared with the words of the two books. `USUAL`,
 //! `CHANCE`, `SLIDING`, `BORN`, `LONGEST`, `DISCOUNT` and `ONLY` change the settings or the rows (practice),
-//! `THREADS` how many runs go at once (12). Writes `target/stacking.html` (or `target/stacking-practice.html`...).
+//! `THREADS` how many runs go at once (12).
+//!
+//! Experiment 46 (`46` as fourth argument) counts, in each peer, what follows after the two or three words before,
+//! within phrases that end where the words before usually help least to foresee the next word (learned), after a
+//! full stop (told), or at random; and what SPIN says is also compared with the runs of three words of the books.
+//! `FURTHER`, `TRUSTED`, `PHRASES` and `PHRASE_CHANCE` change these settings (practice). Writes `target/stacking.html` (or `target/stacking-practice.html`...).
 
 use std::collections::HashSet;
 use std::ops::Range;
@@ -22,7 +27,7 @@ use ludri::texts::peers::{ASKING, Asking, Peers};
 use ludri::texts::reading::{
     ALPHABET, LETTERS, Odds, READING, Reader, Reads, bits, floored, letters,
 };
-use ludri::texts::words::{Chunking, STACKING, USUALLY, Wording, Words, scored};
+use ludri::texts::words::{Chunking, Phrasing, STACKING, USUALLY, Wording, Words, scored};
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 use serde_json::{Value, json};
@@ -34,6 +39,7 @@ const WARM: usize = 75_000;
 const SAYS: usize = 3_000;
 /// The space and the signs: a word is a run of the other letters, the apostrophe kept inside.
 const SPACE: u8 = 39;
+const FULL_STOP: u8 = 40;
 const APOSTROPHE: u8 = 42;
 
 fn env<T: std::str::FromStr>(name: &str, or: T) -> T {
@@ -73,6 +79,18 @@ enum Stage {
     Sliding(usize),
 }
 
+/// How the words of a peer gather into phrases (experiment 46).
+#[derive(Clone, Debug)]
+enum Phrases {
+    Whole,
+    /// A phrase ends after the words after which the words before usually help least, by this many bits.
+    Usual(f32),
+    /// After the words that hold a full stop.
+    Told,
+    /// After a word, with this chance.
+    Random(f64),
+}
+
 #[derive(Clone, Debug)]
 struct Row {
     stage: Stage,
@@ -80,6 +98,11 @@ struct Row {
     each: bool,
     /// Peers are born new; otherwise as copies of the reading peer, their stage included.
     new: bool,
+    /// Words before the one before also counted, up to this many more, within a phrase (experiment 46).
+    further: usize,
+    phrases: Phrases,
+    /// What is taken from each count after these further words, if not the usual discount.
+    deeper: Option<f32>,
 }
 
 impl Row {
@@ -107,7 +130,30 @@ impl Row {
         } else {
             ", born as copies"
         };
-        format!("{stage}{place}{before}{born}")
+        let further = match self.further {
+            0 => String::new(),
+            n => format!(", {} words before", n + 1),
+        };
+        let deeper = match self.deeper {
+            Some(d) => format!(", discounted {d}"),
+            None => String::new(),
+        };
+        let phrases = match self.phrases {
+            Phrases::Whole => "",
+            Phrases::Usual(_) => ", phrases learned",
+            Phrases::Told => ", phrases told",
+            Phrases::Random(_) => ", phrases at random",
+        };
+        format!("{stage}{place}{before}{further}{deeper}{phrases}{born}")
+    }
+
+    fn phrasing(&self) -> Phrasing {
+        match self.phrases {
+            Phrases::Whole => Phrasing::Whole,
+            Phrases::Usual(rise) => Phrasing::Usual(rise),
+            Phrases::Told => Phrasing::After(vec![FULL_STOP]),
+            Phrases::Random(chance) => Phrasing::Random(chance, 1),
+        }
     }
 
     fn chunking(&self) -> Option<(Chunking, bool)> {
@@ -186,6 +232,7 @@ struct Known {
     first: HashSet<Vec<u8>>,
     last: HashSet<Vec<u8>>,
     pairs: HashSet<(Vec<u8>, Vec<u8>)>,
+    triples: HashSet<Vec<Vec<u8>>>,
 }
 
 impl Known {
@@ -199,6 +246,7 @@ impl Known {
                 .windows(2)
                 .map(|p| (p[0].clone(), p[1].clone()))
                 .collect(),
+            triples: all.windows(3).map(|t| t.to_vec()).collect(),
         }
     }
 }
@@ -238,6 +286,8 @@ fn says(reader: &dyn Reader, seed: u64, known: &Known) -> Value {
         "words": w.len(), "real": real as f64 / w.len().max(1) as f64,
         "pairs": seen as f64 / w.len().saturating_sub(1).max(1) as f64,
         "last": one.iter().filter(|&&l| l).count() as f64 / one.len().max(1) as f64,
+        "triples": w.windows(3).filter(|t| known.triples.contains(*t)).count() as f64
+            / w.len().saturating_sub(2).max(1) as f64,
         "sample": spelled(&said[..400]),
     })
 }
@@ -272,16 +322,26 @@ fn run(row: &Row, p: Wording, text: &[u8], known: &Known, seed: u64) -> Value {
             (b, said, Value::Null, Value::Null, r.holds(), r.peers().0)
         }
         Some((chunking, before)) => {
-            let p = Wording { before, ..p };
+            let p = Wording {
+                before,
+                further: row.further,
+                deeper: row.deeper.unwrap_or(p.deeper),
+                ..p
+            };
             if row.each {
                 let mut r = peers(
-                    Box::new(Words::new(p, Reads::new(READING), chunking)),
+                    Box::new(Words::new(p, Reads::new(READING), chunking).phrased(row.phrasing())),
                     row.new,
                 );
                 let b = read(&mut r, text, &scored_ranges);
-                // The signs after which the reading peer cuts.
+                // The signs after which the reading peer cuts, and the words after which it ends a phrase.
                 let after = json!(spelled(&r.reader().cuts_after()));
-                let said = says(&r, seed, known);
+                let ends = r.reader().ends_phrases();
+                let mut said = says(&r, seed, known);
+                said["phrase ends"] = json!(ends.len());
+                said["with a full stop"] =
+                    json!(ends.iter().filter(|w| w.contains(&FULL_STOP)).count());
+                said["most"] = json!(ends.iter().take(8).map(|w| spelled(w)).collect::<Vec<_>>());
                 (b, said, Value::Null, after, r.holds(), r.peers().0)
             } else {
                 let mut r = Words::new(p, peers(letters(), row.new), chunking).logged();
@@ -328,18 +388,26 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let folder = args.next().unwrap_or_else(|| "target/texts".into());
     let set = args.next().unwrap_or_else(|| "official".into());
+    let experiment: u32 = args.next().map_or(45, |e| e.parse().expect("45 or 46"));
+    assert!(experiment == 45 || experiment == 46, "45 or 46");
     // French books, then English books.
-    let (french, english): (Vec<&str>, Vec<&str>) = match set.as_str() {
-        "practice" => (vec!["4791", "12993"], vec!["2852", "1874"]),
+    let (french, english): (Vec<&str>, Vec<&str>) = match (set.as_str(), experiment) {
+        ("practice", _) => (vec!["4791", "12993"], vec!["2852", "1874"]),
         // The predictions are written from these.
-        "rehearsal" => (
+        ("rehearsal", 45) => (
             vec!["799", "5126", "15059", "12783"],
             vec!["2097", "3289", "479", "778"],
         ),
-        // The official books of experiment 32, never read by a stage of words.
-        "official" => (
+        // The official books of experiment 32, never read by a stage of words before experiment 45; then the
+        // rehearsal books of experiment 46.
+        ("official", 45) | ("rehearsal", 46) => (
             vec!["800", "4548", "15058", "15057"],
             vec!["139", "903", "113", "146"],
+        ),
+        // The official books of experiment 33, read by no stage of words with spaces.
+        ("official", 46) => (
+            vec!["5097", "14287", "13456", "12979"],
+            vec!["244", "108", "770", "836"],
         ),
         _ => panic!("practice, rehearsal or official"),
     };
@@ -362,22 +430,58 @@ fn main() {
         longest: env("LONGEST", STACKING.longest),
         discount: env("DISCOUNT", STACKING.discount),
         before: true,
+        further: 0,
+        deeper: env("DEEPER", STACKING.deeper),
     };
     let usual = env("USUAL", USUALLY);
     let (chance, sliding) = (env("CHANCE", 0.18), env("SLIDING", 5));
-    let row = |stage: Stage, each: bool, new: bool| Row { stage, each, new };
-    let rows = [
-        row(Stage::Letters, false, false),
-        row(Stage::Usual(usual), true, true),
-        row(Stage::Within(usual), true, true),
-        row(Stage::Told(false), true, true),
-        row(Stage::Told(true), true, true),
-        row(Stage::Random(chance), true, true),
-        row(Stage::Sliding(sliding), true, true),
-        row(Stage::Usual(usual), false, false),
-        row(Stage::Usual(usual), true, false),
-        row(Stage::Letters, false, true),
-    ];
+    let row = |stage: Stage, each: bool, new: bool| Row {
+        stage,
+        each,
+        new,
+        further: 0,
+        phrases: Phrases::Whole,
+        deeper: None,
+    };
+    let (phrase_rise, phrase_chance, most) = (
+        env("PHRASES", 1.0),
+        env("PHRASE_CHANCE", 0.08),
+        env("FURTHER", 2),
+    );
+    let trusted = env("TRUSTED", 0.9);
+    let words = |further: usize, phrases: Phrases| Row {
+        further,
+        phrases,
+        ..row(Stage::Usual(usual), true, true)
+    };
+    let rows: Vec<Row> = if experiment == 45 {
+        vec![
+            row(Stage::Letters, false, false),
+            row(Stage::Usual(usual), true, true),
+            row(Stage::Within(usual), true, true),
+            row(Stage::Told(false), true, true),
+            row(Stage::Told(true), true, true),
+            row(Stage::Random(chance), true, true),
+            row(Stage::Sliding(sliding), true, true),
+            row(Stage::Usual(usual), false, false),
+            row(Stage::Usual(usual), true, false),
+            row(Stage::Letters, false, true),
+        ]
+    } else {
+        vec![
+            row(Stage::Letters, false, false),
+            words(0, Phrases::Whole),
+            words(1, Phrases::Whole),
+            words(most, Phrases::Whole),
+            Row {
+                deeper: Some(trusted),
+                ..words(most, Phrases::Whole)
+            },
+            words(most, Phrases::Usual(phrase_rise)),
+            words(most, Phrases::Told),
+            words(most, Phrases::Random(phrase_chance)),
+        ]
+    };
     let only: String = env("ONLY", String::new());
     let rows: Vec<Row> = rows
         .into_iter()
@@ -385,16 +489,31 @@ fn main() {
         .filter(|(k, r)| only.is_empty() || *k == 0 || r.name().contains(&only))
         .map(|(_, r)| r)
         .collect();
-    println!(
-        "experiment 45: {} courses of 2 books, {MOST} letters each, the last {} of each scored; words cut where \
-         surprise is usually more than {usual} bits higher; born {}, longest {}, discount {}; chance {chance}, counts of \
-         {sliding}",
-        courses.len(),
-        MOST - WARM,
-        p.born,
-        p.longest,
-        p.discount
-    );
+    if experiment == 45 {
+        println!(
+            "experiment 45: {} courses of 2 books, {MOST} letters each, the last {} of each scored; words cut where \
+             surprise is usually more than {usual} bits higher; born {}, longest {}, discount {}; chance {chance}, \
+             counts of {sliding}",
+            courses.len(),
+            MOST - WARM,
+            p.born,
+            p.longest,
+            p.discount
+        );
+    } else {
+        println!(
+            "experiment 46: {} courses of 2 books, {MOST} letters each, the last {} of each scored; words cut where \
+             surprise is usually more than {usual} bits higher; born {}, longest {}, discount {}; up to {} words before; \
+             phrases end where the words before usually spare the next word more than {phrase_rise} bits less, or at \
+             random with a chance of {phrase_chance}; a row discounted {trusted}",
+            courses.len(),
+            MOST - WARM,
+            p.born,
+            p.longest,
+            p.discount,
+            most + 1
+        );
+    }
     let started = std::time::Instant::now();
     let knowns: Vec<Known> = courses.iter().map(|(_, text)| Known::of(text)).collect();
     // A few runs at a time: every run of the 32 courses at once held 41.6 GB on a 48 GB machine, which then stopped.
@@ -440,9 +559,32 @@ fn main() {
                 Some(a) if r["learned"] == json!(true) => format!("; cuts after {a:?}"),
                 _ => String::new(),
             };
+            let triples = if experiment == 46 {
+                let ends = match s["phrase ends"].as_u64() {
+                    Some(n) if n > 0 => format!(
+                        "; ends phrases after {n} words, {} with a full stop ({})",
+                        s["with a full stop"],
+                        s["most"]
+                            .as_array()
+                            .map(|m| m
+                                .iter()
+                                .filter_map(|w| w.as_str())
+                                .collect::<Vec<_>>()
+                                .join("|"))
+                            .unwrap_or_default()
+                    ),
+                    _ => String::new(),
+                };
+                format!(
+                    ", triples {:.3}{ends}",
+                    s["triples"].as_f64().unwrap_or(0.0)
+                )
+            } else {
+                String::new()
+            };
             println!(
-                "{name}, {}: bits {:.4} and {:.4}; said {} words, real {:.3}, pairs {:.3}, last book {:.3}{cut}{after}; \
-                 {} peers; holds {}; {} s",
+                "{name}, {}: bits {:.4} and {:.4}; said {} words, real {:.3}, pairs {:.3}, last book {:.3}{triples}{cut}\
+                 {after}; {} peers; holds {}; {} s",
                 r["row"].as_str().unwrap_or(""),
                 b[0].as_f64().unwrap_or(0.0),
                 b[1].as_f64().unwrap_or(0.0),
@@ -456,7 +598,13 @@ fn main() {
             );
         }
     }
-    // Over the courses, against peers alone.
+    // Over the courses, against letters alone (experiment 45) or words as in experiment 45 (46).
+    let base = if experiment == 46 { 1 } else { 0 };
+    let measures: &[&str] = if experiment == 46 {
+        &["bits", "real", "pairs", "triples"]
+    } else {
+        &["bits", "real", "pairs"]
+    };
     let mut summary = Vec::new();
     for (k, row) in rows.iter().enumerate() {
         let of = |f: &str| -> Vec<f64> { results.iter().map(|rs| field(&rs[k], f)).collect() };
@@ -468,11 +616,14 @@ fn main() {
             mean(&of("pairs")),
             mean(&of("last"))
         );
-        if k > 0 {
-            for f in ["bits", "real", "pairs"] {
+        if experiment == 46 {
+            line += &format!(", triples {:.3}", mean(&of("triples")));
+        }
+        if k != base && base < rows.len() {
+            for &f in measures {
                 let d: Vec<f64> = results
                     .iter()
-                    .map(|rs| field(&rs[k], f) - field(&rs[0], f))
+                    .map(|rs| field(&rs[k], f) - field(&rs[base], f))
                     .collect();
                 let better = d
                     .iter()
@@ -480,7 +631,7 @@ fn main() {
                     .count();
                 line += &format!(
                     "\n  {f} against \"{}\": {:+.4}, sd {:.4}, better in {better} of {}",
-                    rows[0].name(),
+                    rows[base].name(),
                     mean(&d),
                     sd(&d),
                     d.len()
@@ -545,10 +696,11 @@ fn main() {
         }));
     }
     println!("{} s", started.elapsed().as_secs());
-    let path = if set == "official" {
-        "target/stacking.html".to_string()
-    } else {
-        format!("target/stacking-{set}.html")
+    let path = match (set.as_str(), experiment) {
+        ("official", 45) => "target/stacking.html".to_string(),
+        (_, 45) => format!("target/stacking-{set}.html"),
+        ("official", _) => "target/stacking-46.html".to_string(),
+        _ => format!("target/stacking-46-{set}.html"),
     };
     let rows_html: String = summary
         .iter()
