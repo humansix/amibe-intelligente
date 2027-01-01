@@ -107,9 +107,10 @@ Speaking teaches it nothing. What it learns here is lost when the server stops, 
       </div>
       <div class="way">
         <span class="k">WORDS · EXP. 45</span>
-        <label><input type="checkbox" id="words">a stage of words over the peers, cut after the signs after which their surprise usually rises</label>
-        <p id="wordsnote">It learns by itself after which signs to cut (the space, in practice), counts what follows each word it knows,
-          after the word before, and corrects the peers' odds with it. What it says then holds more real words.</p>
+        <label id="wordsl"><input type="checkbox" id="words">each peer has a stage of words, cut after the signs after which its surprise usually rises; peers are born new</label>
+        <p id="wordsnote">Each peer learns by itself after which signs to cut (the space, in practice), counts what follows each word it
+          knows, after the word before, and corrects its odds with it. Born new, a peer keeps its own words, so its own language.
+          Not with a council yet.</p>
       </div>
     </div>
     <div class="row">
@@ -222,6 +223,10 @@ function allowed() {
   if (!council && $("dwell").checked) $("never").checked = true;
   $("dwell").disabled = !council;
   $("dwellsl").classList.toggle("off", !council);
+  // Words and a council, not yet together.
+  if (council) $("words").checked = false;
+  $("words").disabled = council;
+  $("wordsl").classList.toggle("off", council);
 }
 for (const id of ["all", "neighbours", "council"]) $(id).onchange = allowed;
 

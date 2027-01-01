@@ -5583,3 +5583,106 @@ RELEARNS=3 DRAWN=0.05 ONLY="neighbours, relearning" SEEDS=7,8,9 KINDS=16,32 carg
 ```
 
 `RELEARNS`, `DRAWN`, `VOICE` and `DWELLS` must not be set for the official run: its first line reads "experiment 44: the reading peer learns twice the letters that surprised it by 5 bits or more, or letters drawn with a chance of 0.23; councils at every letter with 0.001 of the voices spread evenly, dwelling on letters the council knew 0.2 bits better". The summary is printed at the end only.
+
+## 45. Does a stage of words in each peer, in texts with spaces as in the chat, foresee letters better and make what SPIN says closer to words?
+
+*Predictions written on 1 January 2027, before the official books were read for this experiment.*
+
+### Question
+
+Experiments 39 to 44 read letters. In the chat, SPIN babbles letter by letter: on practice, about half of the words it says are words of the books it read. Experiment 38 found words in a text without spaces by the rise of surprise, and a second stage that counts chunks read a little better. This is the first step of stacking, letters into words, in texts with spaces as the chat reads them. Can each peer find words by its own surprise, by learning after which signs its surprise is usually higher? If it then counts what follows each word, after the word before, does it foresee better, and does what SPIN says hold more real words, and more pairs of words found in the books?
+
+It does not try to give words a meaning, nor to stack a third stage.
+
+### Setup
+
+- **Courses**: two books, one French and one English, 150,000 letters each, as the chat reads them (`examples/stacking`). Each French book is paired with each English book, in both orders: 32 courses of 4 French and 4 English books. The last 75,000 letters of each book are scored, each letter before it is learned; a course's bits are the mean of its two books.
+- **Peers**: as in the chat: they ask all, and learn twice the letters that surprised them by 5 bits (experiment 44); each peer reads with a body.
+- **The stage of words** (`Words` in `src/texts/words.rs`, as in experiment 38) sits over the letters of a peer. It cuts what it reads into chunks, keeps a cell for each chunk met twice, and counts what follows the letters of the chunk begun, alone and after the cell before; it corrects the odds of the letters under it with these counts.
+- **A new way to cut, learned** (`Chunking::Usual`): the stage sums the surprise of the letters under it after each sign. A sign cuts when the surprise after it is usually at least 1 bit higher than after all signs, once the sign was met 50 times. It does not know which sign is a space: it learns it as it reads, and keeps learning. A cut after a sign is known as soon as the sign is read, so the next letter is expected as the first of a word.
+- **Settings** (`STACKING`, `USUALLY`): cells born at 2 meetings, chunks of at most 16 letters, a discount of 0.6 on counts, 1 bit above the usual.
+- **In each peer, born new**: each peer has its own stage, and a new peer is born new rather than as a copy of the reading peer (`copies` off), so that it keeps its own words. Born as a copy, a new peer is a clone of the reading peer, its words included.
+- **Speaking**: after each course, SPIN draws 3,000 letters from a copy that learns nothing, at the chat's usual warmth. A word is a run of letters, the apostrophe kept inside; the first and last words are left out. Measures of what it says: **real words**, the share of words said that are words of the two books; **pairs seen**, the share of two words said in a row that follow each other somewhere in the two books; **last book**, of the words said that are words of only one of the books, the share from the book read last.
+
+**Rows**:
+- letters alone, born as copies: the chat before this experiment;
+- words in each peer, born new: the way tested;
+- words, not the word before, in each peer, born new: counts after the letters of the word begun only, not after the word before (`before` off): is it the stacking, one word after another, that counts?
+- words told in each peer, born new: cut after spaces and signs, told: how good the learned cut is;
+- words at random in each peer, born new: cut before a letter with a chance of 0.18, about as often as the learned cut;
+- counts of 5 letters in each peer, born new: counts over the last 5 letters, with no words: is it words, or only more counts?
+- words over all peers, born as copies: one stage over all of SPIN, not in each peer;
+- words in each peer, born as copies;
+- letters alone, born new.
+
+**Measures**: bits per letter, against letters alone born as copies, course by course (32 course pairs); real words, pairs seen and last book, the same way; for the stage over all peers, where it cut against where words begin (F1, as in experiment 38) and the signs after which it cut (a stage in each peer cannot be read from outside); peers at the end, numbers held, seconds.
+
+**Cost.** A stage counts what follows each chunk: on practice the peers with words held about a third more numbers. No message is added.
+
+| Given | Learned |
+|---|---|
+| A stage of words, born with each peer; counting what follows chunks; 1 bit above the usual | After which signs to cut, the words, what follows each after the word before |
+
+**Where the numbers come from**, on the practice books (4791, 12993, 2852, 1874; 8 courses), first with 200,000 letters of each book, then with 150,000:
+- **Experiment 38's rule on texts with spaces** barely helped: cut where surprise rises by 2 bits, the stage over all peers read 0.020 bit per letter better than letters alone (F1 0.617), and 62 % of words said were real words against 61 % without it.
+- **The learned cut found the space**: in 8 of 8 courses it cut after the space and nothing else (F1 0.978), and read 0.286 better. At 0.5 bit above the usual it also cut after other signs (F1 0.952) and read 0.266 better; at 1.5 bits 0.281; at 2 and 3 bits no sign cut.
+- **Settings tried**: discounts of 0.5, 0.6, 0.7, 0.8 and 0.9 read 0.291, 0.296, 0.295, 0.286 and 0.267 better, with 92, 91, 91, 89 and 89 % of real words said; cells born at 1 or 3 meetings 0.293 and 0.281 (at 0.8), born at 1 with 0.7 0.302; chunks of at most 12 or 21 letters 0.276 and 0.287. 0.6 was kept, between the bits and what it says.
+- **One stage over all peers mixed the languages**: of the words said that belong to one book only, 53 % were from the book read last, against 97 % for letters alone. A stage in each peer did the same while peers were born as copies (the new peer inherits the words of the other language), and 99.9 % from the last book when they were born new, reading 0.340 better.
+
+At 150,000 letters a book, with the present code, on the same 8 courses: words in each peer, born new, read 0.340 better than letters alone, with 89.9 % of real words said against 54.3 %, 49.6 % of pairs seen against 12.1 %, and 99.9 % from the last book.
+
+- **Rehearsal books**: 799, 5126, 15059, 12783 (French) and 2097, 3289, 479, 778 (English), 32 courses; the predictions are written from them.
+- **Official books**: the official books of experiment 32, 800, 4548, 15058, 15057 (French) and 139, 903, 113, 146 (English), 32 courses. Peers of letters read them in experiments 32 and 33; no stage of words, and no course of two of them as here, has read them.
+- **Why 32 courses**: on the rehearsal books, the differences course by course spread with a standard deviation of 0.0176 bit for words against letters alone, 2.9 points of real words and 3.6 of pairs seen; 0.0157 bit and 3.3 points of pairs for words against not the word before; 0.0109 against words told; 0.0135 against counts of 5 letters. Over 32 courses, a mean moves by about 0.006, 1.0 and 1.3, 0.006 and 1.2, 0.004 and 0.005 by chance (twice the standard deviation over the root of 32; a rough guide; the courses share books, so they are not independent).
+
+**On the rehearsal books:**
+
+Mean over the 32 courses of the rehearsal books; against letters alone, born as copies: the mean difference course by course, and the courses where the row did better (fewer bits, more real words, more pairs seen).
+
+| Row | Bits | against | Real words | against | Pairs seen | against | Last book | Peers at the end | Numbers held |
+|---|---|---|---|---|---|---|---|---|---|
+| letters alone, born as copies | 2.283 |  | 54.5 % |  | 11.9 % |  | 96.9 % | 1.91 | 23.7 M |
+| words in each peer, born new | 1.946 | −0.337 (32 of 32) | 90.6 % | +36.1 points (32 of 32) | 49.7 % | +37.8 points (32 of 32) | 96.6 % | 1.94 | 32.3 M |
+| words in each peer, not the word before, born new | 2.095 | −0.188 (32 of 32) | 88.4 % | +33.8 points (32 of 32) | 14.7 % | +2.8 points (27 of 32) | 98.1 % | 1.97 | 25.3 M |
+| words told in each peer, born new | 1.975 | −0.308 (32 of 32) | 91.4 % | +36.9 points (32 of 32) | 47.9 % | +36.0 points (32 of 32) | 99.9 % | 2.00 | 31.4 M |
+| words at random in each peer, born new | 2.541 | +0.258 (0 of 32) | 47.4 % | −7.1 points (0 of 32) | 7.2 % | −4.7 points (0 of 32) | 88.7 % | 1.75 | 30.7 M |
+| counts of 5 letters in each peer, born new | 2.141 | −0.142 (32 of 32) | 93.0 % | +38.5 points (32 of 32) | 45.7 % | +33.8 points (32 of 32) | 99.9 % | 2.00 | 28.4 M |
+| words over all peers, born as copies | 1.988 | −0.295 (32 of 32) | 90.1 % | +35.6 points (32 of 32) | 46.4 % | +34.6 points (32 of 32) | 53.4 % | 1.91 | 33.2 M |
+| words in each peer, born as copies | 1.988 | −0.295 (32 of 32) | 90.3 % | +35.7 points (32 of 32) | 46.4 % | +34.6 points (32 of 32) | 52.7 % | 2.00 | 39.0 M |
+| letters alone, born new | 2.286 | +0.003 (0 of 32) | 54.7 % | +0.2 points (2 of 32) | 12.1 % | +0.2 points (3 of 32) | 97.1 % | 1.09 | 14.1 M |
+
+- **Words in each peer, born new**, read 0.337 bit per letter better than letters alone, better in 32 of 32 courses; what it said held 36.1 points more real words and 37.8 more pairs seen, in 32 of 32.
+- **The word before counts**: without it, words read 0.188 better, not 0.337, and pairs seen rose by 2.8 points, not 37.8; real words by 33.8 points, nearly as many.
+- **The learned cut did better than the told one**: 0.029 bit better than words told, in 30 of 32 courses. Words over all peers cut after the space alone in 32 of 32 courses, with an F1 of 0.976 (0.961 to 0.983).
+- **Words, not only more counts**: counts of 5 letters read 0.142 better than letters alone, 0.195 less well than words, though they said about as many real words (93.0 %) and a few fewer pairs seen (45.7 %). Words at random read 0.258 worse than letters alone, in 32 of 32 courses.
+- **Each peer kept its language in 30 of 32 courses**: from the last book, 99.4 to 100 % of the words said that belong to one book only. In 2 courses (2097 then 5126, 3289 then 5126) no second peer was born, and 45 and 48 % were from the last book. One stage over all peers, born as copies, gave 53.4 % on the mean, and no course over 90 %; a stage in each peer born as copies the same (52.7 %).
+- **Born new or as copies, letters alone read the same** (+0.003); with letters alone born new, a second peer was left at the end in 3 of 32 courses.
+- **Cost**: words in each peer held 32.3 million numbers at the end, against 23.7 million for letters alone, 36 % more; a course took 7.6 s against 7.0 s, as a rough guide, 12 courses running at once.
+
+### Predictions
+
+**Checks, not predictions:** 288 lines, 9 rows for each of the 32 courses; every row of a course draws its speech from the same seed.
+
+**Predictions**, on the 8 official books, 32 courses. A row's difference is the mean over the courses of its value minus that of letters alone, born as copies, as printed on its summary lines ("against"), with the courses where it did better; a contrast between two rows is the difference of these means. Real words and pairs seen are shares, their differences in points. A bound counts as within it.
+1. **Words in each peer foresee better.** Words in each peer, born new: bits at least 0.25 better than letters alone, better in at least 30 of 32 courses.
+2. **What SPIN says holds more real words.** At least 25 points more, in at least 30 of 32 courses.
+3. **And more pairs of words found in the books.** At least 25 points more pairs seen, in at least 30 of 32 courses.
+4. **The word before counts.** Words in each peer at least 0.08 better than words in each peer, not the word before, in bits, and at least 20 points more pairs seen.
+5. **It finds the space by itself.** Words over all peers cuts after the space alone in at least 30 of 32 courses, with a mean F1 of at least 0.9.
+6. **The learned cut does as well as the told one.** Words in each peer at most 0.02 worse than words told, in bits.
+7. **It is words, not only more counts.** Words in each peer at least 0.10 better than counts of 5 letters, in bits; and words at random worse than letters alone in at least 30 of 32 courses.
+8. **Each peer keeps its language.** Words in each peer, born new: at least 90 % from the last book in at least 26 of 32 courses; words over all peers, born as copies: under 75 % on the mean.
+
+Not predicted, but reported: each course; the courses with no second peer; real words of counts of 5 letters; peers at the end; numbers held; what SPIN said.
+
+### Run it again
+
+```sh
+python3 examples/reading/texts.py   # the books, once
+caffeinate -i cargo run --release --example stacking -- target/texts official   # about 4 minutes, 12 runs at a time
+cargo run --release --example stacking -- target/texts rehearsal   # the practice the predictions come from (190 s)
+cargo run --release --example stacking -- target/texts practice   # the practice books, 8 courses
+DISCOUNT=0.7 USUAL=0.5 ONLY="over all" cargo run --release --example stacking -- target/texts practice   # settings tried
+```
+
+The settings tried at 200,000 letters a book ran an earlier version of this example, with other rows; their numbers cannot be rerun line for line. `USUAL`, `DISCOUNT`, `BORN`, `LONGEST`, `CHANCE`, `SLIDING` and `ONLY` must not be set for the official run: its first line ends "words cut where surprise is usually 1 bits higher; born 2, longest 16, discount 0.6". Memory stays under 3 GB at 12 runs at a time (`THREADS`); every run at once held 41.6 GB and stopped a 48 GB machine.

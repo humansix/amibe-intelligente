@@ -10,10 +10,12 @@
 //! rule), or after spaces and signs (told), or at random; or counts slide over the last letters, with no chunks.
 //! Then SPIN speaks: it draws letters from a copy, as the chat does, and what it says is compared with the words of
 //! the two books. `USUAL`, `RISE`, `CHANCE`, `SLIDING`, `BORN`, `LONGEST`, `DISCOUNT` and `ONLY` change the settings
-//! or the rows (practice). Writes `target/stacking.html` (or `target/stacking-practice.html`...).
+//! or the rows (practice), `THREADS` how many runs go at once (12). Writes `target/stacking.html` (or `target/stacking-practice.html`...).
 
 use std::collections::HashSet;
 use std::ops::Range;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
 use ludri::texts::peers::{ASKING, Asking, Peers};
@@ -85,7 +87,7 @@ impl Row {
         let stage = match self.stage {
             Stage::Letters => "letters alone".to_string(),
             Stage::Usual(_) => "words".to_string(),
-            Stage::Within(_) => "words, not the word before".to_string(),
+            Stage::Within(_) => "words".to_string(),
             Stage::Told => "words told".to_string(),
             Stage::Random(_) => "words at random".to_string(),
             Stage::Sliding(most) => format!("counts of {most} letters"),
@@ -95,12 +97,16 @@ impl Row {
             (_, true) => " in each peer",
             (_, false) => " over all peers",
         };
+        let before = match self.stage {
+            Stage::Within(_) => ", not the word before",
+            _ => "",
+        };
         let born = if self.new {
             ", born new"
         } else {
             ", born as copies"
         };
-        format!("{stage}{place}{born}")
+        format!("{stage}{place}{before}{born}")
     }
 
     fn chunking(&self) -> Option<(Chunking, bool)> {
@@ -242,7 +248,7 @@ fn cuts(begins: &[usize], told: &[bool]) -> Value {
     }
     let f = [
         scored(&cuts[..MOST], &told[..MOST], WARM),
-        scored(&cuts, &told, MOST + WARM),
+        scored(&cuts, told, MOST + WARM),
     ];
     json!({
         "f1": (f[0][2] + f[1][2]) / 2.0, "precision": (f[0][0] + f[1][0]) / 2.0,
@@ -383,25 +389,32 @@ fn main() {
     );
     let started = std::time::Instant::now();
     let knowns: Vec<Known> = courses.iter().map(|(_, text)| Known::of(text)).collect();
-    let results: Vec<Vec<Value>> = thread::scope(|scope| {
-        let handles: Vec<Vec<_>> = courses
-            .iter()
-            .zip(&knowns)
-            .enumerate()
-            .map(|(n, ((_, text), known))| {
-                rows.iter()
-                    .map(|row| {
-                        let row = row.clone();
-                        scope.spawn(move || run(&row, p, text, known, n as u64 + 1))
-                    })
-                    .collect()
-            })
-            .collect();
-        handles
-            .into_iter()
-            .map(|h| h.into_iter().map(|h| h.join().expect("a run")).collect())
-            .collect()
+    // A few runs at a time: every run of the 32 courses at once held 41.6 GB on a 48 GB machine, which then stopped.
+    let jobs: Vec<(usize, usize)> = (0..courses.len())
+        .flat_map(|c| (0..rows.len()).map(move |r| (c, r)))
+        .collect();
+    let next = AtomicUsize::new(0);
+    let done: Mutex<Vec<Option<Value>>> = Mutex::new(vec![None; jobs.len()]);
+    thread::scope(|scope| {
+        for _ in 0..env("THREADS", 12).max(1) {
+            scope.spawn(|| {
+                loop {
+                    let k = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(&(c, r)) = jobs.get(k) else { break };
+                    let value = run(&rows[r], p, &courses[c].1, &knowns[c], c as u64 + 1);
+                    done.lock().expect("results")[k] = Some(value);
+                }
+            });
+        }
     });
+    let mut done = done.into_inner().expect("results").into_iter();
+    let results: Vec<Vec<Value>> = (0..courses.len())
+        .map(|_| {
+            (0..rows.len())
+                .map(|_| done.next().flatten().expect("a run"))
+                .collect()
+        })
+        .collect();
     for ((name, _), rs) in courses.iter().zip(&results) {
         for r in rs {
             let b = r["bits"].as_array().expect("bits");
@@ -464,7 +477,8 @@ fn main() {
                     .filter(|&&x| if f == "bits" { x < 0.0 } else { x > 0.0 })
                     .count();
                 line += &format!(
-                    "\n  {f} against \"peers alone\": {:+.4}, sd {:.4}, better in {better} of {}",
+                    "\n  {f} against \"{}\": {:+.4}, sd {:.4}, better in {better} of {}",
+                    rows[0].name(),
                     mean(&d),
                     sd(&d),
                     d.len()

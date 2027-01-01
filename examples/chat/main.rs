@@ -175,7 +175,9 @@ impl Setup {
         if self.dwells > 0.0 && self.relearns > 0.0 {
             return Err("one way to learn a letter twice at a time".into());
         }
-        if reader != "body" && (self.council || self.dwells > 0.0 || self.relearns > 0.0 || self.words) {
+        if reader != "body"
+            && (self.council || self.dwells > 0.0 || self.relearns > 0.0 || self.words)
+        {
             return Err("councils, learning twice and words need the body reader".into());
         }
         if self.words && self.council {
@@ -814,34 +816,49 @@ mod tests {
             words: false,
         };
         let mut allowed = 0;
-        for neighbours in [false, true] {
-            for council in [false, true] {
-                for dwells in [0.0, 0.2] {
-                    for relearns in [0.0, 6.4] {
-                        let setup = Setup {
-                            neighbours,
-                            council,
-                            dwells,
-                            relearns,
-                            words: false,
-                        };
-                        let fits = (!council || neighbours)
-                            && (dwells == 0.0 || council)
-                            && (dwells == 0.0 || relearns == 0.0);
-                        match setup.asking("body") {
-                            Ok(p) => {
-                                assert!(fits, "{setup:?}");
-                                // The peers accept it.
-                                drop(Peers::new(p, Box::new(Reads::new(READING))));
-                                allowed += 1;
-                            }
-                            Err(_) => assert!(!fits, "{setup:?}"),
-                        }
-                    }
+        for (neighbours, council, dwells, relearns, words) in (0..32).map(|n| {
+            (
+                n & 1 > 0,
+                n & 2 > 0,
+                if n & 4 > 0 { 0.2 } else { 0.0 },
+                if n & 8 > 0 { 6.4 } else { 0.0 },
+                n & 16 > 0,
+            )
+        }) {
+            let setup = Setup {
+                neighbours,
+                council,
+                dwells,
+                relearns,
+                words,
+            };
+            let fits = (!council || neighbours)
+                && (dwells == 0.0 || council)
+                && (dwells == 0.0 || relearns == 0.0)
+                && !(words && council);
+            match setup.asking("body") {
+                Ok(p) => {
+                    assert!(fits, "{setup:?}");
+                    // Peers with words are born new, so that each keeps its own.
+                    assert_eq!(p.copies, !words);
+                    // The peers accept it.
+                    let reader: Box<dyn Reader + Send> = if words {
+                        Box::new(Words::new(
+                            STACKING,
+                            Reads::new(READING),
+                            Chunking::Usual(USUALLY),
+                        ))
+                    } else {
+                        Box::new(Reads::new(READING))
+                    };
+                    drop(Peers::new(p, reader));
+                    allowed += 1;
                 }
+                Err(_) => assert!(!fits, "{setup:?}"),
             }
         }
-        assert_eq!(allowed, 7);
+        assert_eq!(allowed, 11);
+        assert!(Setup { words: true, ..off }.asking("counts").is_err());
         assert!(
             Setup {
                 relearns: 6.4,
@@ -953,6 +970,43 @@ mod tests {
             reader: "counts",
             books: Vec::new(),
         }
+    }
+
+    #[test]
+    fn peers_with_words_learn_to_cut_after_the_space() {
+        let mut a = spin();
+        a.setup.words = true;
+        a.peers = Peers::new(
+            Asking {
+                copies: false,
+                ..ASKING
+            },
+            Box::new(Words::new(
+                STACKING,
+                Counts::new(3, 0.8, None, None),
+                Chunking::Usual(USUALLY),
+            )),
+        );
+        // Words drawn at random: what follows a space is hard to foresee, what follows a letter less.
+        let vocabulary = [
+            "le", "chat", "dort", "sur", "mur", "chien", "court", "dans", "pré", "petit",
+        ];
+        let mut rng = StdRng::seed_from_u64(3);
+        let text: Vec<&str> = (0..3_000)
+            .map(|_| vocabulary[rng.random_range(0..vocabulary.len())])
+            .collect();
+        a.read(&text.join(" "), true);
+        let words = &a.state()["words"];
+        assert_eq!(words["after"], json!([" "]), "{words}");
+        assert!(words["known"].as_u64().unwrap_or(0) >= 10, "{words}");
+        assert!(
+            words["most"]
+                .as_array()
+                .is_some_and(|m| m.contains(&json!("le "))),
+            "{words}"
+        );
+        // Letters alone show no words.
+        assert!(spin().state()["words"].is_null());
     }
 
     #[test]

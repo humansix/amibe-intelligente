@@ -774,4 +774,113 @@ mod tests {
         let rate = words.chunked() as f64 / heard.len() as f64;
         assert!((rate - 0.2).abs() < 0.03, "{rate}");
     }
+
+    /// Words drawn at random, with spaces: what follows a space is hard to foresee, what follows a letter less.
+    fn babble(seed: u64, count: usize) -> Vec<u8> {
+        let vocabulary = [
+            "le", "chat", "dort", "sur", "mur", "chien", "court", "dans", "pré", "petit", "l'eau",
+        ];
+        let mut state = seed;
+        let text: Vec<&str> = (0..count)
+            .map(|_| vocabulary[(drawn(&mut state) * vocabulary.len() as f64) as usize])
+            .collect();
+        letters(&text.join(" "))
+    }
+
+    #[test]
+    fn it_learns_to_cut_after_the_space_by_its_surprise() {
+        use crate::texts::reading::Counts;
+        let text = babble(5, 3_000);
+        let space = letters(" ")[0];
+        let mut words = Words::new(
+            STACKING,
+            Counts::new(3, 0.8, None, None),
+            Chunking::Usual(USUALLY),
+        )
+        .logged();
+        // Not before it met the signs often enough.
+        assert!(words.usual().is_empty());
+        for &l in &text {
+            words.expects();
+            words.learns(l);
+        }
+        assert_eq!(words.usual(), vec![space]);
+        // Once learned, each chunk begins after a space.
+        let late: Vec<usize> = words
+            .begins()
+            .unwrap()
+            .iter()
+            .copied()
+            .filter(|&b| b > 2_000)
+            .collect();
+        assert!(!late.is_empty());
+        assert!(late.iter().all(|&b| text[b - 1] == space), "{late:?}");
+        // Told to cut after the space, it cuts at the same places, from the start.
+        let mut told = Words::new(
+            STACKING,
+            Counts::new(3, 0.8, None, None),
+            Chunking::After(vec![space]),
+        )
+        .logged();
+        for &l in &text {
+            told.expects();
+            told.learns(l);
+        }
+        let told_late: Vec<usize> = told
+            .begins()
+            .unwrap()
+            .iter()
+            .copied()
+            .filter(|&b| b > 2_000)
+            .collect();
+        assert_eq!(told_late, late);
+        // Its odds still add up to one, as a word begins.
+        let all: f32 = words.expects().iter().sum();
+        assert!((all - 1.0).abs() < 1e-4, "{all}");
+    }
+
+    #[test]
+    fn knowing_the_word_before_reads_better_and_learning_twice_reaches_the_letters() {
+        use crate::texts::reading::{Counts, READING, Reads};
+        // A word follows another as a rule: each word is followed by the next of a list.
+        let list = [
+            "le", "chat", "dort", "sur", "le", "mur", "petit", "chien", "court", "dans", "le",
+            "pré",
+        ];
+        let text = letters(&list.repeat(300).join(" "));
+        let mut score = |before: bool| -> f32 {
+            let p = Wording { before, ..STACKING };
+            let mut words =
+                Words::new(p, Counts::new(1, 0.8, None, None), Chunking::Usual(USUALLY));
+            let mut bits_late = 0.0;
+            for (i, &l) in text.iter().enumerate() {
+                let odds = words.expects();
+                if i > text.len() / 2 {
+                    bits_late += bits(&odds, l);
+                }
+                words.learns(l);
+            }
+            bits_late
+        };
+        assert!(
+            score(true) < score(false) * 0.8,
+            "{} {}",
+            score(true),
+            score(false)
+        );
+        // Learning twice goes to the letters under it, which only bodies can.
+        let mut words = Words::new(STACKING, Reads::new(READING), Chunking::Usual(USUALLY));
+        let mut once = Words::new(STACKING, Reads::new(READING), Chunking::Usual(USUALLY));
+        for &l in &text[..400] {
+            words.expects();
+            words.learns_twice(l);
+            once.expects();
+            once.learns(l);
+        }
+        assert_ne!(
+            words.expects().map(f32::to_bits),
+            once.expects().map(f32::to_bits)
+        );
+        assert_eq!(words.chunked(), once.chunked());
+    }
 }
