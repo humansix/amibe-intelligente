@@ -1111,4 +1111,63 @@ mod tests {
         );
         assert_eq!(words.chunked(), once.chunked());
     }
+
+    #[test]
+    fn the_words_before_count_within_phrases_told_or_learned() {
+        use crate::texts::reading::Counts;
+        // Runs of code never meet the code of a chunk.
+        assert_ne!(
+            joined(&[code(&letters("le "))]) >> 127,
+            code(&letters("le ")) >> 127
+        );
+        // A word follows the two before it as a rule, the word before alone does not tell it.
+        let list = [
+            "le", "chat", "dort.", "le", "chien", "court.", "un", "chat", "court.", "un", "chien",
+            "dort.",
+        ];
+        let text = letters(&list.repeat(200).join(" "));
+        let score = |further: usize, phrasing: Phrasing| -> (f32, Words<Counts>) {
+            let p = Wording {
+                further,
+                ..STACKING
+            };
+            // Told to cut after the space: what is tested here is what follows the words, not where they end.
+            let space = letters(" ")[0];
+            let mut words = Words::new(
+                p,
+                Counts::new(1, 0.8, None, None),
+                Chunking::After(vec![space]),
+            )
+            .phrased(phrasing);
+            let mut late = 0.0;
+            for (i, &l) in text.iter().enumerate() {
+                let odds = words.expects();
+                if i > text.len() / 2 {
+                    late += bits(&odds, l);
+                }
+                words.learns(l);
+            }
+            (late, words)
+        };
+        let (once, _) = score(0, Phrasing::Whole);
+        let (twice, _) = score(1, Phrasing::Whole);
+        assert!(twice < once * 0.9, "{twice} {once}");
+        // Told, a phrase ends after the words that hold a full stop, and only those.
+        let stop = letters(".")[0];
+        let (_, told) = score(1, Phrasing::After(vec![stop]));
+        let ends = told.phrase_ends();
+        assert!(
+            !ends.is_empty() && ends.iter().all(|w| w.contains(&stop)),
+            "{ends:?}"
+        );
+        // Learned, it keeps learning from its own help, and a copy knows the same.
+        let (_, learned) = score(1, Phrasing::Usual(0.5));
+        assert!(learned.all_following.1 > 1_000);
+        let mut copy = learned.copy();
+        let mut same = learned;
+        assert_eq!(
+            copy.expects().map(f32::to_bits),
+            same.expects().map(f32::to_bits)
+        );
+    }
 }
