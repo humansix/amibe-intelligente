@@ -5092,11 +5092,92 @@ Rows alone read exactly as in experiment 41 on practice: 72 of 72 lines, seeds 1
 
 Not predicted, but reported: 8 kinds; each case alone; the letters read together; the start of visits but for always; messages and letters read together.
 
+### Results
+
+**The run.** The 8 official books, 12 seeds, 13 rows each for 8, 16 and 32 kinds, read in 3,809 s on 18 cores as the program counts it (`target/neighbours-42.html`). The machine went to sleep for part of the night, and the run ended about 2 h 15 min after it started. The first line printed was "peers deliberate for 4000 letters, 0.001 of the voices spread evenly". No assert fired, and no letter was read twice in any of the 936 lines.
+
+**The checks held:**
+- In all 648 lines of the rows that deliberate, the same peers, peers kept and found, end, median, peers asked, comparisons, GB and near misses as the same row alone.
+- All 288 lines of the rows alone (all, neighbours, neighbours with all before a birth, told) are the same as in experiment 41's official run: peers, bits, messages, peers kept and found, end, median, peers asked, comparisons and GB, the seconds aside.
+- The 144 lines with a blank sent no number, and the same messages as the row alone.
+
+**At random.** Bits per letter, mean over the 12 seeds; against the same row alone: mean, then lowest and highest of the seeds.
+
+| Peers | 8 kinds: bits | against | 16 kinds: bits | against | 32 kinds: bits | against |
+|---|---|---|---|---|---|---|
+| all | 3.108 |  | 3.170 |  | 3.171 |  |
+| neighbours | 3.153 |  | 3.404 |  | 3.516 |  |
+| neighbours, deliberating | 3.141 | −0.012 (−0.037 to −0.002) | 3.392 | −0.012 (−0.029 to −0.005) | 3.508 | −0.008 (−0.017 to −0.002) |
+| neighbours, deliberating with one drawn | 3.144 | −0.009 (−0.039 to −0.000) | 3.389 | −0.015 (−0.022 to −0.006) | 3.508 | −0.007 (−0.023 to −0.002) |
+| neighbours, deliberating with a blank | 3.153 | +0.000 (+0.000 to +0.000) | 3.404 | +0.000 (+0.000 to +0.000) | 3.516 | +0.000 (+0.000 to +0.000) |
+| neighbours, deliberating with equal voices | 3.154 | +0.001 (−0.033 to +0.033) | 3.427 | +0.023 (+0.007 to +0.039) | 3.543 | +0.028 (+0.015 to +0.037) |
+| neighbours, deliberating widely | 3.101 | −0.052 (−0.075 to −0.032) | 3.359 | −0.045 (−0.068 to −0.017) | 3.490 | −0.026 (−0.050 to −0.008) |
+| neighbours, deliberating always | 3.081 | −0.072 (−0.099 to −0.048) | 3.347 | −0.057 (−0.081 to −0.024) | 3.482 | −0.033 (−0.062 to −0.012) |
+| neighbours, deliberating always with a blank | 3.154 | +0.001 (−0.000 to +0.001) | 3.405 | +0.001 (+0.000 to +0.001) | 3.516 | +0.001 (+0.001 to +0.001) |
+| neighbours, all before a birth | 3.148 |  | 3.296 |  | 3.409 |  |
+| neighbours, all before a birth, deliberating | 3.137 | −0.010 (−0.037 to −0.002) | 3.286 | −0.010 (−0.019 to −0.003) | 3.400 | −0.008 (−0.015 to −0.003) |
+| neighbours, all before a birth, deliberating always | 3.071 | −0.077 (−0.118 to −0.043) | 3.223 | −0.073 (−0.097 to −0.054) | 3.352 | −0.057 (−0.066 to −0.042) |
+| told | 2.826 |  | 2.863 |  | 2.870 |  |
+
+**With habits.** Bits per letter, mean over the 12 seeds; against the same row alone: mean, then lowest and highest of the seeds.
+
+| Peers | 8 kinds: bits | against | 16 kinds: bits | against | 32 kinds: bits | against |
+|---|---|---|---|---|---|---|
+| all | 3.065 |  | 3.060 |  | 3.103 |  |
+| neighbours | 3.076 |  | 3.223 |  | 3.430 |  |
+| neighbours, deliberating | 3.070 | −0.006 (−0.023 to −0.000) | 3.216 | −0.007 (−0.017 to −0.001) | 3.425 | −0.005 (−0.012 to −0.002) |
+| neighbours, deliberating with one drawn | 3.071 | −0.005 (−0.039 to +0.000) | 3.215 | −0.008 (−0.029 to +0.000) | 3.422 | −0.008 (−0.018 to −0.003) |
+| neighbours, deliberating with a blank | 3.076 | +0.000 (+0.000 to +0.000) | 3.223 | +0.000 (+0.000 to +0.000) | 3.431 | +0.000 (+0.000 to +0.000) |
+| neighbours, deliberating with equal voices | 3.079 | +0.003 (−0.019 to +0.026) | 3.242 | +0.019 (+0.004 to +0.030) | 3.458 | +0.027 (+0.006 to +0.038) |
+| neighbours, deliberating widely | 3.044 | −0.032 (−0.059 to −0.006) | 3.195 | −0.028 (−0.051 to −0.009) | 3.414 | −0.016 (−0.028 to −0.009) |
+| neighbours, deliberating always | 3.028 | −0.048 (−0.098 to −0.009) | 3.185 | −0.038 (−0.064 to −0.018) | 3.404 | −0.026 (−0.038 to −0.015) |
+| neighbours, deliberating always with a blank | 3.077 | +0.001 (+0.001 to +0.001) | 3.224 | +0.001 (+0.001 to +0.001) | 3.431 | +0.001 (+0.001 to +0.001) |
+| neighbours, all before a birth | 3.053 |  | 3.162 |  | 3.280 |  |
+| neighbours, all before a birth, deliberating | 3.048 | −0.005 (−0.009 to −0.001) | 3.155 | −0.007 (−0.012 to −0.003) | 3.272 | −0.008 (−0.011 to −0.005) |
+| neighbours, all before a birth, deliberating always | 3.005 | −0.048 (−0.078 to −0.009) | 3.108 | −0.054 (−0.072 to −0.027) | 3.227 | −0.052 (−0.065 to −0.042) |
+| told | 2.793 |  | 2.789 |  | 2.816 |  |
+
+**Predictions: 7 of 7 held.** Means over the cases are means of the printed differences.
+
+| # | Prediction | Official | Held |
+|---|---|---|---|
+| 1 | Always: over the 8 cases at most −0.02, better in at least 90 of 96 seed pairs | −0.04875, better in 96 of 96 | yes |
+| 2 | Deliberating: over the 8 cases at most −0.003, better in at least 80 of 96 | −0.008125, better in 96 of 96 | yes |
+| 3 | Over the 4 cases with neighbours, always at least 0.003 better than widely, widely at least 0.003 better than deliberating | −0.00975 and −0.02075 | yes |
+| 4 | With a blank and always with a blank each between −0.002 and +0.005 (4 cases) | +0.000 and +0.001 | yes |
+| 5 | With equal voices at least 0.01 worse (4 cases) | +0.02425, worse in 48 of 48 | yes |
+| 6 | With one drawn within 0.005 of deliberating with neighbours (4 cases) | −0.0095 against −0.008: −0.0015 | yes |
+| 7 | Always: at the start of visits at least 1.5 times the bits against, both below 0 (8 cases) | −0.093875 against −0.04875: 1.93 times | yes |
+
+None was close; the nearest was prediction 7 (1.93 against 1.5). The official means stayed near practice: always −0.04875 (practice −0.0515), deliberating −0.008125 (−0.009), widely −0.02875 (−0.032), equal voices +0.02425 (+0.02575), one drawn −0.0095 (−0.00925).
+
+**How much chance moves these numbers**, from the spread printed seed by seed on the official books, as if seeds were independent (one standard error): a mean over the 8 cases by about 0.0005 bit per letter for deliberating and 0.0012 for always; over the 4 cases, 0.0018 for widely and 0.0012 for equal voices; the contrasts, seed pair by seed pair, by 0.0005 (always against widely), 0.0009 (one drawn against deliberating) and 0.0013 (widely against deliberating).
+
+**What it shows:**
+- **Foreseeing together helped, in every seed pair.** Always read 0.04875 bit per letter better than the reading peer alone over the 8 cases, better in 96 of 96 seed pairs: 0.8 % to 2.2 % of the bits, depending on the case. At 8 kinds too (not predicted: −0.048 to −0.077). Deliberating at near misses only read 0.008125 better, also in 96 of 96.
+- **The more letters, and peers, read together, the more it helped.** With neighbours, deliberating read 0.28 of the scored letters together, with one peer, and read 0.008 better; widely 0.69 of them, with the neighbours asked, 0.02875 better; always all of them, 0.0385 better. On the letters read together, the gain was 0.02975 for deliberating, 0.044 for widely and 0.0385 for always. Widely's councils begin just after its peers tasted the last 500 letters; a possible cause of its larger gain per letter, not measured.
+- **The gain was about twice as large at the start of visits**: always −0.0735 with neighbours and −0.11425 with all before a birth (1.93 times its bits over the 8 cases), deliberating −0.01475 in both. A possible cause, not measured: at the start of a visit the reading peer often knows the text least, and the others' odds weigh most then.
+- **Voices that follow how well each peer foresaw are needed.** With equal voices, the same councils read 0.02425 worse than the reading peer alone, worse in 48 of 48 seed pairs, where weighed voices read 0.008 better.
+- **The gain comes from what the other peers know.** A blank, which knows nothing, changed nothing (+0.000, and +0.001 with always). At this share of voices a blank's voice soon falls to the floor, so this only shows that the share spread evenly does not make the gain; on practice, at larger shares, mixing in a blank read worse.
+- **A peer drawn at random helped as much as the peer asked that did best.** With one drawn read 0.0095 better than alone, against 0.008 for deliberating: 0.0015 apart, under twice the chance shift of that contrast, with one drawn better in 26 of 48 seed pairs and worse in 19. Doing better on the 500 letters compared did not pick better company for the next letters; why was not measured.
+- **Cost.** Each peer in the council is sent each letter and answers: with neighbours, messages per letter rose from 1.394 alone to 1.948 deliberating (+0.554), 5.484 widely (+4.09) and 7.394 always (+6). Per message added, deliberating at near misses gained about twice as much as the others: 0.0145 bit per letter, against 0.0070 for widely and 0.0064 for always. With all before a birth, deliberating added 0.27 message for 0.00825. The work of the peers that read along is not printed; as a rough guide, the seconds of the lines, run many at once, were 1.11 times those of the row alone for deliberating, 1.63 for widely and 1.78 to 1.87 for always.
+- **Asking all still read better at 16 and 32 kinds.** The best row that deliberates, always with all before a birth, read 0.048 to 0.181 bit per letter worse than asking all, against 0.102 to 0.238 for the same row alone; asking all sent 6.5 to 15.5 messages per letter there, against 8.1 for it. At 8 kinds, not predicted, always read better than asking all on the means (−0.027 to −0.060), but seeds swing widely; only with habits, with all before a birth, was it better in every seed (−0.155 to −0.018).
+- **The answer to the question, here: yes, a little.** Peers that foresee the next letter together, each heard by how well it foresaw, foresee better than the reading peer alone, in every seed pair; the more letters read together, the more it helps, most at the start of visits, for 2 messages per peer and letter. It changes no decision, only the odds given, and the peer that did best was no better company than any other. Leads, not tested: learning from what the council foresaw; deliberating only at the start of visits, where it helps most; choosing the company by how well it foresees, not by the letters compared.
+
+### What this does not show
+
+- **Not that peers learn by deliberating.** Only the odds given change: no peer learns from the council, and peers decide as alone.
+- **Not other ways to weigh voices.** One rule only, a form of the "fixed share" mix of experts known from online learning (Herbster and Warmuth, 1998), with one share (0.001; 0.01 and 0.1 on practice) and one length of council (4,000 letters; 250 and 1,000 on practice).
+- **Not why.** Why any peer helped as much as the best one, why the gain is larger at the start of visits, and how much members that read along from older letters were handicapped, were not measured.
+- **Not the cost in time.** The work of the peers that read along is counted in the code, not printed; the seconds of lines run many at once are only a rough guide.
+- **Not many machines, nor thousands of peers.** At most 64 peers in one program, with no delay; a member sends 2 messages per letter, which a network would have to carry at the pace of reading.
+- **Not many languages.** As in experiments 39 to 41, the kinds are ciphers of 8 books.
+
 ### Run it again
 
 ```sh
 python3 examples/reading/texts.py   # the books, once
-SEEDS=1,2,3,4,5,6,7,8,9,10,11,12 cargo run --release --example neighbours -- target/texts official 42   # about 55 minutes
+SEEDS=1,2,3,4,5,6,7,8,9,10,11,12 cargo run --release --example neighbours -- target/texts official 42   # about 64 minutes
 SEEDS=10,11,12 cargo run --release --example neighbours -- target/texts practice 42   # the practice the predictions come from
 DELIBERATES=1000 VOICE=0.01 SEEDS=7,8,9 KINDS=16,32 cargo run --release --example neighbours -- target/texts practice 42   # settings tried
 ```
