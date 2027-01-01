@@ -5837,11 +5837,11 @@ Mean over the 32 courses of the rehearsal books, from the course lines, rounded;
 2. **And over two.** Pairs seen at least 3 points more, more in at least 26 of 32 courses.
 3. **But it does not foresee better.** Bits at least 0.005 worse than words, better in at most 6 of 32 courses.
 4. **Trusting runs seen seldom less keeps the prediction, with a smaller gain in speech.** Discounted 0.9: bits within 0.01 of words, and three seen at least 4 points more; against 3 words before, at least 0.005 bit better and at least 4 points fewer three seen.
-5. **Phrases learned do not find where sentences end.** In at least 30 of 32 courses, fewer than half of the words after which the reading peer ends phrases hold a full stop, a course with no phrase end counting as such; and over the courses with phrase ends, the mean share of those words that hold a full stop is at most the mean share of all the reading peer's words that hold one (counted on the course lines).
+5. **Phrases learned do not find where sentences end.** In at least 30 of 32 courses, fewer than half of the words after which the reading peer ends phrases hold a full stop, a course with no phrase end counting as such; and over the courses with phrase ends, the mean share of those words that hold a full stop is at most the mean share of all the reading peer's words that hold one (counted on the course lines; if no course has a phrase end, this part holds).
 6. **Phrases do not make what SPIN says hold together better.** Phrases learned and phrases told: three seen each at most 1 point higher than 3 words before with no phrases.
 7. **It costs memory.** 3 words before hold at least 1.3 times as many numbers as words, on the mean (printed on the summary lines).
 
-Not predicted, but reported: two words before; phrases at random; real words; last book and the courses with no second peer; the words that end phrases; what SPIN said.
+Prediction 6 is tight for phrases learned: the rehearsal gave 0.1 point fewer three seen against a bound of 1 point more, about two standard errors, so it could fail by chance. Not predicted, but reported: two words before; phrases at random; real words; last book and the courses with no second peer; the words that end phrases; what SPIN said.
 
 ### Run it again
 
@@ -5853,4 +5853,4 @@ cargo run --release --example stacking -- target/texts practice 46   # the pract
 TRUSTED=0.97 PHRASES=0.5 FURTHER=1 ONLY="phrases learned" cargo run --release --example stacking -- target/texts practice 46   # settings tried
 ```
 
-`FURTHER`, `TRUSTED`, `DEEPER`, `PHRASES`, `PHRASE_CHANCE`, `USUAL`, `DISCOUNT`, `BORN`, `LONGEST` and `ONLY` must not be set for the official run: its first line ends "up to 3 words before; phrases end where the words before usually spare the next word more than 1 bits less, or at random with a chance of 0.08; a row discounted 0.9; deeper 0.6". The first try and the discounts tried ran earlier versions of the code, or compared with a wrong row, as said above.
+`FURTHER`, `TRUSTED`, `DEEPER`, `PHRASES`, `PHRASE_CHANCE`, `USUAL`, `DISCOUNT`, `BORN`, `LONGEST` and `ONLY` must not be set for the official run: its first line ends "up to 3 words before; phrases end where the word before usually spares the next word more than 1 bits less, or at random with a chance of 0.08; a row discounted 0.9; deeper 0.6". The first try and the discounts tried ran earlier versions of the code, or compared with a wrong row, as said above.

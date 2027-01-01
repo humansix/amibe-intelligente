@@ -13,7 +13,7 @@
 //! `THREADS` how many runs go at once (12).
 //!
 //! Experiment 46 (`46` as fourth argument) counts, in each peer, what follows after the two or three words before,
-//! within phrases that end where the words before usually help least to foresee the next word (learned), after a
+//! within phrases that end where the word before usually helps least to foresee the next word (learned), after a
 //! full stop (told), or at random; and what SPIN says is also compared with the runs of three words of the books.
 //! `FURTHER`, `TRUSTED`, `DEEPER`, `PHRASES` and `PHRASE_CHANCE` change these settings (practice). Writes `target/stacking.html` (or `target/stacking-practice.html`...).
 
@@ -83,7 +83,7 @@ enum Stage {
 #[derive(Clone, Debug)]
 enum Phrases {
     Whole,
-    /// A phrase ends after the words after which the words before usually help least, by this many bits.
+    /// A phrase ends after the words after which the word before usually helps least, by this many bits.
     Usual(f32),
     /// After the words that hold a full stop.
     Told,
@@ -511,7 +511,7 @@ fn main() {
         println!(
             "experiment 46: {} courses of 2 books, {MOST} letters each, the last {} of each scored; words cut where \
              surprise is usually more than {usual} bits higher; born {}, longest {}, discount {}; up to {} words before; \
-             phrases end where the words before usually spare the next word more than {phrase_rise} bits less, or at \
+             phrases end where the word before usually spares the next word more than {phrase_rise} bits less, or at \
              random with a chance of {phrase_chance}; a row discounted {trusted}; deeper {}",
             courses.len(),
             MOST - WARM,
