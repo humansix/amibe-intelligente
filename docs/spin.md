@@ -293,9 +293,9 @@ flowchart LR
 ```
 
 On the same books in ciphers, at 16 and 32 kinds, with 24 seeds, asking only neighbours:
-- **Learning twice the letters that surprised it**, a peer reading alone foresaw 0.088 bit per letter better, better in 87 of 96 seed pairs, learning about a quarter of the letters twice, for no message more. Asking all, it gained 0.076; with a council, the council still added 0.040.
+- **Learning twice the letters that surprised it**, a peer reading alone foresaw 0.088 bit per letter better, better in 87 of 96 seed pairs, learning about a quarter of the letters twice, for no message more. Asking all, it gained 0.0755; with a council, the council still added 0.0395.
 - **Surprising moments helped more than drawn ones**: as many letters drawn at random gained 0.034.
-- **But the letter after each surprising letter did as well** (0.092), and **learning every letter twice did better** (0.160), at four times the learning; for each letter learned twice, surprise gained over twice as much.
+- **But the letter after each surprising letter did as well** (0.092), and **learning every letter twice did better** (0.160), learning 4.3 times as many letters twice; for each letter learned twice, surprise gained over twice as much as every letter or drawn letters, and the letter after about as much.
 - Rows that learn twice ended with more peers. Asking all still read better at 16 and 32 kinds.
 
 Details: [experiment 44](experiments.md#44-does-a-peer-reading-alone-read-better-when-it-learns-twice-the-letters-that-surprised-it-most).

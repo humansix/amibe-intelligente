@@ -101,9 +101,9 @@ Speaking teaches it nothing. What it learns here is lost when the server stops, 
           <input type="number" id="dwells" value="0.2" min="0.01" max="100" step="0.1"> bit less surprise</label>
         <label><input type="radio" name="twice" value="relearns" id="relearn">where it was surprised by at least
           <input type="number" id="relearns" value="5" min="0.01" max="100" step="0.1"> bits</label>
-        <p>Experiment 44: a peer reading alone that learned twice the letters that surprised it by 5 bits or more foresaw 0.088 bit
-          per letter better, for no message more (the letter after each did as well; every letter twice did better, at four times the learning).
-          Experiment 43: within a council, learning twice where the council knew better gave 0.038.</p>
+        <p>Experiment 44: learning twice the letters that surprised it by 5 bits or more, a peer asking 3 neighbours foresaw 0.088 bit
+          per letter better, one asking all 0.0755, for no message more (the letter after each did as well; every letter twice did better,
+          learning 4.3 times as many letters twice). Experiment 43: within a council, learning twice where the council knew better gave 0.038.</p>
       </div>
     </div>
     <div class="row">
@@ -261,7 +261,7 @@ $("setup").onclick = async () => {
   const twice = document.querySelector("input[name=twice]:checked").value;
   const asked = {
     neighbours: $("neighbours").checked, council: $("council").checked,
-    dwells: twice === "dwells" ? +$("dwells").value : 0, relearns: twice === "relearns" ? +$("relearns").value : 0,
+    dwells: twice === "dwells" ? (+$("dwells").value || 0.2) : 0, relearns: twice === "relearns" ? (+$("relearns").value || 5) : 0,
   };
   $("setup").disabled = true; busy(true, "reading its books again");
   $("setupnote").textContent = "Reading its books again…";

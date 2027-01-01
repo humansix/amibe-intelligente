@@ -6,7 +6,7 @@
 //! at every letter (42), the reading peer learning twice the letters where the council knew better (43), or the
 //! letters that surprised it most (44). Starting again reads the books again, and forgets what it learned here.
 //! By default it asks all peers and learns twice the letters that surprised it by 5 bits or more, as experiment 44
-//! found best for a peer alone (with the body reader; `--relearns 0` to learn each letter once).
+//! found helps a peer alone (with the body reader; `--relearns 0` to learn each letter once).
 //!
 //!     python3 examples/reading/texts.py 4791 1874
 //!     cargo run --release --example chat -- [--port 8037] [--texts target/texts] [--books 4791,1874]
@@ -142,7 +142,15 @@ impl Setup {
             neighbours: asked["neighbours"].as_bool().unwrap_or(self.neighbours),
             council: asked["council"].as_bool().unwrap_or(self.council),
             dwells: number("dwells", self.dwells),
-            relearns: number("relearns", self.relearns),
+            // One way to learn a letter twice at a time: asking to dwell turns relearning off, unless asked too.
+            relearns: number(
+                "relearns",
+                if number("dwells", self.dwells) > 0.0 {
+                    0.0
+                } else {
+                    self.relearns
+                },
+            ),
         }
     }
 
@@ -692,12 +700,7 @@ fn main() {
             _ => panic!("unknown option {arg}"),
         }
     }
-    // Learning twice needs the body reader, and cannot go with dwelling: off unless asked then.
-    setup.relearns = relearns.unwrap_or(if from.kind == "body" && setup.dwells == 0.0 {
-        setup.relearns
-    } else {
-        0.0
-    });
+    setup.relearns = relearning(&from.kind, setup.dwells, relearns);
     let spin = start(&from, setup).unwrap_or_else(|e| panic!("{e}"));
     let began = Instant::now();
     drop(spin.peers.copy());
@@ -716,9 +719,39 @@ fn main() {
     }
 }
 
+/// The bits of surprise from which the reading peer learns a letter twice: those asked, or by default 5 with the body
+/// reader when it does not dwell (learning twice needs the body reader, and cannot go with dwelling).
+fn relearning(kind: &str, dwells: f32, asked: Option<f32>) -> f32 {
+    asked.unwrap_or(if kind == "body" && dwells == 0.0 {
+        5.0
+    } else {
+        0.0
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn it_learns_twice_its_surprising_letters_by_default_only_where_it_can() {
+        assert_eq!(relearning("body", 0.0, None), 5.0);
+        assert_eq!(relearning("counts", 0.0, None), 0.0);
+        assert_eq!(relearning("body", 0.2, None), 0.0);
+        assert_eq!(relearning("body", 0.0, Some(0.0)), 0.0);
+        assert_eq!(relearning("counts", 0.0, Some(6.0)), 6.0);
+        // A client asking only to dwell is not refused for relearning as well.
+        let now = Setup {
+            neighbours: true,
+            council: true,
+            dwells: 0.0,
+            relearns: 5.0,
+        };
+        let asked = now.from(&json!({"dwells": 0.2}));
+        assert_eq!((asked.dwells, asked.relearns), (0.2, 0.0));
+        assert!(asked.asking("body").is_ok());
+        assert_eq!(now.from(&json!({"council": false})).relearns, 5.0);
+    }
 
     #[test]
     fn every_setup_the_page_allows_makes_peers_and_others_are_refused() {
