@@ -848,7 +848,7 @@ mod tests {
             "pré",
         ];
         let text = letters(&list.repeat(300).join(" "));
-        let mut score = |before: bool| -> f32 {
+        let score = |before: bool| -> f32 {
             let p = Wording { before, ..STACKING };
             let mut words =
                 Words::new(p, Counts::new(1, 0.8, None, None), Chunking::Usual(USUALLY));
