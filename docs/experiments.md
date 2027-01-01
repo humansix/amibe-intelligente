@@ -5382,3 +5382,204 @@ SEEDS=7,8,9 KINDS=16,32 cargo run --release --example neighbours -- target/texts
 ```
 
 `HEEDS`, `DWELLS` and `SURPRISED` must not be set for the official run: its first line ends "heeds 0.05 of the council, or dwells on letters the council knew 0.2 bits better, or 6.4 bits surprising". The summary is printed at the end only.
+
+## 44. Does a peer reading alone read better when it learns twice the letters that surprised it most?
+
+*Predictions written on 1 January 2027, before the official books were read for this experiment. They were revised the same day after a review, still before: the first text is in commit ee7413d.* The review found no wrong number and no bug that changes results, but:
+- **A near preview had been missed**: experiment 43's dwelling where surprised used the same rule, at 6.4 bits, on these official books and seeds, and the reading peer's own bits do not depend on its council. It gained 0.0315 in own bits there, in 68 of 96 seed pairs. Prediction 1 was written knowing that.
+- **The late control does not learn as many letters twice**, but 1.11 to 1.24 times as many in each case on practice; and many of them may have surprised it too. That share is now counted and printed.
+- **Nothing checked that drawn letters stay about as many** on the official books: it is now prediction 7, as experiment 43's prediction 5.
+- **Prediction 2's title** claimed that surprise picks the letters, though the letter after did about as well; **prediction 6's band** of 0.04 was about 70 % of relearning's practice gain. Prediction 2 is retitled, and prediction 6 is at 0.025 with a plain title.
+- Smaller points: the draws of the drawn control are the same in every course; some figures were seed by seed where the text said printed; the rows with no council printed empty lines on the letters read together (now left out); the first line and the commands of the settings tried were incomplete.
+
+What changed, before any official book was read with these rows: the wording above, prediction 6 at 0.025, prediction 7, a count of the letters learned twice that had themselves surprised it, the empty lines left out, and the chat's default threshold at 5 bits. These change no number: practice seed 10 at 8 kinds, every seed line and own line the same.
+
+### Question
+
+In experiment 43, within a council, the reading peer foresaw better by itself when it learned twice the letters where the council knew better, but about as well when it learned twice the letters that surprised it most, which needs nothing from the council. Does that help a peer reading alone, with no council and no message more?
+
+### Setup
+
+Everything is as in experiments 42 and 43 (`examples/neighbours`, run with `44` as third argument): the same books in ciphers, courses and settings. What changes is a rule for the reading peer, with or without a council (`relearns`, `relearns_late` and `relearns_drawn` in `Asking`):
+- **relearning**: it learns twice, at the same place, each letter that surprised it by at least 5 bits (its own surprise, before it learns the letter; a reader that knows nothing gives 5.43 bits);
+- **relearning a letter late**, a control: it learns twice the letter after each such letter instead, at nearly the same moments; about as many letters, 1.11 to 1.24 times as many in each case on practice (a possible cause, not measured: it never learns the surprising letters twice, so more letters go on surprising it). The letters it learns twice that had themselves surprised it by 5 bits are counted (on one practice case, seed 10 at 8 kinds at random, 5,816 of 20,444);
+- **relearning drawn letters**, a control: it learns twice each letter with a chance of 0.23, drawn whatever its surprise: about as many letters, not chosen. The draws are the same in every course (the same places in the course, not the same letters), so the spread across seeds leaves out the spread of the draws;
+- **relearning every letter**, a control: it learns every letter twice. Is it surprise that counts, or learning more?
+
+It differs from experiment 41's rehearsal, which learned the 500 letters compared again at near misses only; here a letter is learned twice at once, at any moment. As in experiment 43, the reading peer now learns otherwise, so later surprises, comparisons, hand-overs and births change, and rows spread much from seed to seed.
+
+**Rows**: all; neighbours; neighbours, relearning; neighbours, relearning a letter late; neighbours, relearning drawn letters; neighbours, relearning every letter; all, relearning; neighbours, deliberating always; neighbours, deliberating always, relearning; neighbours, deliberating always, dwelling (as in experiment 43, 0.2 bit); told. All, neighbours, deliberating always and told are as in experiment 42, and deliberating always, dwelling as in experiment 43.
+
+**Measures**, on the half scored, as in experiment 43: bits per letter given; own bits, what the reading peer itself expected (for a peer with no council, the same); both against the same row without learning twice (neighbours, all, or deliberating always), seed by seed; letters learned twice, and how many of them had themselves surprised it by 5 bits; the start of visits; peers at the end.
+
+**Cost.** Learning a letter twice costs the reading peer one more step of learning, counted in the code, not printed. No message is added.
+
+| Given | Learned |
+|---|---|
+| How much surprise makes a peer learn a letter twice (5 bits) | What each peer expects, as before, learning the letters that surprised it twice |
+
+**Where the numbers come from:**
+- **The threshold of surprise**, on seeds 7 to 9 at 16 and 32 kinds, against neighbours alone, from the lines seed by seed: 3, 4, 5, 6.4 and 8 bits read 0.16683, 0.13317, 0.11425, 0.0345 and 0.01567 bit per letter better, better in 12, 11, 11, 10 and 9 of 12 seed pairs, learning 1,742,412, 1,274,517, 788,583, 260,636 and 35,980 letters twice (of 3,456,000 in the halves scored). Learning the letter after instead read about as well: 0.15567, 0.12683, 0.11625, 0.04 and 0.00942 better. Learning every letter twice read 0.18417 better, in 12 of 12.
+- **Drawn letters**: with a chance of 0.05, 172,566 letters learned twice, 0.00683 better (7 of 12); with 0.23, 793,494 letters, about as many as at 5 bits, 0.0405 better (8 of 12), against 0.11425 for the letters that surprised it by 5 bits.
+- **5 bits was kept**: about a quarter of the letters (23 %), so that drawn letters can be matched, with a gain per letter learned twice larger than at 3 or 4 bits (smaller than at 8 bits, where few letters are learned twice); lower thresholds gained more with more letters, and every letter most.
+- **With a council** (deliberating always), at 5 bits on the same seeds: the reading peer's own bits are exactly those of neighbours, relearning, since its surprise, and so what it learns, does not depend on the council; the council then gave odds 0.04008 better than relearning alone, in 12 of 12, about what it gives without relearning (0.03642).
+- **Predictions**, written from practice on seeds 10 to 12, never read before by these rows (`SEEDS=10,11,12 cargo run --release --example neighbours -- target/texts practice 44`).
+- **Official books**: the 8 official books of experiments 39 to 43, **24 seeds, 1 to 24**, as in experiment 43, so that the rows as there can be checked line by line. **A near preview**: experiment 43's dwelling where surprised learned twice, in its councils, the letters that surprised the reading peer by 6.4 bits, on these books and seeds; since its own surprise does not depend on the council, its own bits are nearly those a peer alone would have had with the same rule (it learned twice only while a council sat: 261,389 letters on seeds 7 to 9 at 16 and 32 kinds, against 260,636 alone at 6.4 bits), and they were 0.0315 better than always alone, in 68 of 96 seed pairs. The rule at 5 bits, peers with no council, asking all, and the late, drawn and every-letter controls have not read these books. Only the lengths of the books were used otherwise, in experiment 43: no part of a book is visited twice in the 144 courses.
+- **Why 24 seeds**: on practice (seeds 10 to 12), the differences seed pair by seed pair spread with a standard deviation of 0.0945 for relearning against neighbours, 0.0675 for every letter against neighbours, 0.0575 for relearning against drawn letters, 0.073 for every letter against relearning, 0.098 for relearning against a letter late, and 0.018 for the council's odds against relearning alone. With 96 seed pairs, a mean over the 4 cases moves by about 0.019, 0.014, 0.012, 0.015, 0.020 and 0.004 by chance (twice the standard deviation over the root of 96; a rough guide). The two practices also differed much: relearning read 0.11425 better than neighbours on seeds 7 to 9, 0.05775 on seeds 10 to 12.
+
+**On practice:**
+
+**At random.** Bits per letter given, then bits of what the reading peer itself expected (own), mean over seeds 10 to 12; against the same row without learning twice: mean of the bits given, with the seed pairs where they were lower, then the same for own bits.
+
+| Peers | 8 kinds: bits | own | against | 16 kinds: bits | own | against | 32 kinds: bits | own | against |
+|---|---|---|---|---|---|---|---|---|---|
+| all | 3.070 | 3.070 |  | 3.192 | 3.192 |  | 3.161 | 3.161 |  |
+| neighbours | 3.065 | 3.065 |  | 3.379 | 3.379 |  | 3.448 | 3.448 |  |
+| neighbours, relearning | 2.990 | 2.990 | −0.075 (3 of 3), own −0.075 (3 of 3) | 3.329 | 3.329 | −0.050 (2 of 3), own −0.050 (2 of 3) | 3.365 | 3.365 | −0.083 (3 of 3), own −0.083 (3 of 3) |
+| neighbours, relearning a letter late | 3.045 | 3.045 | −0.020 (2 of 3), own −0.020 (2 of 3) | 3.334 | 3.334 | −0.044 (2 of 3), own −0.044 (2 of 3) | 3.345 | 3.345 | −0.103 (3 of 3), own −0.103 (3 of 3) |
+| neighbours, relearning drawn letters | 3.057 | 3.057 | −0.008 (3 of 3), own −0.008 (3 of 3) | 3.400 | 3.400 | +0.021 (2 of 3), own +0.021 (2 of 3) | 3.450 | 3.450 | +0.002 (1 of 3), own +0.002 (1 of 3) |
+| neighbours, relearning every letter | 3.006 | 3.006 | −0.058 (3 of 3), own −0.058 (3 of 3) | 3.229 | 3.229 | −0.150 (3 of 3), own −0.150 (3 of 3) | 3.300 | 3.300 | −0.148 (3 of 3), own −0.148 (3 of 3) |
+| all, relearning | 2.996 | 2.996 | −0.074 (3 of 3), own −0.074 (3 of 3) | 3.124 | 3.124 | −0.068 (3 of 3), own −0.068 (3 of 3) | 3.061 | 3.061 | −0.100 (3 of 3), own −0.100 (3 of 3) |
+| neighbours, deliberating always | 3.008 | 3.065 |  | 3.327 | 3.379 |  | 3.425 | 3.448 |  |
+| neighbours, deliberating always, relearning | 2.919 | 2.990 | −0.088 (3 of 3), own −0.075 (3 of 3) | 3.281 | 3.329 | −0.046 (2 of 3), own −0.050 (2 of 3) | 3.338 | 3.365 | −0.087 (3 of 3), own −0.083 (3 of 3) |
+| neighbours, deliberating always, dwelling | 3.050 | 3.078 | +0.042 (0 of 3), own +0.013 (2 of 3) | 3.299 | 3.358 | −0.029 (1 of 3), own −0.020 (1 of 3) | 3.395 | 3.414 | −0.030 (2 of 3), own −0.033 (2 of 3) |
+| told | 2.795 | 2.795 |  | 2.871 | 2.871 |  | 2.840 | 2.840 |  |
+
+**With habits.** Bits per letter given, then bits of what the reading peer itself expected (own), mean over seeds 10 to 12; against the same row without learning twice: mean of the bits given, with the seed pairs where they were lower, then the same for own bits.
+
+| Peers | 8 kinds: bits | own | against | 16 kinds: bits | own | against | 32 kinds: bits | own | against |
+|---|---|---|---|---|---|---|---|---|---|
+| all | 3.029 | 3.029 |  | 3.045 | 3.045 |  | 3.087 | 3.087 |  |
+| neighbours | 3.146 | 3.146 |  | 3.195 | 3.195 |  | 3.431 | 3.431 |  |
+| neighbours, relearning | 2.999 | 2.999 | −0.148 (3 of 3), own −0.148 (3 of 3) | 3.162 | 3.162 | −0.033 (2 of 3), own −0.033 (2 of 3) | 3.366 | 3.366 | −0.065 (3 of 3), own −0.065 (3 of 3) |
+| neighbours, relearning a letter late | 2.972 | 2.972 | −0.175 (3 of 3), own −0.175 (3 of 3) | 3.281 | 3.281 | +0.086 (0 of 3), own +0.086 (0 of 3) | 3.336 | 3.336 | −0.095 (3 of 3), own −0.095 (3 of 3) |
+| neighbours, relearning drawn letters | 3.047 | 3.047 | −0.099 (2 of 3), own −0.099 (2 of 3) | 3.195 | 3.195 | −0.000 (2 of 3), own −0.000 (2 of 3) | 3.414 | 3.414 | −0.017 (2 of 3), own −0.017 (2 of 3) |
+| neighbours, relearning every letter | 2.993 | 2.993 | −0.153 (3 of 3), own −0.153 (3 of 3) | 3.111 | 3.111 | −0.084 (3 of 3), own −0.084 (3 of 3) | 3.256 | 3.256 | −0.175 (3 of 3), own −0.175 (3 of 3) |
+| all, relearning | 2.956 | 2.956 | −0.073 (3 of 3), own −0.073 (3 of 3) | 2.983 | 2.983 | −0.062 (3 of 3), own −0.062 (3 of 3) | 2.997 | 2.997 | −0.090 (3 of 3), own −0.090 (3 of 3) |
+| neighbours, deliberating always | 3.104 | 3.146 |  | 3.131 | 3.195 |  | 3.408 | 3.431 |  |
+| neighbours, deliberating always, relearning | 2.945 | 2.999 | −0.159 (3 of 3), own −0.148 (3 of 3) | 3.114 | 3.162 | −0.016 (2 of 3), own −0.033 (2 of 3) | 3.338 | 3.366 | −0.070 (3 of 3), own −0.065 (3 of 3) |
+| neighbours, deliberating always, dwelling | 3.037 | 3.082 | −0.067 (2 of 3), own −0.064 (2 of 3) | 3.131 | 3.185 | +0.000 (2 of 3), own −0.010 (2 of 3) | 3.335 | 3.356 | −0.072 (3 of 3), own −0.075 (3 of 3) |
+| told | 2.779 | 2.779 |  | 2.765 | 2.765 |  | 2.794 | 2.794 |  |
+
+Over the 4 cases at 16 and 32 kinds (the mean of the printed case means; seed pairs where the row read better, as printed), seeds 10 to 12, and in brackets seeds 7 to 9 (from the lines seed by seed):
+- **relearning**: −0.05775 against neighbours, better in 10 of 12 seed pairs (−0.11425, 11 of 12);
+- **relearning a letter late**: −0.039, 8 of 12 (−0.11625, 12 of 12); so relearning read 0.01875 better than it (better in only 5 of 12 seed pairs, seed by seed; on seeds 7 to 9, 0.002 worse);
+- **relearning drawn letters**: +0.0015, 7 of 12 (−0.0405, 8 of 12); so relearning read 0.059 better, in 10 of 12 (0.074);
+- **relearning every letter**: −0.13925, 12 of 12 (−0.18417, 12 of 12); so it read 0.082 better than relearning, in 10 of 12 (0.070);
+- **all, relearning**: −0.080 against all, 12 of 12 (−0.08033, 12 of 12);
+- **deliberating always, relearning**: its own bits are those of neighbours, relearning; its odds given were 0.03775 better than neighbours, relearning, on the printed bits (in 12 of 12 seed pairs, seed by seed; on seeds 7 to 9, 0.040, 12 of 12), as the council alone gave 0.04025 better than neighbours (0.036).
+
+Letters learned twice on seeds 10 to 12, summed over the 4 cases: relearning 798,512, a letter late 908,344, drawn letters 793,494, every letter 3,456,000 (all the letters of the halves scored). At 8 kinds, not predicted: relearning −0.1115, every letter −0.1055, drawn letters −0.0535.
+
+Rows as in experiment 43 read exactly as there on practice: 90 of 90 lines, seeds 10 to 12 at 8, 16 and 32 kinds.
+
+### Predictions
+
+**Checks, not predictions:**
+- Rows as in experiment 43 (all, neighbours, deliberating always, deliberating always, dwelling, told) read exactly as there, on all 24 seeds: the same peers, bits, messages, peers kept and found, end, median, peers asked, comparisons, GB, own bits and letters learned twice, in every line.
+- The own bits of deliberating always, relearning are the bits of neighbours, relearning, in every line; the own bits of rows with no council are their bits.
+- Relearning every letter learns twice all the letters of the half scored. No part of a book is visited twice in a course ("again 0").
+
+**Predictions**, on the 8 official books, 24 seeds, at 16 and 32 kinds. A case's difference is the mean over the 24 seeds of a row's bits minus those of the same row without learning twice, as printed ("own against" for own bits; for rows with no council, own bits are the bits). **Over the cases** means the mean of these printed differences over the 4 cases (16 and 32 kinds, at random and with habits); seed pairs are those printed as "lower in" on the line of the measure, 96 over the 4 cases. A contrast between two rows is the difference of their means over the cases. A bound counts as within it; a printed mean of 0.000 does not count as below 0.
+1. **A peer reading alone foresees better when it learns twice the letters that surprised it.** Neighbours, relearning: own bits over the cases at most −0.02 against neighbours, better in at least 56 of the 96 seed pairs.
+2. **Surprise picks when to learn twice.** Relearning is at least 0.02 better than relearning drawn letters, which learns about as many letters twice. This would show that letters learned twice at surprising moments help more than letters drawn, not that the surprising letter itself is what counts (see prediction 6).
+3. **But learning more counts more.** Relearning every letter is at least 0.03 better than relearning.
+4. **The council still adds to it.** Deliberating always, relearning gives odds at least 0.02 better than neighbours, relearning: the mean over the 4 cases of the difference of their printed bits.
+5. **It helps when asking all too.** All, relearning: bits over the cases at most −0.02 against all.
+6. **Relearning a letter late reads about as relearning.** In own bits, relearning a letter late is within 0.025 of relearning. This would show that learning the surprising letter itself, rather than the one after, changes the gain by at most 0.025, not that it changes nothing; and the late control learns 1.1 to 1.2 times as many letters twice, about a quarter of them surprising too (28 % on one practice case). The bound lies within chance of the practice difference (0.019, with about 0.020 by chance), so a failure would say little.
+7. **Drawn letters stay about as many.** Summed over the 4 cases and 24 seeds, relearning drawn letters learns 0.8 to 1.25 times as many letters twice as relearning. The same ratio for relearning a letter late is reported. Since the draws are the same in every course, the drawn total is known before the run (6,347,952 letters, 24 times that of one seed); this tests relearning's count.
+
+Not predicted, but reported: 8 kinds; each case alone; the start of visits; peers at the end; dwelling against relearning.
+
+### Results
+
+**The run.** The 8 official books, 24 seeds, 11 rows each for 8, 16 and 32 kinds, read in 8,603 s on 18 cores (`target/neighbours-44.html`), the machine kept awake. The first line printed was "experiment 44: the reading peer learns twice the letters that surprised it by 5 bits or more, or letters drawn with a chance of 0.23; councils at every letter with 0.001 of the voices spread evenly, dwelling on letters the council knew 0.2 bits better"
+
+**The checks held:**
+- All 720 lines of the rows as in experiment 43 (all, neighbours, deliberating always, deliberating always, dwelling, told), seeds 1 to 24, are the same as in experiment 43's official run: peers, bits, messages, peers kept and found, end, median, peers asked, comparisons, GB, own bits and letters learned twice, the seconds aside.
+- In all 144 lines of deliberating always, relearning, its own bits are the bits of neighbours, relearning; in all 1,008 lines of rows with no council, own bits are the bits.
+- Relearning every letter learned twice all the letters of the half scored in each of its 144 lines (96,000, 192,000 and 384,000 at 8, 16 and 32 kinds). No part of a book was visited twice in any of the 1,584 lines ("again 0").
+
+**At random.** Bits per letter given, then bits of what the reading peer itself expected (own), mean over the 24 seeds; against the same row without learning twice: mean of the bits given, with the seed pairs where they were lower, then the same for own bits.
+
+| Peers | 8 kinds: bits | own | against | 16 kinds: bits | own | against | 32 kinds: bits | own | against |
+|---|---|---|---|---|---|---|---|---|---|
+| all | 3.122 | 3.122 |  | 3.164 | 3.164 |  | 3.179 | 3.179 |  |
+| neighbours | 3.161 | 3.161 |  | 3.384 | 3.384 |  | 3.533 | 3.533 |  |
+| neighbours, relearning | 3.077 | 3.077 | −0.083 (22 of 24), own −0.083 (22 of 24) | 3.278 | 3.278 | −0.106 (23 of 24), own −0.106 (23 of 24) | 3.454 | 3.454 | −0.080 (23 of 24), own −0.080 (23 of 24) |
+| neighbours, relearning a letter late | 3.087 | 3.087 | −0.074 (21 of 24), own −0.074 (21 of 24) | 3.269 | 3.269 | −0.115 (23 of 24), own −0.115 (23 of 24) | 3.433 | 3.433 | −0.101 (24 of 24), own −0.101 (24 of 24) |
+| neighbours, relearning drawn letters | 3.112 | 3.112 | −0.049 (21 of 24), own −0.049 (21 of 24) | 3.337 | 3.337 | −0.047 (16 of 24), own −0.047 (16 of 24) | 3.506 | 3.506 | −0.028 (16 of 24), own −0.028 (16 of 24) |
+| neighbours, relearning every letter | 3.041 | 3.041 | −0.120 (24 of 24), own −0.120 (24 of 24) | 3.221 | 3.221 | −0.163 (24 of 24), own −0.163 (24 of 24) | 3.344 | 3.344 | −0.189 (24 of 24), own −0.189 (24 of 24) |
+| all, relearning | 3.040 | 3.040 | −0.082 (24 of 24), own −0.082 (24 of 24) | 3.090 | 3.090 | −0.074 (24 of 24), own −0.074 (24 of 24) | 3.100 | 3.100 | −0.079 (24 of 24), own −0.079 (24 of 24) |
+| neighbours, deliberating always | 3.088 | 3.161 |  | 3.326 | 3.384 |  | 3.502 | 3.533 |  |
+| neighbours, deliberating always, relearning | 3.011 | 3.077 | −0.076 (22 of 24), own −0.083 (22 of 24) | 3.222 | 3.278 | −0.104 (23 of 24), own −0.106 (23 of 24) | 3.425 | 3.454 | −0.077 (22 of 24), own −0.080 (23 of 24) |
+| neighbours, deliberating always, dwelling | 3.089 | 3.132 | +0.001 (11 of 24), own −0.029 (15 of 24) | 3.285 | 3.331 | −0.042 (16 of 24), own −0.053 (18 of 24) | 3.479 | 3.504 | −0.022 (14 of 24), own −0.029 (17 of 24) |
+| told | 2.833 | 2.833 |  | 2.865 | 2.865 |  | 2.875 | 2.875 |  |
+
+**With habits.** Bits per letter given, then bits of what the reading peer itself expected (own), mean over the 24 seeds; against the same row without learning twice: mean of the bits given, with the seed pairs where they were lower, then the same for own bits.
+
+| Peers | 8 kinds: bits | own | against | 16 kinds: bits | own | against | 32 kinds: bits | own | against |
+|---|---|---|---|---|---|---|---|---|---|
+| all | 3.036 | 3.036 |  | 3.057 | 3.057 |  | 3.084 | 3.084 |  |
+| neighbours | 3.050 | 3.050 |  | 3.245 | 3.245 |  | 3.426 | 3.426 |  |
+| neighbours, relearning | 2.989 | 2.989 | −0.061 (23 of 24), own −0.061 (23 of 24) | 3.154 | 3.154 | −0.091 (20 of 24), own −0.091 (20 of 24) | 3.352 | 3.352 | −0.074 (21 of 24), own −0.074 (21 of 24) |
+| neighbours, relearning a letter late | 2.977 | 2.977 | −0.073 (24 of 24), own −0.073 (24 of 24) | 3.182 | 3.182 | −0.063 (19 of 24), own −0.063 (19 of 24) | 3.338 | 3.338 | −0.088 (22 of 24), own −0.088 (22 of 24) |
+| neighbours, relearning drawn letters | 3.013 | 3.013 | −0.037 (21 of 24), own −0.037 (21 of 24) | 3.218 | 3.218 | −0.027 (17 of 24), own −0.027 (17 of 24) | 3.392 | 3.392 | −0.034 (15 of 24), own −0.034 (15 of 24) |
+| neighbours, relearning every letter | 2.947 | 2.947 | −0.102 (23 of 24), own −0.102 (23 of 24) | 3.116 | 3.116 | −0.129 (23 of 24), own −0.129 (23 of 24) | 3.267 | 3.267 | −0.159 (24 of 24), own −0.159 (24 of 24) |
+| all, relearning | 2.962 | 2.962 | −0.074 (24 of 24), own −0.074 (24 of 24) | 2.986 | 2.986 | −0.072 (24 of 24), own −0.072 (24 of 24) | 3.007 | 3.007 | −0.077 (24 of 24), own −0.077 (24 of 24) |
+| neighbours, deliberating always | 2.998 | 3.050 |  | 3.207 | 3.245 |  | 3.401 | 3.426 |  |
+| neighbours, deliberating always, relearning | 2.930 | 2.989 | −0.067 (24 of 24), own −0.061 (23 of 24) | 3.107 | 3.154 | −0.100 (22 of 24), own −0.091 (20 of 24) | 3.326 | 3.352 | −0.075 (23 of 24), own −0.074 (21 of 24) |
+| neighbours, deliberating always, dwelling | 3.007 | 3.043 | +0.009 (10 of 24), own −0.006 (13 of 24) | 3.173 | 3.213 | −0.033 (16 of 24), own −0.032 (17 of 24) | 3.362 | 3.387 | −0.039 (17 of 24), own −0.039 (16 of 24) |
+| told | 2.780 | 2.780 |  | 2.789 | 2.789 |  | 2.800 | 2.800 |  |
+
+**Predictions: all 7 held.** Over the 4 cases at 16 and 32 kinds; means over the cases are means of the printed differences.
+
+| # | Prediction | Official | Held |
+|---|---|---|---|
+| 1 | Relearning: own bits at most −0.02 against neighbours, better in at least 56 of 96 seed pairs | −0.08775, better in 87 of 96 | yes |
+| 2 | Relearning at least 0.02 better than relearning drawn letters | −0.08775 against −0.034: −0.05375 | yes |
+| 3 | Relearning every letter at least 0.03 better than relearning | −0.160 against −0.08775: −0.07225 | yes |
+| 4 | Deliberating always, relearning: bits given at least 0.02 better than neighbours, relearning | −0.0395 | yes |
+| 5 | All, relearning: bits at most −0.02 against all | −0.0755, better in 96 of 96 | yes |
+| 6 | In own bits, relearning a letter late within 0.025 of relearning | −0.09175 against −0.08775: −0.004 | yes |
+| 7 | Relearning drawn letters learns 0.8 to 1.25 times as many letters twice as relearning | 6,347,952 against 6,470,011: 0.98 times | yes |
+
+The drawn total was the one known before the run. Relearning a letter late learned 7,300,247 letters twice, 1.13 times as many as relearning; 2,482,479 of them (34 %) had themselves surprised it by 5 bits.
+
+**How much chance moves these numbers**, from the differences seed pair by seed pair on the official books, as if seeds were independent (one standard error, over 96 seed pairs): relearning against neighbours by about 0.0072 bit per letter; against drawn letters by 0.0071; every letter against relearning by 0.0066; a letter late against relearning by 0.0061; the council's odds against relearning alone by 0.0018; all, relearning against all by 0.0025.
+
+**What it shows:**
+- **A peer reading alone foresaw better when it learned twice the letters that surprised it.** Learning twice each letter that surprised it by 5 bits or more, it read 0.08775 bit per letter better than alone, better in 87 of 96 seed pairs, about 12 standard errors; at each of the 4 cases by 0.074 to 0.106 (16 and 32 kinds), and by 0.072 at 8 kinds. It learned 6,470,011 letters twice, 23 % of the 27,648,000 letters of the halves scored.
+- **Surprising moments helped more than drawn ones.** Learning twice about as many letters drawn at random gained 0.034, better than alone in 64 of 96 seed pairs; relearning was 0.05375 better than it, better in 78 of 96 seed pairs (1 equal; seed by seed, from the lines), about 7.6 standard errors (leaving out the spread of the draws, the same in every course). On practice, seeds 10 to 12, drawn letters had gained nothing (+0.0015), and 0.0405 on seeds 7 to 9.
+- **But not the surprising letter itself: the letter after did as well.** Learning twice the letter after each surprising letter gained 0.09175, 0.004 more than relearning, under one standard error; it read better than relearning in 43 of 96 seed pairs, worse in 53. It learned 1.13 times as many letters twice, a third of them surprising too. So here the exact letter was not needed: learning twice near the moments of surprise did as well.
+- **Learning every letter twice read better still, but gained less for each letter learned twice.** It read 0.160 better than alone, better in 95 of 96 seed pairs, and 0.07225 better than relearning, better in 85 of 96 (about 11 standard errors), for 4.3 times as many letters learned twice. For each million letters learned twice (summed over the 96 lines of the 4 cases), the gain over the 4 cases: 0.0136 bit per letter for relearning, 0.0126 a letter late, 0.0058 every letter, 0.0054 drawn letters. Learning every letter twice may act like a faster learner; whether a larger step of learning once would do as well was not tested.
+- **The council still added as much.** With councils at every letter, relearning gave odds 0.0395 better than relearning alone, better in 96 of 96 seed pairs, as the council alone gave 0.03825 better than neighbours: the two gains added up. And relearning read 0.049 better in own bits than experiment 43's dwelling, which learns twice where the council knew better (better in 74 of 96 seed pairs), learning 3.5 times as many letters twice.
+- **Asking all gained as much.** All, relearning read 0.0755 better than all, better in 96 of 96 seed pairs. Asking all still read better at 16 and 32 kinds, on the means: relearning read 0.097 to 0.274 bit per letter worse than asking all, every letter 0.056 to 0.184 worse, against 0.188 to 0.354 for neighbours alone.
+- **About the same gain at the start of visits.** Relearning read 0.0765 better than alone at the start of visits, against 0.08775 over all letters; every letter 0.14625 against 0.160; drawn letters 0.03075 against 0.034.
+- **More peers.** Rows that learn twice ended with more peers than alone at 16 and 32 kinds, on the mean of the lines: 39.7 for relearning, 42.4 a letter late, 41.2 drawn letters, 46.9 every letter, against 37.2; and 37.6 for all, relearning against 34.7. Why was not measured.
+- **Cost.** The rule sends no message: 1.3722 messages per letter for relearning at 16 and 32 kinds (means over the 4 cases), against 1.3748 alone. Rows with more peers sent more: 1.517 for every letter, and 11.56 for all, relearning against 10.52 for all (a possible cause, the peers asked, not measured). Each letter learned twice costs one more step of learning, counted in the code, not printed. At 32 kinds a line took 42.9 s for relearning and 51.0 s for every letter, against 38.7 s alone, as a rough guide, many lines running at once; at 16 and 32 kinds the peers held 2.46 GB for relearning and 2.92 GB for every letter, against 2.31 GB alone (means of the lines).
+- **The answer to the question, here: yes, with a limit.** A peer reading alone foresees better when it learns twice near the moments that surprised it: 0.088 bit per letter, for a quarter more learning and no message more, and more than learning as many letters drawn. But the letter after the surprise did as well as the surprising letter, and learning every letter twice did better, learning 4.3 times as many letters twice.
+
+### What this does not show
+
+- **Not that the surprising letter itself counts.** The letter after did as well; what the moments share, and why, was not measured.
+- **Not that learning twice beats learning once with a larger step.** Learning every letter twice may act as a faster learner; no row learned once with a larger step.
+- **Not other thresholds or ways.** One threshold (5 bits; 3, 4, 6.4 and 8 on practice), learning a letter twice, not three times; the draws the same in every course.
+- **Not why.** Why more peers were born, why drawn letters gained so differently on the practices, and how much of the gain comes from other decisions that changed, were not measured.
+- **Not the cost in time.** The second steps of learning are counted in the code, not printed; the seconds of lines run many at once are only a rough guide.
+- **Not better answers in the chat.** The chat now learns this way by default, asking all peers, but its answers were not measured.
+- **Not many machines, nor thousands of peers.** At most 64 peers in one program, with no delay.
+- **Not many languages.** As in experiments 39 to 43, the kinds are ciphers of 8 books.
+
+### Run it again
+
+```sh
+python3 examples/reading/texts.py   # the books, once
+SEEDS=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24 caffeinate -i cargo run --release --example neighbours -- target/texts official 44   # about 2.4 hours (8,603 s); caffeinate keeps the Mac awake
+SEEDS=10,11,12 cargo run --release --example neighbours -- target/texts practice 44   # the practice the predictions come from (887 s)
+RELEARNS=6.4 DRAWN=0.05 SEEDS=7,8,9 KINDS=16,32 cargo run --release --example neighbours -- target/texts practice 44   # settings tried (also 5 and 8 bits)
+RELEARNS=3 DRAWN=0.05 ONLY="neighbours, relearning" SEEDS=7,8,9 KINDS=16,32 cargo run --release --example neighbours -- target/texts practice 44   # lower thresholds tried (also 4; and 5 with DRAWN=0.23)
+# The every-letter row was added after the first settings tried (6.4, 5 and 8 bits), and the count of surprising letters after all of them: reruns print those too.
+```
+
+`RELEARNS`, `DRAWN`, `VOICE` and `DWELLS` must not be set for the official run: its first line reads "experiment 44: the reading peer learns twice the letters that surprised it by 5 bits or more, or letters drawn with a chance of 0.23; councils at every letter with 0.001 of the voices spread evenly, dwelling on letters the council knew 0.2 bits better". The summary is printed at the end only.

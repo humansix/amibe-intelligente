@@ -159,6 +159,19 @@ pub struct Asking {
     /// whatever the council gave: a control, on letters chosen by its own surprise.
     #[serde(default)]
     pub surprised: bool,
+    /// The reading peer learns twice, at the same place, each letter on which its own surprise was at least `relearns`
+    /// bits, with or without a council (0: never).
+    #[serde(default)]
+    pub relearns: f32,
+    /// With `relearns`, it learns twice the letter after each such letter instead, whatever its surprise there: a
+    /// control with about as many steps again (1.1 to 1.2 times as many on practice), at nearly the same moments. The flag carries over a hand-over or the end of a
+    /// visit, as `late`'s.
+    #[serde(default)]
+    pub relearns_late: bool,
+    /// The reading peer learns twice each letter with this chance, drawn whatever its surprise (0: never): a control
+    /// for `relearns`, with letters not chosen.
+    #[serde(default)]
+    pub relearns_drawn: f32,
 }
 
 fn mixes() -> f32 {
@@ -218,6 +231,9 @@ pub const ASKING: Asking = Asking {
     dwells: 0.0,
     late: false,
     surprised: false,
+    relearns: 0.0,
+    relearns_late: false,
+    relearns_drawn: 0.0,
 };
 
 struct Peer {
@@ -474,6 +490,11 @@ pub struct Peers {
     /// Letters the reading peer learned twice, since it began; and whether it learns the next one twice, with `late`.
     dwelt: u64,
     dwells_next: bool,
+    relearns_next: bool,
+    /// Letters learned twice that had themselves surprised the reading peer by `relearns` bits.
+    dwelt_surprising: u64,
+    /// Draws for `relearns_drawn`.
+    shuffled: u64,
 }
 
 impl Peers {
@@ -549,6 +570,23 @@ impl Peers {
             !p.surprised || (p.dwells > 0.0 && !p.late),
             "surprised with dwells, not late"
         );
+        assert!(p.relearns >= 0.0, "bits");
+        assert!(
+            (0.0..=1.0).contains(&p.relearns_drawn),
+            "a chance per letter"
+        );
+        assert!(
+            !p.relearns_late || p.relearns > 0.0,
+            "relearns_late with relearns"
+        );
+        assert!(
+            p.relearns == 0.0 || p.relearns_drawn == 0.0,
+            "letters chosen by surprise, or drawn"
+        );
+        assert!(
+            (p.relearns == 0.0 && p.relearns_drawn == 0.0) || (p.heeds == 0.0 && p.dwells == 0.0),
+            "one way to learn a letter again"
+        );
         let mut first = Peer::new(reader.copy());
         // Kept to make newborns from, never read.
         reader.sleeps();
@@ -594,6 +632,9 @@ impl Peers {
             blind: 0xb1d,
             dwelt: 0,
             dwells_next: false,
+            relearns_next: false,
+            dwelt_surprising: 0,
+            shuffled: 0x5eed,
         }
     }
 
@@ -618,9 +659,15 @@ impl Peers {
         self.given
     }
 
-    /// Letters the reading peer learned twice, with `dwells`, since it began.
+    /// Letters the reading peer learned twice, with `dwells`, `relearns` or `relearns_drawn`, since it began.
     pub fn dwelt(&self) -> u64 {
         self.dwelt
+    }
+
+    /// Of those, letters that had themselves surprised it by `relearns` bits: all of them with `relearns`, some with
+    /// `relearns_late`.
+    pub fn dwelt_surprising(&self) -> u64 {
+        self.dwelt_surprising
     }
 
     /// Neighbours replaced, being too weak, since it began.
@@ -877,7 +924,16 @@ impl Peers {
                 }
         });
         let next = std::mem::replace(&mut self.dwells_next, knew);
-        let twice = learning && if p.late { next } else { knew };
+        // Letters chosen by the reading peer's own surprise, with or without a council; or drawn, for the control.
+        let surprising = p.relearns > 0.0 && surprise >= p.relearns;
+        let startled = if p.relearns_drawn > 0.0 {
+            crate::texts::words::drawn(&mut self.shuffled) < f64::from(p.relearns_drawn)
+        } else {
+            surprising
+        };
+        let after = std::mem::replace(&mut self.relearns_next, startled);
+        let twice = learning
+            && (if p.late { next } else { knew } || if p.relearns_late { after } else { startled });
         let reading = &mut self.peers[now];
         let mut again = 0;
         if learning {
@@ -919,6 +975,7 @@ impl Peers {
         let lately = reading.lately > reading.usual + p.worse;
         if twice {
             self.dwelt += 1;
+            self.dwelt_surprising += u64::from(surprising);
             self.owes(again);
         }
         self.sits();
@@ -1753,6 +1810,9 @@ impl Reader for Peers {
             blind: self.blind,
             dwelt: self.dwelt,
             dwells_next: self.dwells_next,
+            relearns_next: self.relearns_next,
+            dwelt_surprising: self.dwelt_surprising,
+            shuffled: self.shuffled,
         })
     }
 
@@ -2451,6 +2511,80 @@ mod tests {
         ] {
             assert_eq!(run(p, &always), (false, 0));
         }
+    }
+
+    #[test]
+    fn a_peer_alone_learns_its_surprising_letters_twice_only_when_it_should() {
+        use crate::texts::reading::{READING, Reads};
+        let texts: Vec<Vec<u8>> = kinds().into_iter().map(|t| t[..8_000].to_vec()).collect();
+        let letters = texts.iter().map(Vec::len).sum::<usize>() as u64;
+        let alone = near(0, false, false);
+        let run = |p: Asking| {
+            let mut plain = Peers::new(alone, Box::new(Reads::new(READING)));
+            let mut relearning = Peers::new(p, Box::new(Reads::new(READING)));
+            let mut same = true;
+            for &letter in texts.iter().flatten() {
+                let given = relearning.expects();
+                let sum: f32 = given.iter().sum();
+                assert!((sum - 1.0).abs() < 1e-3, "{sum}");
+                same &= given == plain.expects();
+                plain.learns(letter);
+                relearning.learns(letter);
+            }
+            if p.relearns_drawn == 0.0 && !p.relearns_late {
+                // Each letter learned twice had surprised it by the threshold.
+                assert_eq!(relearning.dwelt_surprising(), relearning.dwelt());
+            }
+            assert!(relearning.dwelt_surprising() <= relearning.dwelt());
+            (same, relearning.dwelt())
+        };
+        // Never so surprised: as alone, with no council and no message more.
+        let never = Asking {
+            relearns: 1_000.0,
+            ..alone
+        };
+        assert_eq!(run(never), (true, 0));
+        assert_eq!(
+            run(Asking {
+                relearns_late: true,
+                ..never
+            }),
+            (true, 0)
+        );
+        // Otherwise, with no council, it learns some letters twice and reads otherwise.
+        for p in [
+            Asking {
+                relearns: 6.0,
+                ..alone
+            },
+            Asking {
+                relearns: 6.0,
+                relearns_late: true,
+                ..alone
+            },
+            Asking {
+                relearns_drawn: 0.05,
+                ..alone
+            },
+        ] {
+            let (same, dwelt) = run(p);
+            assert!(!same && dwelt > 0 && dwelt < letters, "{p:?}: {dwelt}");
+        }
+        // Drawn letters come at about the chance asked.
+        let (_, dwelt) = run(Asking {
+            relearns_drawn: 0.05,
+            ..alone
+        });
+        let share = dwelt as f64 / letters as f64;
+        assert!((share - 0.05).abs() < 0.01, "{share}");
+        // With a chance of 1, every letter.
+        assert_eq!(
+            run(Asking {
+                relearns_drawn: 1.0,
+                ..alone
+            }),
+            (false, letters)
+        );
     }
 
     #[test]

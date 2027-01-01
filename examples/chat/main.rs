@@ -2,9 +2,16 @@
 //! shows how surprised it is by each letter you type and which peer reads it; it can also draw letters from its own
 //! odds. The same server answers in the chat completion format, so a chat client can talk to it.
 //!
+//! The page can start SPIN again with the ways of the experiments: asking only neighbours (experiment 39), a council
+//! at every letter (42), the reading peer learning twice the letters where the council knew better (43), or the
+//! letters that surprised it most (44). Starting again reads the books again, and forgets what it learned here.
+//! By default it asks all peers and learns twice the letters that surprised it by 5 bits or more, as experiment 44
+//! found helps a peer alone (with the body reader; `--relearns 0` to learn each letter once).
+//!
 //!     python3 examples/reading/texts.py 4791 1874
 //!     cargo run --release --example chat -- [--port 8037] [--texts target/texts] [--books 4791,1874]
 //!                                            [--letters 150000] [--reader body | counts] [--seed 1]
+//!                                            [--peers all | neighbours] [--council] [--dwells 0.2] [--relearns 5]
 //!
 //! Then open http://127.0.0.1:8037. It listens on this machine only. What it learns is lost when it stops.
 
@@ -111,8 +118,98 @@ fn draw(odds: &Odds, warmth: f32, rng: &mut StdRng) -> u8 {
     LETTERS as u8 - 1
 }
 
+/// Neighbours each peer asks, when it asks only neighbours: as in experiments 39 to 44.
+const NEIGHBOURS: usize = 3;
+
+/// How SPIN is set up: the ways of the experiments, off or on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Setup {
+    /// Each peer asks only a few neighbours, not all.
+    neighbours: bool,
+    /// A council with its neighbours foresees each letter.
+    council: bool,
+    /// With a council, the reading peer learns twice the letters where it gave this many bits less surprise (0: off).
+    dwells: f32,
+    /// The reading peer learns twice the letters that surprised it by this many bits or more (0: off).
+    relearns: f32,
+}
+
+impl Setup {
+    /// From a page's or a client's JSON, starting from this one.
+    fn from(&self, asked: &Value) -> Setup {
+        let number = |k: &str, or: f32| asked[k].as_f64().map_or(or, |v| v as f32);
+        Setup {
+            neighbours: asked["neighbours"].as_bool().unwrap_or(self.neighbours),
+            council: asked["council"].as_bool().unwrap_or(self.council),
+            dwells: number("dwells", self.dwells),
+            // One way to learn a letter twice at a time: asking to dwell turns relearning off, unless asked too.
+            relearns: number(
+                "relearns",
+                if number("dwells", self.dwells) > 0.0 {
+                    0.0
+                } else {
+                    self.relearns
+                },
+            ),
+        }
+    }
+
+    /// The settings of the peers, or why these cannot be.
+    fn asking(&self, reader: &str) -> Result<Asking, String> {
+        if !(0.0..=100.0).contains(&self.dwells) || !(0.0..=100.0).contains(&self.relearns) {
+            return Err("bits between 0 and 100".into());
+        }
+        if self.council && !self.neighbours {
+            return Err("a council needs neighbours".into());
+        }
+        if self.dwells > 0.0 && !self.council {
+            return Err("learning where the council knew better needs a council".into());
+        }
+        if self.dwells > 0.0 && self.relearns > 0.0 {
+            return Err("one way to learn a letter twice at a time".into());
+        }
+        if reader != "body" && (self.council || self.dwells > 0.0 || self.relearns > 0.0) {
+            return Err("councils and learning twice need the body reader".into());
+        }
+        let base = match reader {
+            "body" => ASKING,
+            // Counts peers are born from a newborn: see docs/spin.md.
+            _ => Asking {
+                copies: false,
+                ..ASKING
+            },
+        };
+        Ok(Asking {
+            neighbours: if self.neighbours { NEIGHBOURS } else { 0 },
+            always: self.council,
+            dwells: self.dwells,
+            relearns: self.relearns,
+            ..base
+        })
+    }
+
+    fn json(&self) -> Value {
+        // As typed, not as stored in 32 bits.
+        let bits = |b: f32| (f64::from(b) * 1_000.0).round() / 1_000.0;
+        json!({
+            "neighbours": self.neighbours, "council": self.council,
+            "dwells": bits(self.dwells), "relearns": bits(self.relearns),
+        })
+    }
+}
+
+/// What SPIN reads before it listens, to start again from.
+struct Start {
+    folder: String,
+    books: String,
+    most: usize,
+    kind: String,
+    seed: u64,
+}
+
 struct Spin {
     peers: Peers,
+    setup: Setup,
     learned: u64,
     read: u64,
     /// The last letter read, to put a space between texts.
@@ -131,7 +228,7 @@ impl Spin {
             "lately": lately, "usual": usual, "knows_usual": known, "surprised_in_a_row": strange,
             "patience": wait, "learned": self.learned, "read": self.read,
             "messages": self.peers.messages(), "holds": self.peers.holds(),
-            "knows_nothing": (LETTERS as f32).log2(),
+            "knows_nothing": (LETTERS as f32).log2(), "setup": self.setup.json(), "twice": self.peers.dwelt(),
         })
     }
 
@@ -157,8 +254,14 @@ impl Spin {
             let odds = self.peers.expects();
             let b = bits(&odds, l);
             if i >= first {
+                // With a council, what the reading peer expected itself, before the others.
+                let own = self
+                    .peers
+                    .own()
+                    .filter(|_| self.peers.deliberating())
+                    .map(|own| bits(&own, l));
                 detailed.push(json!({
-                    "c": letter(l).to_string(), "bits": b, "peer": reading,
+                    "c": letter(l).to_string(), "bits": b, "peer": reading, "own": own,
                     "guesses": guesses(&floored(&odds), 3),
                 }));
             }
@@ -453,7 +556,7 @@ fn completion(spin: &Mutex<Spin>, stream: &mut TcpStream, asked: &Value) {
     let _ = stream.write_all(b"data: [DONE]\n\n");
 }
 
-fn serve(spin: &Mutex<Spin>, mut stream: TcpStream) {
+fn serve(spin: &Mutex<Spin>, from: &Start, mut stream: TcpStream) {
     let _ = stream.set_read_timeout(Some(IDLE));
     let _ = stream.set_write_timeout(Some(IDLE));
     let r = match request(&stream) {
@@ -476,6 +579,18 @@ fn serve(spin: &Mutex<Spin>, mut stream: TcpStream) {
             PAGE.as_bytes(),
         ),
         ("GET", "/state") => send(&mut stream, &lock(spin).state()),
+        // Starts again with other ways, reading the books again: what it learned here is forgotten.
+        ("POST", "/setup") => {
+            let mut spin = lock(spin);
+            let setup = spin.setup.from(&asked);
+            match setup.asking(&from.kind).and_then(|_| start(from, setup)) {
+                Ok(again) => {
+                    *spin = again;
+                    send(&mut stream, &spin.state())
+                }
+                Err(e) => refuse(&mut stream, "400 Bad Request", &e),
+            }
+        }
         ("POST", "/read") => {
             let text = asked["text"].as_str().unwrap_or("");
             let learn = asked["learn"].as_bool().unwrap_or(true);
@@ -508,82 +623,205 @@ fn serve(spin: &Mutex<Spin>, mut stream: TcpStream) {
     }
 }
 
+/// SPIN set up so, having read its books.
+fn start(from: &Start, setup: Setup) -> Result<Spin, String> {
+    let p = setup.asking(&from.kind)?;
+    let (reader, name): (Box<dyn Reader + Send>, &'static str) = match from.kind.as_str() {
+        "body" => (Box::new(Reads::new(READING)), "body"),
+        "counts" => (Box::new(Counts::new(5, 0.8, None, None)), "counts"),
+        _ => return Err("body or counts".into()),
+    };
+    let mut spin = Spin {
+        peers: Peers::new(p, reader),
+        setup,
+        learned: 0,
+        read: 0,
+        last: None,
+        rng: StdRng::seed_from_u64(from.seed),
+        reader: name,
+        books: Vec::new(),
+    };
+    for book in from.books.split(',').filter(|b| !b.is_empty()) {
+        let path = format!("{}/{book}.txt", from.folder);
+        let text = std::fs::read_to_string(&path)
+            .map_err(|_| format!("{path}: run python3 examples/reading/texts.py {book}"))?;
+        let text: String = text.chars().take(from.most).collect();
+        let began = Instant::now();
+        let done = spin.read(&text, true);
+        println!(
+            "read book {book}: {} letters in {:.1} s, {:.2} bits per letter, {} peers ({:?})",
+            done["count"],
+            began.elapsed().as_secs_f32(),
+            done["mean"].as_f64().unwrap_or(0.0),
+            done["state"]["peers"],
+            setup
+        );
+        spin.books.push(book.to_string());
+    }
+    Ok(spin)
+}
+
 fn main() {
     let mut port = 8037u16;
-    let mut folder = "target/texts".to_string();
-    let mut books = "4791,1874".to_string();
-    let mut most = 150_000usize;
-    let mut kind = "body".to_string();
-    let mut seed = 1u64;
+    let mut from = Start {
+        folder: "target/texts".to_string(),
+        books: "4791,1874".to_string(),
+        most: 150_000,
+        kind: "body".to_string(),
+        seed: 1,
+    };
+    let mut setup = Setup {
+        neighbours: false,
+        council: false,
+        dwells: 0.0,
+        relearns: 0.0,
+    };
+    let mut relearns = None;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         let mut value = || args.next().expect("a value after each option");
         match arg.as_str() {
             "--port" => port = value().parse().expect("a port"),
-            "--texts" => folder = value(),
-            "--books" => books = value(),
-            "--letters" => most = value().parse().expect("a number"),
-            "--reader" => kind = value(),
-            "--seed" => seed = value().parse().expect("a number"),
+            "--texts" => from.folder = value(),
+            "--books" => from.books = value(),
+            "--letters" => from.most = value().parse().expect("a number"),
+            "--reader" => from.kind = value(),
+            "--seed" => from.seed = value().parse().expect("a number"),
+            "--peers" => {
+                setup.neighbours = match value().as_str() {
+                    "all" => false,
+                    "neighbours" => true,
+                    _ => panic!("all or neighbours"),
+                }
+            }
+            "--council" => setup.council = true,
+            "--dwells" => setup.dwells = value().parse().expect("bits"),
+            "--relearns" => relearns = Some(value().parse().expect("bits")),
             _ => panic!("unknown option {arg}"),
         }
     }
-    let (reader, p, name): (Box<dyn Reader + Send>, Asking, &'static str) = match kind.as_str() {
-        "body" => (Box::new(Reads::new(READING)), ASKING, "body"),
-        // Counts peers are born from a newborn: see docs/spin.md.
-        "counts" => (
-            Box::new(Counts::new(5, 0.8, None, None)),
-            Asking {
-                copies: false,
-                ..ASKING
-            },
-            "counts",
-        ),
-        _ => panic!("body or counts"),
-    };
-    let mut spin = Spin {
-        peers: Peers::new(p, reader),
-        learned: 0,
-        read: 0,
-        last: None,
-        rng: StdRng::seed_from_u64(seed),
-        reader: name,
-        books: Vec::new(),
-    };
-    for book in books.split(',').filter(|b| !b.is_empty()) {
-        let path = format!("{folder}/{book}.txt");
-        let text = std::fs::read_to_string(&path)
-            .unwrap_or_else(|_| panic!("{path}: run python3 examples/reading/texts.py {book}"));
-        let text: String = text.chars().take(most).collect();
-        let start = Instant::now();
-        let done = spin.read(&text, true);
-        println!(
-            "read book {book}: {} letters in {:.1} s, {:.2} bits per letter, {} peers",
-            done["count"],
-            start.elapsed().as_secs_f32(),
-            done["mean"].as_f64().unwrap_or(0.0),
-            done["state"]["peers"]
-        );
-        spin.books.push(book.to_string());
-    }
-    let start = Instant::now();
+    setup.relearns = relearning(&from.kind, setup.dwells, relearns);
+    let spin = start(&from, setup).unwrap_or_else(|e| panic!("{e}"));
+    let began = Instant::now();
     drop(spin.peers.copy());
     println!(
         "a copy to speak from takes {} ms",
-        start.elapsed().as_millis()
+        began.elapsed().as_millis()
     );
     let spin = Arc::new(Mutex::new(spin));
+    let from = Arc::new(from);
     let listener = TcpListener::bind(("127.0.0.1", port)).expect("a free port");
     println!("open http://127.0.0.1:{port}  (chat completions at http://127.0.0.1:{port}/v1)");
     for stream in listener.incoming().flatten() {
         let spin = Arc::clone(&spin);
-        std::thread::spawn(move || serve(&spin, stream));
+        let from = Arc::clone(&from);
+        std::thread::spawn(move || serve(&spin, &from, stream));
     }
+}
+
+/// Bits of surprise from which the reading peer learns a letter twice by default, as in experiment 44.
+const RELEARNS: f32 = 5.0;
+
+/// The bits of surprise from which the reading peer learns a letter twice: those asked, or by default 5 with the body
+/// reader when it does not dwell (learning twice needs the body reader, and cannot go with dwelling).
+fn relearning(kind: &str, dwells: f32, asked: Option<f32>) -> f32 {
+    asked.unwrap_or(if kind == "body" && dwells == 0.0 {
+        RELEARNS
+    } else {
+        0.0
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn it_learns_twice_its_surprising_letters_by_default_only_where_it_can() {
+        assert_eq!(relearning("body", 0.0, None), 5.0);
+        assert_eq!(relearning("counts", 0.0, None), 0.0);
+        assert_eq!(relearning("body", 0.2, None), 0.0);
+        assert_eq!(relearning("body", 0.0, Some(0.0)), 0.0);
+        assert_eq!(relearning("counts", 0.0, Some(6.0)), 6.0);
+        // A client asking only to dwell is not refused for relearning as well.
+        let now = Setup {
+            neighbours: true,
+            council: true,
+            dwells: 0.0,
+            relearns: 5.0,
+        };
+        let asked = now.from(&json!({"dwells": 0.2}));
+        assert_eq!((asked.dwells, asked.relearns), (0.2, 0.0));
+        assert!(asked.asking("body").is_ok());
+        assert_eq!(now.from(&json!({"council": false})).relearns, 5.0);
+    }
+
+    #[test]
+    fn every_setup_the_page_allows_makes_peers_and_others_are_refused() {
+        let off = Setup {
+            neighbours: false,
+            council: false,
+            dwells: 0.0,
+            relearns: 0.0,
+        };
+        let mut allowed = 0;
+        for neighbours in [false, true] {
+            for council in [false, true] {
+                for dwells in [0.0, 0.2] {
+                    for relearns in [0.0, 6.4] {
+                        let setup = Setup {
+                            neighbours,
+                            council,
+                            dwells,
+                            relearns,
+                        };
+                        let fits = (!council || neighbours)
+                            && (dwells == 0.0 || council)
+                            && (dwells == 0.0 || relearns == 0.0);
+                        match setup.asking("body") {
+                            Ok(p) => {
+                                assert!(fits, "{setup:?}");
+                                // The peers accept it.
+                                drop(Peers::new(p, Box::new(Reads::new(READING))));
+                                allowed += 1;
+                            }
+                            Err(_) => assert!(!fits, "{setup:?}"),
+                        }
+                    }
+                }
+            }
+        }
+        assert_eq!(allowed, 7);
+        assert!(
+            Setup {
+                relearns: 6.4,
+                ..off
+            }
+            .asking("counts")
+            .is_err()
+        );
+        assert!(off.asking("counts").is_ok());
+        assert!(
+            Setup {
+                relearns: -1.0,
+                ..off
+            }
+            .asking("body")
+            .is_err()
+        );
+        // A page that says nothing keeps the setup as it was.
+        let on = Setup {
+            neighbours: true,
+            council: true,
+            dwells: 0.2,
+            relearns: 0.0,
+        };
+        assert_eq!(on.from(&json!({})), on);
+        assert_eq!(
+            on.from(&json!({ "council": false, "dwells": 0.0 })).council,
+            false
+        );
+    }
 
     #[test]
     fn cleaning_never_fails_and_keeps_only_the_alphabet() {
@@ -648,6 +886,12 @@ mod tests {
     fn spin() -> Spin {
         Spin {
             peers: Peers::new(ASKING, Box::new(Counts::new(3, 0.8, None, None))),
+            setup: Setup {
+                neighbours: false,
+                council: false,
+                dwells: 0.0,
+                relearns: 0.0,
+            },
             learned: 0,
             read: 0,
             last: None,
