@@ -5,6 +5,8 @@
 //! The page can start SPIN again with the ways of the experiments: asking only neighbours (experiment 39), a council
 //! at every letter (42), the reading peer learning twice the letters where the council knew better (43), or the
 //! letters that surprised it most (44). Starting again reads the books again, and forgets what it learned here.
+//! By default it asks all peers and learns twice the letters that surprised it by 5 bits or more, as experiment 44
+//! found best for a peer alone (with the body reader; `--relearns 0` to learn each letter once).
 //!
 //!     python3 examples/reading/texts.py 4791 1874
 //!     cargo run --release --example chat -- [--port 8037] [--texts target/texts] [--books 4791,1874]
@@ -664,8 +666,9 @@ fn main() {
         neighbours: false,
         council: false,
         dwells: 0.0,
-        relearns: 0.0,
+        relearns: 5.0,
     };
+    let mut relearns = None;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         let mut value = || args.next().expect("a value after each option");
@@ -685,10 +688,16 @@ fn main() {
             }
             "--council" => setup.council = true,
             "--dwells" => setup.dwells = value().parse().expect("bits"),
-            "--relearns" => setup.relearns = value().parse().expect("bits"),
+            "--relearns" => relearns = Some(value().parse().expect("bits")),
             _ => panic!("unknown option {arg}"),
         }
     }
+    // Learning twice needs the body reader, and cannot go with dwelling: off unless asked then.
+    setup.relearns = relearns.unwrap_or(if from.kind == "body" && setup.dwells == 0.0 {
+        setup.relearns
+    } else {
+        0.0
+    });
     let spin = start(&from, setup).unwrap_or_else(|e| panic!("{e}"));
     let began = Instant::now();
     drop(spin.peers.copy());
