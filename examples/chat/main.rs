@@ -9,7 +9,7 @@
 //!     python3 examples/reading/texts.py 4791 1874
 //!     cargo run --release --example chat -- [--port 8037] [--texts target/texts] [--books 4791,1874]
 //!                                            [--letters 150000] [--reader body | counts] [--seed 1]
-//!                                            [--peers all | neighbours] [--council] [--dwells 0.2] [--relearns 6.4]
+//!                                            [--peers all | neighbours] [--council] [--dwells 0.2] [--relearns 5]
 //!
 //! Then open http://127.0.0.1:8037. It listens on this machine only. What it learns is lost when it stops.
 

@@ -618,6 +618,7 @@ fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> (Value, Read) {
     let mut taught = (0, 0);
     let mut deliberated = (0, 0);
     let mut dwelt = 0;
+    let mut surprising = 0;
     let mut halves = [Half::default(), Half::default(), Half::default()];
     let half = |v: usize| {
         if v < kinds {
@@ -672,6 +673,7 @@ fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> (Value, Read) {
             let mut taught_then = (0, 0);
             let mut deliberated_then = (0, 0);
             let mut dwelt_then = 0;
+            let mut surprising_then = 0;
             // Letters until another lesson is kept.
             let mut left: usize = 0;
             for (v, (kind, text)) in course.iter().enumerate() {
@@ -683,6 +685,7 @@ fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> (Value, Read) {
                     taught_then = peers.taught();
                     deliberated_then = peers.deliberated();
                     dwelt_then = peers.dwelt();
+                    surprising_then = peers.dwelt_surprising();
                 }
                 let h = &mut halves[half(v)];
                 let sent = peers.messages();
@@ -744,6 +747,7 @@ fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> (Value, Read) {
                 peers.deliberated().1 - deliberated_then.1,
             );
             dwelt = peers.dwelt() - dwelt_then;
+            surprising = peers.dwelt_surprising() - surprising_then;
             (name.to_string(), peers.peers().0)
         }
     };
@@ -764,7 +768,7 @@ fn run(row: Row, kinds: usize, course: &[(usize, Vec<u8>)]) -> (Value, Read) {
         "first": score(&halves[0]), "forming": score(&halves[1]), "scored": score(&halves[2]),
         "compared": halves[1].asked, "asked": halves[2].asked,
         "seconds": started.elapsed().as_secs_f64(), "bytes": 4 * holds, "replaced": replaced, "unchanged": unchanged, "openings": openings,
-        "taught": taught.0, "lessons": taught.1, "together": deliberated.0, "heard": deliberated.1, "dwelt": dwelt,
+        "taught": taught.0, "lessons": taught.1, "together": deliberated.0, "heard": deliberated.1, "dwelt": dwelt, "surprising": surprising,
     });
     (value, read)
 }
@@ -936,7 +940,13 @@ fn main() {
                                 r["dwelt"]
                             );
                         }
-                        if let Some(n) = s["afters"].as_u64() {
+                        if experiment() >= 44 && r["surprising"].as_u64().unwrap_or(0) > 0 {
+                            println!(
+                                "  {} of the letters learned twice had surprised it by the threshold themselves",
+                                r["surprising"]
+                            );
+                        }
+                        if let Some(n) = s["afters"].as_u64().filter(|&n| n > 0) {
                             println!(
                                 "  on the letters read together {:.3} bits on {n} letters, {:.3} {}",
                                 s["after"].as_f64().unwrap_or(0.0),
@@ -1058,6 +1068,12 @@ fn main() {
                                 sum(&|r| r["dwelt"].as_f64().unwrap_or(0.0))
                             );
                         }
+                        let surprising = sum(&|r| r["surprising"].as_f64().unwrap_or(0.0));
+                        if experiment() >= 44 && surprising > 0.0 {
+                            println!(
+                                "  {surprising} of the letters learned twice had surprised it by the threshold themselves, over the seeds"
+                            );
+                        }
                     } else {
                         println!(
                             "  start of visits {:.3}, messages {:.3}, peers {:.1}; learned again {} times at {} near misses, over the seeds",
@@ -1092,6 +1108,10 @@ fn main() {
                                     _ => field(r, f) - field(b, f),
                                 })
                                 .collect();
+                            // Rows with no letters read together have nothing to compare on them.
+                            if d.is_empty() {
+                                continue;
+                            }
                             let m = mean(&d);
                             let sd = (d.iter().map(|x| (x - m) * (x - m)).sum::<f64>()
                                 / (d.len().max(2) - 1) as f64)

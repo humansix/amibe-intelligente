@@ -164,7 +164,7 @@ pub struct Asking {
     #[serde(default)]
     pub relearns: f32,
     /// With `relearns`, it learns twice the letter after each such letter instead, whatever its surprise there: a
-    /// control with as many steps again, at nearly the same moments. The flag carries over a hand-over or the end of a
+    /// control with about as many steps again (1.1 to 1.2 times as many on practice), at nearly the same moments. The flag carries over a hand-over or the end of a
     /// visit, as `late`'s.
     #[serde(default)]
     pub relearns_late: bool,
@@ -491,6 +491,8 @@ pub struct Peers {
     dwelt: u64,
     dwells_next: bool,
     relearns_next: bool,
+    /// Letters learned twice that had themselves surprised the reading peer by `relearns` bits.
+    dwelt_surprising: u64,
     /// Draws for `relearns_drawn`.
     shuffled: u64,
 }
@@ -631,6 +633,7 @@ impl Peers {
             dwelt: 0,
             dwells_next: false,
             relearns_next: false,
+            dwelt_surprising: 0,
             shuffled: 0x5eed,
         }
     }
@@ -659,6 +662,12 @@ impl Peers {
     /// Letters the reading peer learned twice, with `dwells`, `relearns` or `relearns_drawn`, since it began.
     pub fn dwelt(&self) -> u64 {
         self.dwelt
+    }
+
+    /// Of those, letters that had themselves surprised it by `relearns` bits: all of them with `relearns`, some with
+    /// `relearns_late`.
+    pub fn dwelt_surprising(&self) -> u64 {
+        self.dwelt_surprising
     }
 
     /// Neighbours replaced, being too weak, since it began.
@@ -916,10 +925,11 @@ impl Peers {
         });
         let next = std::mem::replace(&mut self.dwells_next, knew);
         // Letters chosen by the reading peer's own surprise, with or without a council; or drawn, for the control.
+        let surprising = p.relearns > 0.0 && surprise >= p.relearns;
         let startled = if p.relearns_drawn > 0.0 {
             crate::texts::words::drawn(&mut self.shuffled) < f64::from(p.relearns_drawn)
         } else {
-            p.relearns > 0.0 && surprise >= p.relearns
+            surprising
         };
         let after = std::mem::replace(&mut self.relearns_next, startled);
         let twice = learning
@@ -965,6 +975,7 @@ impl Peers {
         let lately = reading.lately > reading.usual + p.worse;
         if twice {
             self.dwelt += 1;
+            self.dwelt_surprising += u64::from(surprising);
             self.owes(again);
         }
         self.sits();
@@ -1800,6 +1811,7 @@ impl Reader for Peers {
             dwelt: self.dwelt,
             dwells_next: self.dwells_next,
             relearns_next: self.relearns_next,
+            dwelt_surprising: self.dwelt_surprising,
             shuffled: self.shuffled,
         })
     }
@@ -2519,6 +2531,11 @@ mod tests {
                 plain.learns(letter);
                 relearning.learns(letter);
             }
+            if p.relearns_drawn == 0.0 && !p.relearns_late {
+                // Each letter learned twice had surprised it by the threshold.
+                assert_eq!(relearning.dwelt_surprising(), relearning.dwelt());
+            }
+            assert!(relearning.dwelt_surprising() <= relearning.dwelt());
             (same, relearning.dwelt())
         };
         // Never so surprised: as alone, with no council and no message more.
@@ -2560,6 +2577,14 @@ mod tests {
         });
         let share = dwelt as f64 / letters as f64;
         assert!((share - 0.05).abs() < 0.01, "{share}");
+        // With a chance of 1, every letter.
+        assert_eq!(
+            run(Asking {
+                relearns_drawn: 1.0,
+                ..alone
+            }),
+            (false, letters)
+        );
     }
 
     #[test]
