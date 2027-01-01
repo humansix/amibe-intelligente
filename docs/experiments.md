@@ -5683,11 +5683,68 @@ Mean over the 32 courses of the rehearsal books; against letters alone, born as 
 
 Predictions 2, 3 and the second half of 7 were far from their bounds on practice: they are nearly checks. Not predicted, but reported: each course; the courses with no second peer; the signs cut after; real words of counts of 5 letters; peers at the end; numbers held; what SPIN said.
 
+### Results
+
+**The run.** The 8 official books, 32 courses of 2 books, 10 rows each, read in 210 s on 18 cores, 12 runs at a time, holding at most 2.9 GB (`target/stacking.html`). The first line printed was "experiment 45: 32 courses of 2 books, 150000 letters each, the last 75000 of each scored; words cut where surprise is usually more than 1 bits higher; born 2, longest 16, discount 0.6; chance 0.18, counts of 5"
+
+**The checks held:** 320 lines, 10 rows for each of the 32 courses. In all 29 courses where letters alone, born new, ended with one peer, its bits of both books, real words and pairs seen were those of letters alone, born as copies.
+
+**On the official books.** Mean over the 32 courses; against letters alone, born as copies: the mean difference course by course, and the courses where the row did better (fewer bits, more real words, more pairs seen).
+
+| Row | Bits | against | Real words | against | Pairs seen | against | Last book | Peers at the end | Numbers held |
+|---|---|---|---|---|---|---|---|---|---|
+| letters alone, born as copies | 2.307 |  | 56.5 % |  | 12.6 % |  | 96.5 % | 1.84 | 23.0 M |
+| words in each peer, born new | 1.966 | −0.341 (32 of 32) | 90.3 % | +33.9 points (32 of 32) | 49.0 % | +36.4 points (32 of 32) | 96.9 % | 1.94 | 32.3 M |
+| words in each peer, not the word before, born new | 2.115 | −0.192 (32 of 32) | 88.5 % | +32.0 points (32 of 32) | 14.6 % | +1.9 points (21 of 32) | 96.6 % | 1.94 | 24.9 M |
+| words told after the space in each peer, born new | 1.959 | −0.348 (32 of 32) | 90.8 % | +34.3 points (32 of 32) | 49.5 % | +36.8 points (32 of 32) | 99.9 % | 2.00 | 32.8 M |
+| words told after spaces and signs in each peer, born new | 1.997 | −0.310 (32 of 32) | 91.0 % | +34.5 points (32 of 32) | 47.2 % | +34.6 points (32 of 32) | 99.8 % | 2.00 | 31.6 M |
+| words at random in each peer, born new | 2.561 | +0.253 (0 of 32) | 48.1 % | −8.3 points (0 of 32) | 8.1 % | −4.5 points (1 of 32) | 86.6 % | 1.66 | 29.7 M |
+| counts of 5 letters in each peer, born new | 2.164 | −0.143 (32 of 32) | 93.1 % | +36.6 points (32 of 32) | 45.9 % | +33.2 points (32 of 32) | 99.9 % | 2.00 | 28.4 M |
+| words over all peers, born as copies | 2.011 | −0.296 (32 of 32) | 90.2 % | +33.7 points (32 of 32) | 46.2 % | +33.6 points (32 of 32) | 51.8 % | 1.84 | 32.5 M |
+| words in each peer, born as copies | 2.011 | −0.296 (32 of 32) | 90.4 % | +34.0 points (32 of 32) | 45.9 % | +33.3 points (32 of 32) | 51.7 % | 2.00 | 39.0 M |
+| letters alone, born new | 2.310 | +0.003 (0 of 32) | 56.5 % | +0.1 points (2 of 32) | 12.9 % | +0.2 points (2 of 32) | 96.7 % | 1.09 | 14.0 M |
+
+**Predictions: all 8 held.** Means over the 32 courses, as printed on the summary lines (the table comes from the course lines, rounded, and can differ in the last digit, or by a course in the counts).
+
+| # | Prediction | Official | Held |
+|---|---|---|---|
+| 1 | Words in each peer: bits at least 0.25 better than letters alone, better in at least 30 of 32 courses | −0.3413, better in 32 of 32 | yes |
+| 2 | At least 25 points more real words, in at least 30 of 32 | +33.9 points, 32 of 32 | yes |
+| 3 | At least 25 points more pairs seen, in at least 30 of 32 | +36.3 points, 32 of 32 | yes |
+| 4 | At least 0.08 bit better than not the word before, and at least 20 points more pairs seen | 0.1494 bit and 34.4 points | yes |
+| 5 | The reading peer cuts after the space in at least 30 of 32 courses, after the space alone in at least 24; the stage over all peers after the space alone in at least 30 | 32, 32 and 32 of 32 | yes |
+| 6 | At most 0.02 worse than words told after the space, in bits | 0.0070 worse | yes |
+| 7 | At least 0.10 better than counts of 5 letters; words at random worse than letters alone in at least 30 of 32 | 0.1985; 32 of 32 | yes |
+| 8 | A mean last book at least 20 points higher than words over all peers; at least 90 % in at least 26 of 32 courses | 96.9 against 51.8 %: 45.1 points; 30 of 32 | yes |
+
+**How much chance moves these numbers**, from the differences course by course on the official books, as if courses were independent (one standard error, over 32 courses; the courses share books, so this is a rough guide): words against letters alone by about 0.0027 bit per letter, 0.6 point of real words and 0.8 of pairs seen; against not the word before by 0.0049 bit and 0.8 point of pairs; against words told after the space by 0.0020; against counts of 5 letters by 0.0020; against words over all peers by 0.0023.
+
+**What it shows:**
+- **Each peer found the words by its own surprise.** Learning after which signs its surprise was usually higher, the reading peer's stage cut after the space, and after nothing else, in 32 of 32 courses; it was never told which sign is a space. The stage over all peers cut where words begin with an F1 of 0.982 (0.976 to 0.987), against 0.57 to 0.62 for experiment 38's rule in texts without spaces.
+- **With words, each peer foresaw much better.** Words in each peer, born new, read 0.341 bit per letter better than letters alone, better in 32 of 32 courses (by 0.309 in the worst), over a hundred standard errors.
+- **What SPIN said held far more words of its books.** At warmth 1, 90.3 % of the words it said were words of the two books, against 56.5 %, and 49.0 % of two words said in a row followed each other somewhere in them, against 12.6 %.
+- **Stacking, one word after another, made the pairs.** Without the word before, the stage read 0.192 better instead of 0.341, and said nearly as many real words (88.5 %), but its pairs seen rose by only 1.9 points (better than letters alone in 22 of 32 courses), against 36.3. The words themselves come from counting within a word; the pairs come from counting after the word before.
+- **The learned cut did nearly as well as a cut told after the space**: 0.007 worse in bits, worse in 32 of 32 courses though by little, with as many real words and pairs seen; and 0.032 better than a cut told after spaces and signs, in 30 of 32. Why the learned cut stays a little worse was not measured; a possible cause is that it cuts only once it has learned the space, after about 50 of them.
+- **It is words, not only more counts.** Counts of the last 5 letters read 0.143 better than letters alone, 0.199 less well than words (in 32 of 32 courses). They said 2.7 points more real words than words (more in 30 of 32), but 3.2 points fewer pairs seen (fewer in 24 of 32). Words cut at random read 0.253 worse than letters alone, in 32 of 32 courses.
+- **Born new, each peer kept its own language.** In 30 of 32 courses, 99.5 to 100 % of the words said that belong to one book only were from the book read last. In 2 courses (139 then 4548, 800 then 139) no second peer was born, and 53 and 50 % were. One stage over all peers, born as copies, gave 51.8 % on the mean, no course over 90 %, and read 0.045 worse than words in each peer born new (worse in 31 of 32 courses); a stage in each peer born as copies did the same (51.7 %), as a peer born as a copy inherits the words of the other language. Letters alone also said words of the last book (96.6 %).
+- **Born new without words changed nothing**: in 29 of 32 courses no second peer was born new, and every number was the same as born as copies.
+- **Cost.** Words in each peer held 32.3 million numbers at the end, against 23.0 million for letters alone, 40 % more; a course took 7.5 s against 6.8 s, as a rough guide, 12 courses running at once. The stage sends nothing between peers; messages were not printed.
+- **The answer to the question, here: yes.** Each peer finds the words by its own surprise, in texts with spaces, foresees 0.34 bit per letter better with a stage that counts what follows each word after the word before, and what SPIN says holds 90 % of real words and four times as many pairs of words found in its books. Peers born new keep their own words, so their own language.
+
+### What this does not show
+
+- **Not sentences, nor meaning.** SPIN still babbles: half of the pairs of words it says are found in its books, and nothing was measured beyond two words. The samples on `target/stacking.html` come from the course 800 then 139, one of the 2 where no second peer was born, so they mix the languages.
+- **Not words without spaces.** The learned rule finds a sign after which surprise is usually higher; in a text without spaces, as in experiment 38, there is no such sign.
+- **Not other alphabets or far languages.** French and English share most letters and the space.
+- **Not why no second peer was born** in 2 courses, nor why the learned cut stays a little worse than the told one.
+- **Not the chat's answers.** The measures are on letters drawn after a book at warmth 1; what it answers to a message, and at the page's warmth of 0.7, was not measured.
+- **Not councils with words, nor many peers.** One or two peers a course; words and a council are not yet allowed together.
+
 ### Run it again
 
 ```sh
 python3 examples/reading/texts.py   # the books, once
-caffeinate -i cargo run --release --example stacking -- target/texts official   # about 4 minutes, 12 runs at a time
+caffeinate -i cargo run --release --example stacking -- target/texts official   # about 4 minutes (210 s), 12 runs at a time
 cargo run --release --example stacking -- target/texts rehearsal   # the practice the predictions come from (about 3.5 minutes)
 cargo run --release --example stacking -- target/texts practice   # the practice books, 8 courses
 DISCOUNT=0.7 USUAL=0.5 ONLY="over all" cargo run --release --example stacking -- target/texts practice   # settings tried
