@@ -144,9 +144,9 @@ A reader that sorts by letter frequencies faster, set in review, did better than
 - letters it draws from its own odds, on a copy that reads them without learning, then is dropped: speaking teaches it nothing and changes nothing;
 - a chat that goes through `/v1/chat/completions`, the usual chat completion format, streamed letter by letter. It learns only the last user message, never the system's words or its own (a client that sends the same message again teaches it again), then answers with letters it draws. `/v1/models` lists one model, `spin`. `temperature`, `max_tokens`, `seed` and `stream_options.include_usage` are read; `stop` and `n` are not. Only requests to this machine's own address (127.0.0.1 or localhost) are answered, and a POST must be sent as JSON, so a web page from elsewhere cannot write to SPIN.
 
-A panel, Ways, starts SPIN again with the ways of the experiments: asking all peers or only 3 neighbours (experiment 39), a council at every letter (42), and learning a letter twice, never, where the council knew better (43) or where the reading peer was surprised by at least some bits (44). "Start again with these ways" reads the books again and forgets what it learned in the chat. A fourth way gives each peer a stage of words, with peers born new (45). By default it asks all peers, learns twice the letters that surprised it by 5 bits or more, and gives each peer a stage of words (with the body reader; not yet with a council). Its state then shows the reading peer's words, the words it met most and the signs after which it cuts.
+A panel, Ways, starts SPIN again with the ways of the experiments: asking all peers or only 3 neighbours (experiment 39), a council at every letter (42), and learning a letter twice, never, where the council knew better (43) or where the reading peer was surprised by at least some bits (44). "Start again with these ways" reads the books again and forgets what it learned in the chat. A fourth way gives each peer a stage of words, with peers born new (45). By default it asks all peers, learns twice the letters that surprised it by 5 bits or more, and gives each peer a stage of words (with the body reader; not yet with a council). Its state then shows how many words the reading peer knows, those it met most, and the signs after which it cuts.
 
-It is not an assistant: it babbles in the language of the reading peer. A short message does not change the reading peer by itself: peers compare only after more than 300 surprised letters in a row, though several surprising messages in a row add up. On a try, 6,000 letters of a French book not read before made the English peer hand the text to the French peer after 833 letters; SPIN then babbled in French. What it learns is lost when the server stops.
+It is not an assistant: it babbles in the language of the reading peer. A short message does not change the reading peer by itself: peers compare only after more than 300 surprised letters in a row, though several surprising messages in a row add up. On a try before experiment 45, with letters alone, 6,000 letters of a French book not read before made the English peer hand the text to the French peer after 833 letters; SPIN then babbled in French. What it learns is lost when the server stops.
 
 ## From letters to words (experiment 38)
 
@@ -302,7 +302,7 @@ Details: [experiment 44](experiments.md#44-does-a-peer-reading-alone-read-better
 
 ## Each peer finds its words (experiment 45)
 
-A peer's reader may now be a stage of words over its body (`Words`), in texts with spaces. The stage sums its surprise after each sign and cuts after the signs after which it is on average more than 1 bit higher than after all signs (`Chunking::Usual`): it is never told which sign is a space. It keeps a cell for each word met twice and counts what follows the letters of the word begun, alone and after the word before, and corrects the body's odds with these counts. Peers are born new (`copies` off), so that each keeps its own words; the reading peer's surprise, which decides hand-overs and births, is that of its corrected odds. No message is added.
+A peer's reader may now be a stage of words over its body (`Words`), in texts with spaces. The stage sums its surprise after each sign and cuts after the signs after which it is on average more than 1 bit higher than after all signs (`Chunking::Usual`): it is never told which sign is a space. It keeps a cell for each word met twice and counts what follows the letters of the word begun, alone and after the word before, and corrects the body's odds with these counts. Peers are born new (`copies` off), so that each keeps its own words; the reading peer's surprise, which decides hand-overs and births, is that of its corrected odds. The stage sends no message; a peer born new is sent the last letters read.
 
 ```mermaid
 flowchart LR
@@ -315,11 +315,11 @@ flowchart LR
 ```
 
 On 8 books, 32 courses of a French and an English book, 150,000 letters each, as the chat reads:
-- **Each peer found the space by itself**: its stage cut after the space and nothing else in 32 of 32 courses.
+- **The reading peer found the space by itself**: its stage cut after the space and nothing else in 32 of 32 courses.
 - **It foresaw 0.34 bit per letter better** than letters alone, in 32 of 32 courses, nearly as well as a stage told to cut after the space (0.007 worse).
-- **What SPIN said held 90 % of real words** of its books, against 57 %, and 49 % of pairs of words found in them, against 13 %. Counting after the word before made the pairs: without it, the pairs rose by only 2 points.
-- **Peers born new kept their language** in 30 of 32 courses (in 2, no second peer was born); one stage over all peers mixed the two languages (52 % from the last book).
-- **Cost**: 40 % more numbers held.
+- **90 % of the words SPIN said were words of its books**, at warmth 1 after a book, against 57 %, and 49 % of pairs of words said were found in them, against 13 %. Counting after the word before made the pairs: without it, the pairs rose by only 2 points. Counts of the last 5 letters, with no words, said a few more real words but fewer pairs, and foresaw 0.2 bit less well.
+- **Peers born new kept their language** in 30 of 32 courses (in 2, no second peer was born); one stage over all peers mixed the two languages (52 % from the last book), as did a stage in each peer born as copies (52 %).
+- **Cost**: about 40 % more numbers held.
 
 Details: [experiment 45](experiments.md#45-does-a-stage-of-words-in-each-peer-in-texts-with-spaces-as-in-the-chat-foresee-letters-better-and-make-what-spin-says-closer-to-words).
 

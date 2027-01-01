@@ -8,7 +8,7 @@
 //! By default it asks all peers and learns twice the letters that surprised it by 5 bits or more, as experiment 44
 //! found helps a peer alone (with the body reader; `--relearns 0` to learn each letter once). By default too, each
 //! peer has a stage of words, cut where its surprise usually rises, and peers are born new, as in experiment 45
-//! (with the body reader; `--words off` for letters alone).
+//! (with the body reader and no council; `--words off` for letters alone).
 //!
 //!     python3 examples/reading/texts.py 4791 1874
 //!     cargo run --release --example chat -- [--port 8037] [--texts target/texts] [--books 4791,1874]
