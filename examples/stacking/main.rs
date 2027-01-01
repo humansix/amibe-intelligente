@@ -4,13 +4,13 @@
 //!     cargo run --release --example stacking -- [texts folder] [practice | rehearsal | official]
 //!
 //! Each course is two books, as in the chat: a French one then an English one, or the other way round, 150,000
-//! letters each. SPIN's peers read them as in the chat. Over the peers, a second stage cuts what they read into
-//! chunks and counts what follows each, after the chunk before, as in experiment 38: cut after the signs after which
-//! the peers' surprise is usually higher (learned as it reads), or by the rise of their surprise (experiment 38's
-//! rule), or after spaces and signs (told), or at random; or counts slide over the last letters, with no chunks.
-//! Then SPIN speaks: it draws letters from a copy, as the chat does, and what it says is compared with the words of
-//! the two books. `USUAL`, `RISE`, `CHANCE`, `SLIDING`, `BORN`, `LONGEST`, `DISCOUNT` and `ONLY` change the settings
-//! or the rows (practice), `THREADS` how many runs go at once (12). Writes `target/stacking.html` (or `target/stacking-practice.html`...).
+//! letters each. SPIN's peers read them as in the chat. In each peer, or over all of them, a second stage cuts what
+//! they read into chunks and counts what follows each, after the chunk before, as in experiment 38: cut after the
+//! signs after which the surprise is usually higher (learned as it reads), or after the space, or after spaces and
+//! signs (told), or at random; or counts slide over the last letters, with no chunks. Then SPIN speaks: it draws
+//! letters from a copy at warmth 1, and what it says is compared with the words of the two books. `USUAL`,
+//! `CHANCE`, `SLIDING`, `BORN`, `LONGEST`, `DISCOUNT` and `ONLY` change the settings or the rows (practice),
+//! `THREADS` how many runs go at once (12). Writes `target/stacking.html` (or `target/stacking-practice.html`...).
 
 use std::collections::HashSet;
 use std::ops::Range;
@@ -65,8 +65,8 @@ enum Stage {
     Usual(f32),
     /// The same, not knowing the word before.
     Within(f32),
-    /// Words cut after spaces and signs.
-    Told,
+    /// Words cut after the space, told; or after spaces and signs.
+    Told(bool),
     /// Words cut at random, with this chance before each letter.
     Random(f64),
     /// Counts of the last letters, up to this many, with no words.
@@ -88,7 +88,8 @@ impl Row {
             Stage::Letters => "letters alone".to_string(),
             Stage::Usual(_) => "words".to_string(),
             Stage::Within(_) => "words".to_string(),
-            Stage::Told => "words told".to_string(),
+            Stage::Told(false) => "words told after the space".to_string(),
+            Stage::Told(true) => "words told after spaces and signs".to_string(),
             Stage::Random(_) => "words at random".to_string(),
             Stage::Sliding(most) => format!("counts of {most} letters"),
         };
@@ -114,7 +115,8 @@ impl Row {
             Stage::Letters => None,
             Stage::Usual(rise) => Some((Chunking::Usual(rise), true)),
             Stage::Within(rise) => Some((Chunking::Usual(rise), false)),
-            Stage::Told => Some((Chunking::After(vec![SPACE, 40, 41, APOSTROPHE]), true)),
+            Stage::Told(false) => Some((Chunking::After(vec![SPACE]), true)),
+            Stage::Told(true) => Some((Chunking::After(vec![SPACE, 40, 41, APOSTROPHE]), true)),
             Stage::Random(chance) => Some((Chunking::Random(chance, 1), true)),
             Stage::Sliding(most) => Some((Chunking::Sliding(most), true)),
         }
@@ -277,8 +279,10 @@ fn run(row: &Row, p: Wording, text: &[u8], known: &Known, seed: u64) -> Value {
                     row.new,
                 );
                 let b = read(&mut r, text, &scored_ranges);
+                // The signs after which the reading peer cuts.
+                let after = json!(spelled(&r.reader().cuts_after()));
                 let said = says(&r, seed, known);
-                (b, said, Value::Null, Value::Null, r.holds(), r.peers().0)
+                (b, said, Value::Null, after, r.holds(), r.peers().0)
             } else {
                 let mut r = Words::new(p, peers(letters(), row.new), chunking).logged();
                 let b = read(&mut r, text, &scored_ranges);
@@ -291,7 +295,8 @@ fn run(row: &Row, p: Wording, text: &[u8], known: &Known, seed: u64) -> Value {
     };
     json!({
         "row": row.name(), "bits": bits, "said": said, "cuts": cut, "after": after, "holds": holds,
-        "peers": count, "secs": began.elapsed().as_secs(),
+        "peers": count, "learned": matches!(row.stage, Stage::Usual(_) | Stage::Within(_)),
+        "secs": began.elapsed().as_secs(),
     })
 }
 
@@ -359,14 +364,16 @@ fn main() {
         before: true,
     };
     let usual = env("USUAL", USUALLY);
+    let (chance, sliding) = (env("CHANCE", 0.18), env("SLIDING", 5));
     let row = |stage: Stage, each: bool, new: bool| Row { stage, each, new };
     let rows = [
         row(Stage::Letters, false, false),
         row(Stage::Usual(usual), true, true),
         row(Stage::Within(usual), true, true),
-        row(Stage::Told, true, true),
-        row(Stage::Random(env("CHANCE", 0.18)), true, true),
-        row(Stage::Sliding(env("SLIDING", 5)), true, true),
+        row(Stage::Told(false), true, true),
+        row(Stage::Told(true), true, true),
+        row(Stage::Random(chance), true, true),
+        row(Stage::Sliding(sliding), true, true),
         row(Stage::Usual(usual), false, false),
         row(Stage::Usual(usual), true, false),
         row(Stage::Letters, false, true),
@@ -380,7 +387,8 @@ fn main() {
         .collect();
     println!(
         "experiment 45: {} courses of 2 books, {MOST} letters each, the last {} of each scored; words cut where \
-         surprise is usually {usual} bits higher; born {}, longest {}, discount {}",
+         surprise is usually more than {usual} bits higher; born {}, longest {}, discount {}; chance {chance}, counts of \
+         {sliding}",
         courses.len(),
         MOST - WARM,
         p.born,
@@ -429,13 +437,7 @@ fn main() {
                 )
             };
             let after = match r["after"].as_str() {
-                Some(a)
-                    if r["row"]
-                        .as_str()
-                        .is_some_and(|n| n.starts_with("words over")) =>
-                {
-                    format!("; cuts after {a:?}")
-                }
+                Some(a) if r["learned"] == json!(true) => format!("; cuts after {a:?}"),
                 _ => String::new(),
             };
             println!(
@@ -507,14 +509,14 @@ fn main() {
                 mean(&chunks)
             );
         }
-        if !row.each && matches!(row.stage, Stage::Usual(_) | Stage::Within(_)) {
+        if matches!(row.stage, Stage::Usual(_) | Stage::Within(_)) {
             let after: Vec<&str> = results
                 .iter()
                 .map(|rs| rs[k]["after"].as_str().unwrap_or(""))
                 .collect();
             let space = after.iter().filter(|&&a| a == " ").count();
             line += &format!(
-                "\n  cuts after the space alone in {space} of {} courses",
+                "\n  cuts after the space alone in {space} of {} courses (the reading peer's stage, or the one over all)",
                 after.len()
             );
         }
