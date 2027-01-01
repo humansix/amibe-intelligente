@@ -15,7 +15,7 @@
 //! Experiment 46 (`46` as fourth argument) counts, in each peer, what follows after the two or three words before,
 //! within phrases that end where the words before usually help least to foresee the next word (learned), after a
 //! full stop (told), or at random; and what SPIN says is also compared with the runs of three words of the books.
-//! `FURTHER`, `TRUSTED`, `PHRASES` and `PHRASE_CHANCE` change these settings (practice). Writes `target/stacking.html` (or `target/stacking-practice.html`...).
+//! `FURTHER`, `TRUSTED`, `DEEPER`, `PHRASES` and `PHRASE_CHANCE` change these settings (practice). Writes `target/stacking.html` (or `target/stacking-practice.html`...).
 
 use std::collections::HashSet;
 use std::ops::Range;
@@ -337,7 +337,12 @@ fn run(row: &Row, p: Wording, text: &[u8], known: &Known, seed: u64) -> Value {
                 // The signs after which the reading peer cuts, and the words after which it ends a phrase.
                 let after = json!(spelled(&r.reader().cuts_after()));
                 let ends = r.reader().ends_phrases();
+                let cells = r.reader().words();
                 let mut said = says(&r, seed, known);
+                said["cells with a full stop"] = json!(
+                    cells.iter().filter(|(w, _)| w.contains(&FULL_STOP)).count() as f64
+                        / cells.len().max(1) as f64
+                );
                 said["phrase ends"] = json!(ends.len());
                 said["with a full stop"] =
                     json!(ends.iter().filter(|w| w.contains(&FULL_STOP)).count());
@@ -486,7 +491,9 @@ fn main() {
     let rows: Vec<Row> = rows
         .into_iter()
         .enumerate()
-        .filter(|(k, r)| only.is_empty() || *k == 0 || r.name().contains(&only))
+        .filter(|(k, r)| {
+            only.is_empty() || *k == 0 || (experiment == 46 && *k == 1) || r.name().contains(&only)
+        })
         .map(|(_, r)| r)
         .collect();
     if experiment == 45 {
@@ -505,13 +512,14 @@ fn main() {
             "experiment 46: {} courses of 2 books, {MOST} letters each, the last {} of each scored; words cut where \
              surprise is usually more than {usual} bits higher; born {}, longest {}, discount {}; up to {} words before; \
              phrases end where the words before usually spare the next word more than {phrase_rise} bits less, or at \
-             random with a chance of {phrase_chance}; a row discounted {trusted}",
+             random with a chance of {phrase_chance}; a row discounted {trusted}; deeper {}",
             courses.len(),
             MOST - WARM,
             p.born,
             p.longest,
             p.discount,
-            most + 1
+            most + 1,
+            p.deeper
         );
     }
     let started = std::time::Instant::now();
@@ -562,7 +570,7 @@ fn main() {
             let triples = if experiment == 46 {
                 let ends = match s["phrase ends"].as_u64() {
                     Some(n) if n > 0 => format!(
-                        "; ends phrases after {n} words, {} with a full stop ({})",
+                        "; ends phrases after {n} words, {} with a full stop ({}); {:.3} of its words hold one",
                         s["with a full stop"],
                         s["most"]
                             .as_array()
@@ -571,7 +579,8 @@ fn main() {
                                 .filter_map(|w| w.as_str())
                                 .collect::<Vec<_>>()
                                 .join("|"))
-                            .unwrap_or_default()
+                            .unwrap_or_default(),
+                        s["cells with a full stop"].as_f64().unwrap_or(0.0)
                     ),
                     _ => String::new(),
                 };
@@ -599,7 +608,13 @@ fn main() {
         }
     }
     // Over the courses, against letters alone (experiment 45) or words as in experiment 45 (46).
-    let base = if experiment == 46 { 1 } else { 0 };
+    let base = if experiment == 46 {
+        rows.iter()
+            .position(|r| r.name() == "words in each peer, born new")
+            .unwrap_or(0)
+    } else {
+        0
+    };
     let measures: &[&str] = if experiment == 46 {
         &["bits", "real", "pairs", "triples"]
     } else {

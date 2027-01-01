@@ -129,10 +129,11 @@ const MET: u32 = 50;
 pub enum Phrasing {
     /// No phrases: the chunks before are counted across everything.
     Whole,
-    /// A phrase ends after the chunks after which the chunks before usually help least to foresee the next one:
-    /// the bits its letters are spared by knowing them, rather than only the letters of the chunk begun, are lower,
-    /// by more than this many bits, than after all chunks. Learned as it reads, from its own surprise. Only with
-    /// chunks cut after signs (`Usual` or `After`), whose end is known as soon as their last letter is read.
+    /// A phrase ends after the chunks after which the chunk before usually helps least to foresee the next one:
+    /// the bits its letters are spared by knowing it, rather than only the letters of the chunk begun, are lower,
+    /// by more than this many bits, than after all chunks, once it was met 20 times. Learned as it reads, from its
+    /// own surprise, and measured whatever the phrases. Only with chunks cut after signs (`Usual` or `After`),
+    /// whose end is known as soon as their last letter is read.
     Usual(f32),
     /// After the chunks that hold one of these signs: told.
     After(Vec<u8>),
@@ -238,10 +239,12 @@ pub struct Words<L = Box<dyn Reader + Send>> {
     /// How chunks gather into phrases; the chunks of the phrase so far, the last one last (0 for one too long).
     phrasing: Phrasing,
     past: Vec<Code>,
-    /// Its odds of the next letter, and the same knowing only the letters of the chunk begun; the bits the chunks
-    /// before spared the letters of the chunk begun; after each chunk, those they spared the chunk that came next,
-    /// summed, with the times; and after all chunks. Then the state of the draws of random phrases.
+    /// Its odds of the next letter knowing the chunk before, and knowing only the letters of the chunk begun; the
+    /// bits the chunk before spared the letters of the chunk begun; the chunk before, which phrases do not clear;
+    /// after each chunk, the bits it spared the chunk that came next, summed, with the times; and after all chunks.
+    /// Then the state of the draws of random phrases.
     helped: Option<(Odds, Odds)>,
+    last_chunk: Code,
     begun_help: f64,
     following: HashMap<Code, (f64, u32)>,
     all_following: (f64, u64),
@@ -258,6 +261,10 @@ pub struct Words<L = Box<dyn Reader + Send>> {
 impl<L: Reader> Words<L> {
     pub fn new(p: Wording, letters: L, chunking: Chunking) -> Self {
         assert!(p.longest <= 21);
+        assert!(
+            p.further == 0 || matches!(chunking, Chunking::Usual(_) | Chunking::After(_)),
+            "runs of chunks only with chunks cut after signs"
+        );
         let seed = match chunking {
             Chunking::Random(_, seed) => seed,
             _ => 0,
@@ -280,6 +287,7 @@ impl<L: Reader> Words<L> {
             phrasing: Phrasing::Whole,
             past: Vec::new(),
             helped: None,
+            last_chunk: 0,
             begun_help: 0.0,
             following: HashMap::new(),
             all_following: (0.0, 0),
@@ -450,6 +458,11 @@ impl<L: Reader> Words<L> {
 
     /// Odds of the next letter after the chunk `before`, in the chunk begun with `begun`.
     fn after(&self, before: &[u8], begun: &[u8], base: [f32; SYMBOLS]) -> Odds {
+        self.after_runs(before, begun, base, true)
+    }
+
+    /// The same, with or without the runs of further chunks.
+    fn after_runs(&self, before: &[u8], begun: &[u8], base: [f32; SYMBOLS], runs: bool) -> Odds {
         if begun.len() > self.p.longest {
             return std::array::from_fn(|i| base[i]);
         }
@@ -459,7 +472,7 @@ impl<L: Reader> Words<L> {
         );
         let next = if cell == 0 {
             self.mixed(&[(0, letters)], base)
-        } else if self.p.further == 0 {
+        } else if self.p.further == 0 || !runs {
             self.mixed(&[(0, letters), (cell, letters)], base)
         } else {
             let mut contexts = vec![(0, letters), (cell, letters)];
@@ -476,9 +489,10 @@ impl<L: Reader> Words<L> {
             let cell = if self.p.before { self.cell(begun) } else { 0 };
             let first = if cell == 0 {
                 self.mixed(&[(0, 0)], base)
-            } else if self.p.further == 0 {
+            } else if self.p.further == 0 || !runs {
                 self.mixed(&[(0, 0), (cell, 0)], base)
             } else {
+                // Random phrase ends are drawn only where chunks end: here the runs go on.
                 let mut contexts = vec![(0, 0), (cell, 0)];
                 let id = code(begun);
                 if !self.ends_phrase_after(id) {
@@ -551,11 +565,8 @@ impl<L: Reader> Words<L> {
         }
         if !matches!(self.phrasing, Phrasing::Whole) || self.p.further > 0 {
             // The surprise of this chunk, after the one before it.
-            if learns
-                && matches!(self.phrasing, Phrasing::Usual(_))
-                && let Some(&last) = self.past.last()
-                && last != 0
-            {
+            let last = self.last_chunk;
+            if learns && matches!(self.phrasing, Phrasing::Usual(_)) && last != 0 {
                 let following = self.following.entry(last).or_insert((0.0, 0));
                 following.0 += self.begun_help;
                 following.1 += 1;
@@ -567,6 +578,7 @@ impl<L: Reader> Words<L> {
             } else {
                 0
             };
+            self.last_chunk = id;
             self.past.push(id);
             if self.past.len() > 1 + self.p.further {
                 self.past.remove(0);
@@ -709,9 +721,12 @@ impl<L: Reader + Send + 'static> Reader for Words<L> {
         if matches!(self.phrasing, Phrasing::Usual(_))
             && !matches!(self.chunking, Chunking::Sliding(_))
         {
-            let alone = self.alone(&self.text[self.start..], base);
-            let all: f32 = alone.iter().sum();
-            self.helped = Some((odds, alone.map(|odds| odds / all)));
+            // What the word before spares, whatever the phrases: runs cut by phrases would measure their own cuts.
+            let (before, begun) = self.text.split_at(self.start);
+            let with = self.after_runs(before, begun, base, false);
+            let alone = self.alone(begun, base);
+            let (a, b): (f32, f32) = (with.iter().sum(), alone.iter().sum());
+            self.helped = Some((with.map(|odds| odds / a), alone.map(|odds| odds / b)));
         }
         odds
     }
@@ -736,8 +751,12 @@ impl<L: Reader + Send + 'static> Reader for Words<L> {
             .values()
             .map(|(_, spelled)| spelled.len() + 5)
             .sum();
-        // A context is two codes of 4 numbers each.
-        self.letters.holds() + self.seen.len() * (SYMBOLS + 8) + met
+        // A context is two codes of 4 numbers each; so is a chunk and what it spared the next.
+        self.letters.holds()
+            + self.seen.len() * (SYMBOLS + 8)
+            + met
+            + self.following.len() * 7
+            + self.past.len() * 4
     }
 
     fn copy(&self) -> Box<dyn Reader + Send> {
@@ -759,6 +778,7 @@ impl<L: Reader + Send + 'static> Reader for Words<L> {
             phrasing: self.phrasing.clone(),
             past: self.past.clone(),
             helped: self.helped,
+            last_chunk: self.last_chunk,
             begun_help: self.begun_help,
             following: self.following.clone(),
             all_following: self.all_following,
