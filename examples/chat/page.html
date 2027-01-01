@@ -3,86 +3,153 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Talking to SPIN</title>
+<meta name="color-scheme" content="dark">
+<title>SPIN — chat</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27%23050607%27/%3E%3Crect x=%276%27 y=%276%27 width=%274%27 height=%274%27 fill=%27%23d4ff3f%27/%3E%3C/svg%3E">
 <style>
-:root { --bg: #fafaf8; --ink: #1d1d1b; --soft: #6b6b66; --line: #e2e1dc; --panel: #ffffff;
-  --heat: 179, 38, 30; --p0: #2a6fdb; --p1: #c2410c; --p2: #15803d; --p3: #7e22ce; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #1b1b1a; --ink: #ecebe6; --soft: #a3a29c;
-  --line: #3a3936; --panel: #242422; --heat: 242, 139, 130; --p0: #7aa7f0; --p1: #f59e5b; --p2: #5fcf8a; --p3: #c49af0; } }
-:root[data-theme="dark"] { --bg: #1b1b1a; --ink: #ecebe6; --soft: #a3a29c; --line: #3a3936; --panel: #242422;
-  --heat: 242, 139, 130; --p0: #7aa7f0; --p1: #f59e5b; --p2: #5fcf8a; --p3: #c49af0; }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
-main { max-width: 980px; margin: 0 auto; padding: 16px; }
-h1 { font-size: 22px; margin: 8px 0 4px; }
-p.note { color: var(--soft); margin: 0 0 16px; }
-section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; }
-h2 { font-size: 15px; margin: 0 0 8px; }
-textarea { width: 100%; min-height: 70px; font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 6px;
-  background: var(--bg); color: var(--ink); }
-.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 8px; }
-button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
-button:disabled { opacity: .5; cursor: wait; }
-.state { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-.state div { font-size: 13px; color: var(--soft); }
-.state b { display: block; font-size: 18px; color: var(--ink); font-variant-numeric: tabular-nums; }
-.letters { font-family: ui-monospace, Menlo, monospace; font-size: 16px; line-height: 2; word-break: break-all; }
-.letters span { padding: 2px 0; border-bottom: 3px solid transparent; cursor: default; }
+:root {
+  --bg: #050607; --panel: #0a0c0e; --ink: #d9dde2; --dim: #7a828c; --faint: #3a4048; --line: rgba(255,255,255,.08);
+  --acc: #d4ff3f; --heat: 255, 96, 64;
+  --p0: #d4ff3f; --p1: #4fd1e8; --p2: #ff9f43; --p3: #b794f6;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", "IBM Plex Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: var(--bg); }
+body { color: var(--ink); font: 400 12.5px/1.75 var(--mono); letter-spacing: .01em; -webkit-font-smoothing: antialiased; }
+::selection { background: var(--acc); color: var(--bg); }
+.bar { display: flex; justify-content: space-between; align-items: center; padding: 18px 32px; border-bottom: 1px solid var(--line); }
+.bar .id { font-size: 11px; letter-spacing: .3em; }
+.bar .id span { color: var(--dim); letter-spacing: .12em; margin-left: 14px; }
+.bar .busy { font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+.bar .busy.on { color: var(--acc); }
+main { max-width: 1040px; margin: 0 auto; padding: 0 32px 64px; }
+p.note { color: var(--dim); max-width: 720px; margin: 28px 0 8px; }
+section { display: grid; grid-template-columns: 170px 1fr; gap: 28px; padding: 30px 0; border-bottom: 1px solid var(--line); }
+section > header .n { font-size: 10.5px; color: var(--acc); letter-spacing: .16em; }
+section > header h2 { font-weight: 400; font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); margin-top: 4px; }
+.label, label { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+textarea, input[type=number] { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--faint); padding: 8px 10px; }
+textarea { width: 100%; min-height: 76px; resize: vertical; }
+textarea:focus, input:focus { outline: 1px solid var(--acc); outline-offset: -1px; }
+input[type=number] { width: 72px; padding: 2px 6px; }
+input[type=radio], input[type=checkbox] { accent-color: var(--acc); vertical-align: -1px; margin-right: 6px; }
+input[type=range] { accent-color: var(--acc); vertical-align: middle; }
+.row { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-top: 10px; }
+button { font: inherit; font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; padding: 8px 14px; background: transparent;
+  color: var(--ink); border: 1px solid var(--faint); cursor: pointer; transition: border-color .2s, color .2s; }
+button:hover { border-color: var(--acc); color: var(--acc); }
+button:disabled { opacity: .45; cursor: wait; }
+.state { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.state div { padding: 10px 12px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.state div span { display: block; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.state b { font-weight: 400; font-size: 14px; font-variant-numeric: tabular-nums; }
+.ways { display: grid; gap: 14px; max-width: 760px; }
+.way { border: 1px solid var(--line); padding: 12px 14px; }
+.way > .k { font-size: 10.5px; letter-spacing: .14em; color: var(--acc); display: block; margin-bottom: 6px; }
+.way label { text-transform: none; letter-spacing: .01em; font-size: 12.5px; color: var(--ink); display: block; margin: 4px 0; }
+.way label.off { color: var(--faint); }
+.way p { color: var(--dim); margin-top: 6px; }
+.letters { font-size: 15px; line-height: 2.1; word-break: break-all; margin-top: 12px; }
+.letters span { padding: 2px 0; border-bottom: 2px solid transparent; cursor: default; }
 .p0 { border-color: var(--p0) !important; } .p1 { border-color: var(--p1) !important; }
 .p2 { border-color: var(--p2) !important; } .p3 { border-color: var(--p3) !important; }
-.legend { font-size: 13px; color: var(--soft); display: flex; flex-wrap: wrap; gap: 14px; margin-top: 6px; }
-.legend i { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 4px; }
-.heat { display: inline-block; width: 90px; height: 10px; vertical-align: middle; border-radius: 2px;
-  background: linear-gradient(to right, rgba(var(--heat), 0), rgba(var(--heat), .85)); border: 1px solid var(--line); }
-#tip { position: fixed; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
-  padding: 6px 8px; font-size: 13px; display: none; z-index: 2; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
-.changes { font-size: 13px; color: var(--soft); margin-top: 6px; }
-svg { width: 100%; height: 120px; display: block; }
-.chat .you { margin: 6px 0; } .chat .it { margin: 6px 0 12px; font-family: ui-monospace, Menlo, monospace; }
-label { font-size: 14px; color: var(--soft); }
+.legend { font-size: 10.5px; letter-spacing: .06em; color: var(--dim); display: flex; flex-wrap: wrap; gap: 16px; margin-top: 8px; }
+.legend i { display: inline-block; width: 18px; height: 2px; vertical-align: middle; margin-right: 6px; }
+.heat { display: inline-block; width: 90px; height: 8px; vertical-align: middle; margin: 0 6px;
+  background: linear-gradient(to right, rgba(var(--heat), 0), rgba(var(--heat), .8)); border: 1px solid var(--faint); }
+.changes, .said-note { color: var(--dim); margin-top: 8px; }
+#tip { position: fixed; pointer-events: none; background: var(--panel); border: 1px solid var(--faint); padding: 6px 9px;
+  font-size: 11.5px; display: none; z-index: 2; max-width: 280px; }
+svg { width: 100%; height: 120px; display: block; margin-top: 10px; }
+.chat .you { margin: 8px 0 2px; color: var(--dim); }
+.chat .it { margin: 0 0 12px; }
+.err { color: rgb(var(--heat)); }
+@media (max-width: 720px) { section { grid-template-columns: 1fr; gap: 10px; } .bar, main { padding-left: 16px; padding-right: 16px; } }
 </style>
 </head>
 <body>
+<div class="bar"><div class="id">SPIN<span>chat · ludri</span></div><div class="busy" id="busy">ready</div></div>
 <main>
-<h1>Talking to SPIN</h1>
 <p class="note">SPIN is not an assistant. It only foresees the next letter, and learns from what it reads. This page shows how
 surprised it is by each letter, which of its peers reads, and what it says when it draws letters from its own odds.
-Speaking teaches it nothing. What it learns here is lost when the server stops.</p>
+Speaking teaches it nothing. What it learns here is lost when the server stops, or when it starts again.</p>
 
 <section>
-  <h2>Its state</h2>
+  <header><div class="n">01</div><h2>State</h2></header>
   <div class="state" id="state"></div>
 </section>
 
 <section>
-  <h2>Write to it</h2>
-  <textarea id="text" placeholder="Type or paste a text, in French or English. A long text, thousands of letters, lets the peers compare and hand the text over."></textarea>
-  <div class="row">
-    <button id="read">Read</button>
-    <label><input type="checkbox" id="learn" checked> learn from it (unticked, it still follows its surprise and may hand the text over)</label>
+  <header><div class="n">02</div><h2>Ways</h2></header>
+  <div>
+    <div class="ways">
+      <div class="way">
+        <span class="k">PEERS · EXP. 39</span>
+        <label><input type="radio" name="peers" value="all" id="all">ask all the peers when surprised</label>
+        <label><input type="radio" name="peers" value="neighbours" id="neighbours">ask only 3 neighbours</label>
+        <p>Asking all costs more as peers grow; 3 neighbours alone read worse (0.36 to 0.39 bit per letter at 32 kinds of text).</p>
+      </div>
+      <div class="way">
+        <span class="k">COUNCIL · EXP. 42</span>
+        <label id="councill"><input type="checkbox" id="council">the neighbours foresee each letter with the reading peer</label>
+        <p>Needs neighbours. On 8 books in ciphers, odds 0.039 bit per letter better than the reading peer alone, for 6 more messages per letter.</p>
+      </div>
+      <div class="way">
+        <span class="k">LEARNING A LETTER TWICE · EXP. 43 AND 44</span>
+        <label><input type="radio" name="twice" value="never" id="never">never</label>
+        <label id="dwellsl"><input type="radio" name="twice" value="dwells" id="dwell">where the council gave at least
+          <input type="number" id="dwells" value="0.2" min="0.01" max="100" step="0.1"> bit less surprise</label>
+        <label><input type="radio" name="twice" value="relearns" id="relearn">where it was surprised by at least
+          <input type="number" id="relearns" value="6.4" min="0.01" max="100" step="0.1"> bits</label>
+        <p>Experiment 43: learning twice where the council knew better, the reading peer then foresaw 0.038 bit per letter better by itself;
+          learning twice its most surprising letters, within a council, did about as well. Experiment 44 tests the latter for a peer alone.</p>
+      </div>
+    </div>
+    <div class="row">
+      <button id="setup">Start again with these ways</button>
+      <span class="said-note" id="setupnote">It reads its books again first, which takes a while; what it learned here is forgotten.</span>
+    </div>
   </div>
-  <div class="letters" id="letters"></div>
-  <div class="legend" id="legend"></div>
-  <div class="changes" id="changes"></div>
-  <svg id="blocks" style="display:none" role="img" aria-label="Bits per letter, by block of 1,000 letters"></svg>
 </section>
 
 <section>
-  <h2>Let it speak</h2>
-  <div class="row">
-    <label>letters <input type="number" id="count" value="200" min="1" max="5000" style="width:80px"></label>
-    <label>warmth <input type="range" id="warmth" min="0" max="2" step="0.1" value="0.7"> <span id="warmthv">0.7</span></label>
-    <button id="speak">Speak</button>
+  <header><div class="n">03</div><h2>Write to it</h2></header>
+  <div>
+    <textarea id="text" placeholder="Type or paste a text, in French or English. A long text, thousands of letters, lets the peers compare and hand the text over."></textarea>
+    <div class="row">
+      <button id="read">Read</button>
+      <label><input type="checkbox" id="learn" checked>learn from it</label>
+      <span class="said-note">unticked, it still follows its surprise and may hand the text over</span>
+    </div>
+    <div class="letters" id="letters"></div>
+    <div class="legend" id="legend"></div>
+    <div class="changes" id="changes"></div>
+    <svg id="blocks" style="display:none" role="img" aria-label="Bits per letter, by block of 1,000 letters"></svg>
   </div>
-  <div class="letters" id="said"></div>
+</section>
+
+<section>
+  <header><div class="n">04</div><h2>Let it speak</h2></header>
+  <div>
+    <div class="row">
+      <label>letters <input type="number" id="count" value="200" min="1" max="5000"></label>
+      <label>warmth <input type="range" id="warmth" min="0" max="2" step="0.1" value="0.7"> <span id="warmthv">0.7</span></label>
+      <button id="speak">Speak</button>
+    </div>
+    <div class="letters" id="said"></div>
+    <p class="said-note">It speaks with the reading peer alone, never with its council.</p>
+  </div>
 </section>
 
 <section class="chat">
-  <h2>Chat, through <code>/v1/chat/completions</code></h2>
-  <div id="talk"></div>
-  <div class="row" style="flex-wrap:nowrap">
-    <textarea id="say" style="min-height:40px" placeholder="Your message: it learns it, then answers 150 letters."></textarea>
-    <button id="send">Send</button>
+  <header><div class="n">05</div><h2>Chat</h2></header>
+  <div>
+    <p class="said-note">Through <code>/v1/chat/completions</code>, as a chat client would: it learns your message, then answers 150 letters.</p>
+    <div id="talk"></div>
+    <div class="row" style="flex-wrap:nowrap">
+      <textarea id="say" style="min-height:44px" placeholder="Your message"></textarea>
+      <button id="send">Send</button>
+    </div>
   </div>
 </section>
 </main>
@@ -93,6 +160,16 @@ const KNOWS_NOTHING = Math.log2(43);
 const tip = $("tip");
 let history = [];
 
+function busy(on, what) { $("busy").textContent = on ? what : "ready"; $("busy").classList.toggle("on", on); }
+
+function ways(s) {
+  const w = [s.neighbours ? "3 neighbours" : "all asked"];
+  if (s.council) w.push("council");
+  if (s.dwells > 0) w.push("twice where the council knew " + s.dwells + " bit better");
+  if (s.relearns > 0) w.push("twice when surprised by " + s.relearns + " bits");
+  return w.join(", ");
+}
+
 function state(s) {
   const cells = [
     ["peers", s.peers], ["peer reading", s.reading],
@@ -100,31 +177,57 @@ function state(s) {
     ["usual surprise", s.knows_usual ? s.usual.toFixed(2) + " bits" : "not known yet"],
     ["surprised in a row", s.surprised_in_a_row + " / " + s.patience],
     ["letters learned", s.learned.toLocaleString("en")],
+    ["learned twice", s.twice.toLocaleString("en")],
     ["letters only read", s.read.toLocaleString("en")],
     ["messages between peers", s.messages.toLocaleString("en")],
     ["numbers held", s.holds.toLocaleString("en")],
     ["reader, books", s.reader + ", " + (s.books.join(", ") || "none")],
+    ["ways", ways(s.setup)],
   ];
-  $("state").innerHTML = cells.map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join("");
-  $("legend").innerHTML = `<span>surprise: 0 <span class="heat"></span> ${KNOWS_NOTHING.toFixed(2)} bits (knows nothing)</span>` +
-    Array.from({length: Math.min(s.peers, 4)}, (_, i) => `<span><i style="background:var(--p${i})"></i>peer ${i}</span>`).join("");
+  $("state").innerHTML = cells.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("");
+  $("legend").innerHTML = `<span>surprise 0<span class="heat"></span>${KNOWS_NOTHING.toFixed(2)} bits (knows nothing)</span>` +
+    Array.from({length: Math.min(s.peers, 4)}, (_, i) => `<span><i style="background:var(--p${i})"></i>peer ${i}${s.peers > 4 && i === 3 ? " (colours repeat)" : ""}</span>`).join("");
 }
+
+// The ways as they are now, on the form.
+function shown(w) {
+  $(w.neighbours ? "neighbours" : "all").checked = true;
+  $("council").checked = w.council;
+  $(w.dwells > 0 ? "dwell" : w.relearns > 0 ? "relearn" : "never").checked = true;
+  if (w.dwells > 0) $("dwells").value = w.dwells;
+  if (w.relearns > 0) $("relearns").value = w.relearns;
+  allowed();
+}
+
+// A council needs neighbours; learning where the council knew better needs a council.
+function allowed() {
+  const near = $("neighbours").checked;
+  if (!near) $("council").checked = false;
+  $("council").disabled = !near;
+  $("councill").classList.toggle("off", !near);
+  const council = $("council").checked;
+  if (!council && $("dwell").checked) $("never").checked = true;
+  $("dwell").disabled = !council;
+  $("dwellsl").classList.toggle("off", !council);
+}
+for (const id of ["all", "neighbours", "council"]) $(id).onchange = allowed;
 
 function esc(c) { return c === " " ? "&nbsp;" : c.replace("&", "&amp;").replace("<", "&lt;"); }
 
 function draw(target, letters) {
   target.innerHTML = letters.map((l, i) => {
-    const a = Math.min(l.bits / KNOWS_NOTHING, 1) * 0.85;
+    const a = Math.min(l.bits / KNOWS_NOTHING, 1) * 0.8;
     return `<span class="p${l.peer % 4}" data-i="${i}" style="background:rgba(var(--heat),${a.toFixed(3)})">${esc(l.c)}</span>`;
   }).join("");
   target.onmousemove = e => {
     const i = e.target.dataset && e.target.dataset.i;
     if (i === undefined) { tip.style.display = "none"; return; }
     const l = letters[i];
-    const g = l.guesses ? "<br>it expected: " + l.guesses.map(([c, p]) => `“${c}” ${(100 * p).toFixed(0)}%`).join(", ") : "";
-    tip.innerHTML = `“${l.c}”: ${l.bits.toFixed(2)} bits, peer ${l.peer}${g}`;
+    const own = l.own !== undefined && l.own !== null ? `; the reading peer alone ${l.own.toFixed(2)} bits` : "";
+    const g = l.guesses ? "<br>expected: " + l.guesses.map(([c, p]) => `“${c}” ${(100 * p).toFixed(0)}%`).join(", ") : "";
+    tip.innerHTML = `“${l.c}”: ${l.bits.toFixed(2)} bits${own}, peer ${l.peer}${g}`;
     tip.style.display = "block";
-    tip.style.left = Math.min(e.clientX + 12, innerWidth - 260) + "px";
+    tip.style.left = Math.min(e.clientX + 12, innerWidth - 290) + "px";
     tip.style.top = (e.clientY + 14) + "px";
   };
   target.onmouseleave = () => tip.style.display = "none";
@@ -134,16 +237,16 @@ function blocks(b) {
   const svg = $("blocks");
   if (b.length < 2) { svg.innerHTML = ""; svg.style.display = "none"; return; }
   svg.style.display = "block";
-  const w = svg.clientWidth || 900, h = 120, top = Math.max(KNOWS_NOTHING, ...b.map(x => x.bits));
+  const w = svg.clientWidth || 800, h = 120, top = Math.max(KNOWS_NOTHING, ...b.map(x => x.bits));
   const x = i => 30 + i * (w - 40) / (b.length - 1), y = v => 10 + (h - 30) * (1 - v / top);
   const pts = b.map((d, i) => `${x(i).toFixed(1)},${y(d.bits).toFixed(1)}`).join(" ");
-  const dots = b.map((d, i) => `<circle cx="${x(i)}" cy="${y(d.bits)}" r="4" fill="var(--p${d.peer % 4})"><title>block ${i + 1}: ${d.bits.toFixed(2)} bits, peer ${d.peer}</title></circle>`).join("");
+  const dots = b.map((d, i) => `<circle cx="${x(i)}" cy="${y(d.bits)}" r="4" fill="var(--p${d.peer % 4})" stroke="var(--bg)" stroke-width="2"><title>block ${i + 1}: ${d.bits.toFixed(2)} bits, peer ${d.peer}</title></circle>`).join("");
   svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-  svg.innerHTML = `<line x1="30" x2="${w - 10}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/>
-    <text x="0" y="${y(0) + 4}" font-size="11" fill="var(--soft)">0</text>
-    <text x="0" y="${y(top) + 8}" font-size="11" fill="var(--soft)">${top.toFixed(1)}</text>
-    <text x="34" y="${h - 4}" font-size="11" fill="var(--soft)">bits per letter, by block of 1,000 letters; dot colour: peer reading</text>
-    <polyline points="${pts}" fill="none" stroke="var(--soft)" stroke-width="2"/>${dots}`;
+  svg.innerHTML = `<line x1="30" x2="${w - 10}" y1="${y(0)}" y2="${y(0)}" stroke="var(--faint)"/>
+    <text x="0" y="${y(0) + 4}" font-size="10" fill="var(--dim)">0</text>
+    <text x="0" y="${y(top) + 8}" font-size="10" fill="var(--dim)">${top.toFixed(1)}</text>
+    <text x="34" y="${h - 4}" font-size="10" fill="var(--dim)">bits per letter, by block of 1,000 letters; dot: peer reading</text>
+    <polyline points="${pts}" fill="none" stroke="var(--dim)" stroke-width="2"/>${dots}`;
 }
 
 async function post(path, body) {
@@ -153,8 +256,27 @@ async function post(path, body) {
   return value;
 }
 
+$("setup").onclick = async () => {
+  const twice = document.querySelector("input[name=twice]:checked").value;
+  const asked = {
+    neighbours: $("neighbours").checked, council: $("council").checked,
+    dwells: twice === "dwells" ? +$("dwells").value : 0, relearns: twice === "relearns" ? +$("relearns").value : 0,
+  };
+  $("setup").disabled = true; busy(true, "reading its books again");
+  $("setupnote").textContent = "Reading its books again…";
+  const began = performance.now();
+  try {
+    const s = await post("/setup", asked);
+    state(s); shown(s.setup);
+    $("letters").innerHTML = ""; $("said").innerHTML = ""; $("changes").textContent = ""; blocks([]);
+    $("talk").innerHTML = ""; history = [];
+    $("setupnote").textContent = `Started again in ${((performance.now() - began) / 1000).toFixed(0)} s: ${ways(s.setup)}.`;
+  } catch (e) { $("setupnote").innerHTML = `<span class="err">${e.message}</span>`; }
+  finally { $("setup").disabled = false; busy(false); }
+};
+
 $("read").onclick = async () => {
-  $("read").disabled = true;
+  $("read").disabled = true; busy(true, "reading");
   try {
     const r = await post("/read", {text: $("text").value, learn: $("learn").checked});
     draw($("letters"), r.letters);
@@ -165,19 +287,19 @@ $("read").onclick = async () => {
       `letter ${c.at}: peer ${c.from} hands the text to peer ${c.to}`).join("; ");
     $("changes").textContent = head + skip + (ch ? " " + ch + "." : " No peer changed.");
     blocks(r.blocks || []);
-  } catch (e) { $("changes").textContent = "Error: " + e.message; }
-  finally { $("read").disabled = false; }
+  } catch (e) { $("changes").innerHTML = `<span class="err">Error: ${e.message}</span>`; }
+  finally { $("read").disabled = false; busy(false); }
 };
 
 $("warmth").oninput = () => $("warmthv").textContent = (+$("warmth").value).toFixed(1);
 $("speak").onclick = async () => {
-  $("speak").disabled = true;
+  $("speak").disabled = true; busy(true, "speaking");
   try {
     const r = await post("/speak", {letters: +$("count").value, warmth: +$("warmth").value});
     draw($("said"), r.letters);
     state(r.state);
-  } catch (e) { $("said").textContent = "Error: " + e.message; }
-  finally { $("speak").disabled = false; }
+  } catch (e) { $("said").innerHTML = `<span class="err">Error: ${e.message}</span>`; }
+  finally { $("speak").disabled = false; busy(false); }
 };
 
 $("send").onclick = async () => {
@@ -185,10 +307,10 @@ $("send").onclick = async () => {
   if (!words) return;
   $("say").value = "";
   history.push({role: "user", content: words});
-  const you = document.createElement("div"); you.className = "you"; you.textContent = "You: " + words;
-  const it = document.createElement("div"); it.className = "it"; it.textContent = "SPIN: ";
+  const you = document.createElement("div"); you.className = "you"; you.textContent = "you › " + words;
+  const it = document.createElement("div"); it.className = "it"; it.textContent = "spin › ";
   $("talk").append(you, it);
-  $("send").disabled = true;
+  $("send").disabled = true; busy(true, "answering");
   try {
     const r = await fetch("/v1/chat/completions", {method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({model: "spin", messages: history, max_tokens: 150, temperature: +$("warmth").value, stream: true})});
@@ -205,16 +327,17 @@ $("send").onclick = async () => {
         if (!line.startsWith("data: ") || line === "data: [DONE]") continue;
         const c = JSON.parse(line.slice(6));
         const d = c.choices[0].delta.content;
-        if (d) { said += d; it.textContent = "SPIN: " + said; }
+        if (d) { said += d; it.textContent = "spin › " + said; }
         if (c.spin && c.spin.state) state(c.spin.state);
       }
     }
     history.push({role: "assistant", content: said});
-  } catch (e) { it.textContent = "Error: " + e.message; history.pop(); }
-  finally { $("send").disabled = false; }
+  } catch (e) { it.innerHTML = `<span class="err">Error: ${e.message}</span>`; history.pop(); }
+  finally { $("send").disabled = false; busy(false); }
 };
+$("say").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("send").click(); } };
 
-fetch("/state").then(r => r.json()).then(state);
+fetch("/state").then(r => r.json()).then(s => { state(s); shown(s.setup); });
 </script>
 </body>
 </html>

@@ -1,14 +1,16 @@
-//! Experiments 39 to 43: can many peers find which of them should read by asking only a few neighbours? With
+//! Experiments 39 to 44: can many peers find which of them should read by asking only a few neighbours? With
 //! neighbours scored by their help? Do they read better if they learn from the neighbour they asked? If they expect
-//! the next letters together, deliberating? If the reading peer learns from what they expected together?
+//! the next letters together, deliberating? If the reading peer learns from what they expected together? If a peer
+//! learns twice the letters that surprised it most, alone?
 //!
-//!     cargo run --release --example neighbours -- [texts folder] [practice | official] [39 | 40 | 41 | 42 | 43]
+//!     cargo run --release --example neighbours -- [texts folder] [practice | official] [39 | 40 | 41 | 42 | 43 | 44]
 //!
-//! Experiments 40 to 43 write `target/neighbours-40.html` to `target/neighbours-43.html` (or
+//! Experiments 40 to 44 write `target/neighbours-40.html` to `target/neighbours-44.html` (or
 //! `target/neighbours-practice-40.html`...). `SEEDS`, `KINDS` and `ONLY` (rows whose name holds these words, and
 //! asking all) shorten a run; `FADES` and `WEAK` change the scores, `MIXES` the share of what the peer asked
 //! expected, `DELIBERATES` and `VOICE` how long peers deliberate and the share of voices spread evenly, and `HEEDS`,
-//! `DWELLS` and `SURPRISED` how the reading peer learns from its council (practice).
+//! `DWELLS` and `SURPRISED` how the reading peer learns from its council, `RELEARNS` and `DRAWN` how a peer learns its
+//! surprising letters twice, or letters drawn (practice).
 //!
 //! Each kind of text is a book written with its own cipher: its letters swapped for others, the same way all along.
 //! Peers read every kind once in order, which makes them; then kinds come back, either at random or mostly after the
@@ -163,7 +165,8 @@ fn experiment() -> u32 {
         "41" => 41,
         "42" => 42,
         "43" => 43,
-        _ => panic!("experiment 39, 40, 41, 42 or 43"),
+        "44" => 44,
+        _ => panic!("experiment 39, 40, 41, 42, 43 or 44"),
     })
 }
 
@@ -201,11 +204,20 @@ fn council_learning() -> (f32, f32, f32) {
     )
 }
 
+/// How a peer learns its surprising letters twice: the bits of its own surprise from which it does, and the chance per
+/// letter of the control with letters drawn. `RELEARNS` and `DRAWN` change them.
+fn relearning() -> (f32, f32) {
+    let env =
+        |name: &str, or: f32| std::env::var(name).map_or(or, |v| v.parse().expect("a number"));
+    (env("RELEARNS", 5.0), env("DRAWN", 0.23))
+}
+
 /// The same row without learning again, without deliberating, or without learning from its council, for a row that
 /// does.
 fn base(row: &str) -> Option<&str> {
     let at = row
-        .rfind(", heeding")
+        .rfind(", relearning")
+        .or_else(|| row.rfind(", heeding"))
         .or_else(|| row.rfind(", dwelling"))
         .or_else(|| row.rfind(", taught"))
         .or_else(|| row.rfind(", rehearsed"))
@@ -237,6 +249,55 @@ fn every_row() -> Vec<Row> {
         ..SETTINGS
     };
     let hops = |h: usize| Asking { hops: h, ..near };
+    if experiment() == 44 {
+        let (_, voice) = deliberation();
+        let (_, dwells, _) = council_learning();
+        let (relearns, drawn) = relearning();
+        let always = Asking {
+            always: true,
+            voice,
+            ..near
+        };
+        let relearning = |a: Asking| Asking { relearns, ..a };
+        return vec![
+            Row::Peers("all", SETTINGS),
+            Row::Peers("neighbours", near),
+            Row::Peers("neighbours, relearning", relearning(near)),
+            Row::Peers(
+                "neighbours, relearning a letter late",
+                Asking {
+                    relearns_late: true,
+                    ..relearning(near)
+                },
+            ),
+            Row::Peers(
+                "neighbours, relearning drawn letters",
+                Asking {
+                    relearns_drawn: drawn,
+                    ..near
+                },
+            ),
+            // Every letter learned twice: is it surprise that counts, or learning more?
+            Row::Peers(
+                "neighbours, relearning every letter",
+                Asking {
+                    relearns_drawn: 1.0,
+                    ..near
+                },
+            ),
+            Row::Peers("all, relearning", relearning(SETTINGS)),
+            Row::Peers("neighbours, deliberating always", always),
+            Row::Peers(
+                "neighbours, deliberating always, relearning",
+                relearning(always),
+            ),
+            Row::Peers(
+                "neighbours, deliberating always, dwelling",
+                Asking { dwells, ..always },
+            ),
+            Row::Told,
+        ];
+    }
     if experiment() == 43 {
         let (deliberates, voice) = deliberation();
         let (heeds, dwells, surprised) = council_learning();
@@ -757,6 +818,14 @@ fn main() {
             "experiment 43: peers deliberate for {deliberates} letters, {voice} of the voices spread evenly; the reading peer heeds {heeds} of the council, or dwells on letters the council knew {dwells} bits better, or {surprised} bits surprising"
         );
     }
+    if experiment() == 44 {
+        let (_, voice) = deliberation();
+        let (_, dwells, _) = council_learning();
+        let (relearns, drawn) = relearning();
+        println!(
+            "experiment 44: the reading peer learns twice the letters that surprised it by {relearns} bits or more, or letters drawn with a chance of {drawn}; councils at every letter with {voice} of the voices spread evenly, dwelling on letters the council knew {dwells} bits better"
+        );
+    }
     let mut results = Vec::new();
     for &seed in &seeds {
         for &kinds in &sizes {
@@ -860,7 +929,7 @@ fn main() {
                             r["openings"][0],
                             s["start"].as_f64().unwrap_or(0.0)
                         );
-                        if experiment() == 43 {
+                        if experiment() >= 43 {
                             println!(
                                 "  own bits {:.3}; learned twice {} letters",
                                 s["own"].as_f64().unwrap_or(0.0),
@@ -872,7 +941,7 @@ fn main() {
                                 "  on the letters read together {:.3} bits on {n} letters, {:.3} {}",
                                 s["after"].as_f64().unwrap_or(0.0),
                                 s["base after"].as_f64().unwrap_or(0.0),
-                                if experiment() == 43 {
+                                if experiment() >= 43 {
                                     "in the row it is scored against"
                                 } else {
                                     "without deliberating"
@@ -982,7 +1051,7 @@ fn main() {
                             sum(&|r| r["together"].as_f64().unwrap_or(0.0)),
                             sum(&|r| r["openings"][0].as_f64().unwrap_or(0.0))
                         );
-                        if experiment() == 43 {
+                        if experiment() >= 43 {
                             println!(
                                 "  own bits {:.3}; learned twice {} letters, over the seeds",
                                 of_all("own"),
@@ -1002,14 +1071,14 @@ fn main() {
                     // Seed by seed, against the same row without learning again.
                     if let Some(base) = base(row) {
                         let bases = of(base);
-                        let fields: &[&str] = if experiment() == 43 {
+                        let fields: &[&str] = if experiment() >= 43 {
                             &["bits", "own", "after", "start"]
                         } else {
                             &["bits", "after", "start"]
                         };
                         for &f in fields {
                             let name = match (f, experiment()) {
-                                ("after", 42 | 43) => "together",
+                                ("after", 42..) => "together",
                                 _ => f,
                             };
                             let d: Vec<f64> = these
@@ -1052,6 +1121,7 @@ fn suffix() -> &'static str {
         41 => "-41",
         42 => "-42",
         43 => "-43",
+        44 => "-44",
         _ => "",
     }
 }
