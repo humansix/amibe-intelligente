@@ -696,8 +696,8 @@ mod tests {
 
     /// Every store gives back what was written, after the cache let it go too.
     fn keeps(links: &mut dyn Links) {
-        for id in 0..20 {
-            let from = (id > 0).then_some(id - 1);
+        for id in 0..20usize {
+            let from = id.checked_sub(1);
             assert_eq!(links.add(from), id);
             links.get_mut(id)[id % 7] += id as f32;
         }

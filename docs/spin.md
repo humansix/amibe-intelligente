@@ -2,7 +2,7 @@
 
 SPIN (*Surprise-routed Peer Intelligence Network*) is the kind of model this project aims at. Instead of one big model, it has many peers, each with what it has learned, and no one above them. Peers find among themselves which one should act, from nothing but how surprised each one is.
 
-This page shows what exists in the code. It is updated with each step. **Last updated: experiment 41** (`src/texts/peers.rs`, settings in `ASKING`, neighbours in `neighbours`, `hops`, `floods` and `drawn`, scored by their help in `scored`, `fades` and `weak`, lessons from the neighbour asked in `teaches`, `mixes`, `rehearses`, `chooses`, `shared` and `softly`; the chat in `examples/chat`; words found by surprise in `src/texts/words.rs`; bodies that sleep in files in `src/texts/sleeping.rs`; messages and wires in `src/texts/wire.rs`).
+This page shows what exists in the code. It is updated with each step. **Last updated: experiment 42** (`src/texts/peers.rs`, settings in `ASKING`, neighbours in `neighbours`, `hops`, `floods` and `drawn`, scored by their help in `scored`, `fades` and `weak`, lessons from the neighbour asked in `teaches`, `mixes`, `rehearses`, `chooses`, `shared` and `softly`, councils that foresee together in `deliberates`, `voice`, `widely`, `blindly`, `always` and `blank`; the chat in `examples/chat`; words found by surprise in `src/texts/words.rs`; bodies that sleep in files in `src/texts/sleeping.rs`; messages and wires in `src/texts/wire.rs`).
 
 ## What exists: peers that read
 
@@ -31,7 +31,7 @@ flowchart LR
     R == "hand over: the text goes to<br/>the least surprised other peer" ==> A
 ```
 
-Only one peer reads at a time. The other peers keep what they know and spend nothing until they are sent letters. A peer that is sent letters only tastes them: it expects them without learning, so asking does not change it. The newborn on trial is the exception: it learns every letter, at full cost. With the lessons of experiment 41, set apart, the reading peer may learn again from what a peer asked expected; the peer asked still learns nothing.
+Only one peer reads at a time. The other peers keep what they know and spend nothing until they are sent letters. A peer that is sent letters only tastes them: it expects them without learning, so asking does not change it. The newborn on trial is the exception: it learns every letter, at full cost. With the lessons of experiment 41, set apart, the reading peer may learn again from what a peer asked expected; the peer asked still learns nothing. In a council (experiment 42), set apart too, other peers say what they expect of each next letter, reading along from a place they go back to, and learn nothing.
 
 ## What happens at each letter
 
@@ -233,6 +233,29 @@ On the same books in ciphers, at 16 and 32 kinds, with 12 seeds:
 
 Details: [experiment 41](experiments.md#41-do-peers-read-better-when-they-learn-from-the-neighbour-they-asked).
 
+## Peers that foresee the next letters together (experiment 42)
+
+With `deliberates` set, a **council** forms around the reading peer: at a near miss, with the peer asked that did best, for the next `deliberates` letters (4,000 in experiment 42); with `widely`, after every comparison that changes nothing, with every peer asked; with `always`, at every letter, with its neighbours. For each letter, each member says what it expects, and the odds given are a mix of what each said, weighed by its **voice**. Voices start equal; once the letter is known, each is multiplied by the odds its peer gave that letter, and a share of them (`voice`, 0.001) is spread evenly, so that no one is silenced for good. Only the reading peer learns, from the letter itself; the others read along from a place they marked and go back to it before they are asked anything else. So peers decide exactly as alone: only the odds given change. Controls: `blindly` (a peer drawn at random), `blank` (odds that know nothing), `voice` 1 (equal voices).
+
+```mermaid
+flowchart LR
+    L["Next letter"] --> R["Reading peer:<br/>what it expects"]
+    L --> M["Members of the council:<br/>what each expects,<br/>learning nothing"]
+    R -- "× its voice" --> O["Odds given:<br/>the mix, weighed by voices"]
+    M -- "× their voices<br/>(2 messages each per letter)" --> O
+    O --> V["Letter known: each voice ×<br/>the odds its peer gave it,<br/>then a share spread evenly"]
+    V -. "next letter" .-> O
+    R == "only the reading peer learns;<br/>decisions as alone" ==> K["Same hand-overs,<br/>same peers asked and born"]
+```
+
+On the same books in ciphers, at 16 and 32 kinds, with 12 seeds:
+- **Foreseeing together, with voices weighed, helped in every seed pair**: at every letter, with its neighbours, 0.039 bit per letter better than the reading peer alone, on the means, and 0.059 with everyone asked before a birth (0.049 over both, 0.8 % to 2.2 % of the bits), about twice as much at the start of visits; at near misses only, 0.008 better.
+- **The more letters, and peers, read together, the more it helped**, and **voices are needed**: with equal voices, councils at near misses read 0.024 worse than alone. A blank changed nothing, but at this share its voice soon falls to the floor, so this does not show where the gain comes from.
+- **A peer drawn at random helped as much as the peer asked that did best**, within about 0.002 bit.
+- **Cost**: each member is sent each letter and answers, 2 messages per letter; per message added, deliberating at near misses gained about twice as much as deliberating at every letter, with neighbours (about 3 times with everyone asked before a birth). Asking all still read better at 16 and 32 kinds. All of this is off by default.
+
+Details: [experiment 42](experiments.md#42-do-peers-read-better-when-they-expect-the-next-letters-together).
+
 ## Not yet
 
 - Peers on several machines. Experiment 37 ran peers with delays in one program, every message also checked through TCP on one machine; still to do: separate programs, delays that change, lost messages, and the cost of moving body copies.
@@ -240,6 +263,6 @@ Details: [experiment 41](experiments.md#41-do-peers-read-better-when-they-learn-
 - More kinds of text, more peers, and peers that find skills, not only languages. Experiment 39 reached 64 peers in one program. Neighbours scored by how much they helped did not make peers ask fewer (experiment 40); peers that learn when their surprise is a false alarm, and so compare less often, are still to try.
 - Peers that act in a world, not only read.
 - Words that peers share, a stage that reads words and not only letters, and words with a meaning: experiment 38 only found chunks and counted what follows them. Further on, the same mechanism stacked stage over stage: letters into words, words into sentences, sentences into themes.
-- Peers that deliberate together before one acts (experiment 42, next).
+- Peers that learn from what they foresaw together: in experiment 42, a council foresaw better, but no peer learned from it, and no decision changed.
 - The test the project aims at: learn one language and theme, then another, without slowing down and without forgetting the first.
 - Peers that sleep in files on several machines, woken cold, and many of them working together: the 1,000 sleeping peers of experiment 36 were made only to be counted.
