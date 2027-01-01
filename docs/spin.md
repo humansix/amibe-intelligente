@@ -272,7 +272,7 @@ flowchart LR
 On the same books in ciphers, at 16 and 32 kinds, with 24 seeds, councils at every letter with its neighbours:
 - **Learning twice the letters where the council knew better**, the reading peer foresaw 0.038 bit per letter better by itself than when it learns as alone, better in 68 of 96 seed pairs, and the odds given were 0.034 better. Learning twice the letter after instead gained 0.017.
 - **But learning twice the letters that surprised it most did about as well** (0.0315), using nothing the council gave but the moments, and better at 8 kinds. So it is not shown that the council's knowledge is what taught. Whether learning twice its most surprising letters helps a peer reading alone was not tested.
-- **Heeding a share of 0.05 of the council read worse** (+0.011), nearly as much as heeding its own odds (about 0.001 better, in 66 of 96 seed pairs).
+- **Heeding a share of 0.05 of the council read worse** (+0.011), nearly as much as heeding its own odds (perhaps 0.001 better: lower in 66 of 96 seed pairs, under half a standard error on the means).
 - **Cost**: no message more; about one letter in 15 of the half scored is learned twice. Asking all still read better at 16 and 32 kinds.
 
 Details: [experiment 43](experiments.md#43-does-the-reading-peer-read-better-when-it-learns-from-what-its-council-foresaw).
