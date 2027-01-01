@@ -102,6 +102,78 @@ pub trait Reader {
     fn first(&self) -> Option<Box<dyn Reader + Send>> {
         None
     }
+    /// Chunks it keeps as words, the most met first, with the times each was met, if it has a stage of words.
+    fn words(&self) -> Vec<(Vec<u8>, u32)> {
+        Vec::new()
+    }
+    /// Signs after which it cuts words, if it learned them.
+    fn cuts_after(&self) -> Vec<u8> {
+        Vec::new()
+    }
+}
+
+/// A boxed reader reads as the reader inside it.
+impl Reader for Box<dyn Reader + Send> {
+    fn expects(&mut self) -> Odds {
+        (**self).expects()
+    }
+    fn learns(&mut self, letter: u8) {
+        (**self).learns(letter)
+    }
+    fn reads(&mut self, letter: u8) {
+        (**self).reads(letter)
+    }
+    fn learns_towards(&mut self, letter: u8, aim: &Odds) {
+        (**self).learns_towards(letter, aim)
+    }
+    fn rewinds(&mut self) {
+        (**self).rewinds()
+    }
+    fn learns_twice(&mut self, letter: u8) {
+        (**self).learns_twice(letter)
+    }
+    fn marks(&mut self) {
+        (**self).marks()
+    }
+    fn returns(&mut self) {
+        (**self).returns()
+    }
+    fn holds(&self) -> usize {
+        (**self).holds()
+    }
+    fn copy(&self) -> Box<dyn Reader + Send> {
+        (**self).copy()
+    }
+    fn work(&self) -> usize {
+        (**self).work()
+    }
+    fn tastes(&self) -> usize {
+        (**self).tastes()
+    }
+    fn sorted(&self) -> usize {
+        (**self).sorted()
+    }
+    fn messages(&self) -> u64 {
+        (**self).messages()
+    }
+    fn speaking(&self) -> usize {
+        (**self).speaking()
+    }
+    fn sleeps(&mut self) {
+        (**self).sleeps()
+    }
+    fn traffic(&self) -> [u64; 3] {
+        (**self).traffic()
+    }
+    fn first(&self) -> Option<Box<dyn Reader + Send>> {
+        (**self).first()
+    }
+    fn words(&self) -> Vec<(Vec<u8>, u32)> {
+        (**self).words()
+    }
+    fn cuts_after(&self) -> Vec<u8> {
+        (**self).cuts_after()
+    }
 }
 
 /// How the body reads.

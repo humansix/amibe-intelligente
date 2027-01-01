@@ -6,12 +6,15 @@
 //! at every letter (42), the reading peer learning twice the letters where the council knew better (43), or the
 //! letters that surprised it most (44). Starting again reads the books again, and forgets what it learned here.
 //! By default it asks all peers and learns twice the letters that surprised it by 5 bits or more, as experiment 44
-//! found helps a peer alone (with the body reader; `--relearns 0` to learn each letter once).
+//! found helps a peer alone (with the body reader; `--relearns 0` to learn each letter once). By default too, each
+//! peer has a stage of words, cut where its surprise usually rises, and peers are born new, as in experiment 45
+//! (with the body reader; `--words off` for letters alone).
 //!
 //!     python3 examples/reading/texts.py 4791 1874
 //!     cargo run --release --example chat -- [--port 8037] [--texts target/texts] [--books 4791,1874]
 //!                                            [--letters 150000] [--reader body | counts] [--seed 1]
 //!                                            [--peers all | neighbours] [--council] [--dwells 0.2] [--relearns 5]
+//!                                            [--words on | off]
 //!
 //! Then open http://127.0.0.1:8037. It listens on this machine only. What it learns is lost when it stops.
 
@@ -24,6 +27,7 @@ use ludri::texts::peers::{ASKING, Asking, Peers};
 use ludri::texts::reading::{
     ALPHABET, Counts, LETTERS, Odds, READING, Reader, Reads, bits, floored, letters,
 };
+use ludri::texts::words::{Chunking, STACKING, USUALLY, Words};
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 use serde_json::{Value, json};
@@ -132,6 +136,8 @@ struct Setup {
     dwells: f32,
     /// The reading peer learns twice the letters that surprised it by this many bits or more (0: off).
     relearns: f32,
+    /// Each peer has a stage of words, cut where its surprise usually rises, and peers are born new.
+    words: bool,
 }
 
 impl Setup {
@@ -141,6 +147,7 @@ impl Setup {
         Setup {
             neighbours: asked["neighbours"].as_bool().unwrap_or(self.neighbours),
             council: asked["council"].as_bool().unwrap_or(self.council),
+            words: asked["words"].as_bool().unwrap_or(self.words),
             dwells: number("dwells", self.dwells),
             // One way to learn a letter twice at a time: asking to dwell turns relearning off, unless asked too.
             relearns: number(
@@ -168,8 +175,11 @@ impl Setup {
         if self.dwells > 0.0 && self.relearns > 0.0 {
             return Err("one way to learn a letter twice at a time".into());
         }
-        if reader != "body" && (self.council || self.dwells > 0.0 || self.relearns > 0.0) {
-            return Err("councils and learning twice need the body reader".into());
+        if reader != "body" && (self.council || self.dwells > 0.0 || self.relearns > 0.0 || self.words) {
+            return Err("councils, learning twice and words need the body reader".into());
+        }
+        if self.words && self.council {
+            return Err("words and a council, not yet together".into());
         }
         let base = match reader {
             "body" => ASKING,
@@ -184,6 +194,8 @@ impl Setup {
             always: self.council,
             dwells: self.dwells,
             relearns: self.relearns,
+            // Peers born new, so that each keeps its own words.
+            copies: base.copies && !self.words,
             ..base
         })
     }
@@ -193,7 +205,7 @@ impl Setup {
         let bits = |b: f32| (f64::from(b) * 1_000.0).round() / 1_000.0;
         json!({
             "neighbours": self.neighbours, "council": self.council,
-            "dwells": bits(self.dwells), "relearns": bits(self.relearns),
+            "dwells": bits(self.dwells), "relearns": bits(self.relearns), "words": self.words,
         })
     }
 }
@@ -229,6 +241,22 @@ impl Spin {
             "patience": wait, "learned": self.learned, "read": self.read,
             "messages": self.peers.messages(), "holds": self.peers.holds(),
             "knows_nothing": (LETTERS as f32).log2(), "setup": self.setup.json(), "twice": self.peers.dwelt(),
+            "words": self.words(),
+        })
+    }
+
+    /// The words of the reading peer, the most met first, and the signs after which it cuts, if peers have words.
+    fn words(&self) -> Value {
+        if !self.setup.words {
+            return Value::Null;
+        }
+        let reader = self.peers.reader();
+        let words = reader.words();
+        let spelled = |w: &[u8]| -> String { w.iter().map(|&l| letter(l)).collect() };
+        json!({
+            "known": words.len(),
+            "most": words.iter().take(12).map(|(w, _)| spelled(w)).collect::<Vec<_>>(),
+            "after": reader.cuts_after().iter().map(|&l| letter(l).to_string()).collect::<Vec<_>>(),
         })
     }
 
@@ -627,6 +655,14 @@ fn serve(spin: &Mutex<Spin>, from: &Start, mut stream: TcpStream) {
 fn start(from: &Start, setup: Setup) -> Result<Spin, String> {
     let p = setup.asking(&from.kind)?;
     let (reader, name): (Box<dyn Reader + Send>, &'static str) = match from.kind.as_str() {
+        "body" if setup.words => (
+            Box::new(Words::new(
+                STACKING,
+                Reads::new(READING),
+                Chunking::Usual(USUALLY),
+            )),
+            "body",
+        ),
         "body" => (Box::new(Reads::new(READING)), "body"),
         "counts" => (Box::new(Counts::new(5, 0.8, None, None)), "counts"),
         _ => return Err("body or counts".into()),
@@ -675,8 +711,10 @@ fn main() {
         council: false,
         dwells: 0.0,
         relearns: 0.0,
+        words: false,
     };
     let mut relearns = None;
+    let mut words = None;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         let mut value = || args.next().expect("a value after each option");
@@ -696,11 +734,20 @@ fn main() {
             }
             "--council" => setup.council = true,
             "--dwells" => setup.dwells = value().parse().expect("bits"),
+            "--words" => {
+                words = Some(match value().as_str() {
+                    "on" => true,
+                    "off" => false,
+                    _ => panic!("on or off"),
+                })
+            }
             "--relearns" => relearns = Some(value().parse().expect("bits")),
             _ => panic!("unknown option {arg}"),
         }
     }
     setup.relearns = relearning(&from.kind, setup.dwells, relearns);
+    // Words by default with the body reader, when there is no council.
+    setup.words = words.unwrap_or(from.kind == "body" && !setup.council);
     let spin = start(&from, setup).unwrap_or_else(|e| panic!("{e}"));
     let began = Instant::now();
     drop(spin.peers.copy());
@@ -749,6 +796,7 @@ mod tests {
             council: true,
             dwells: 0.0,
             relearns: 5.0,
+            words: false,
         };
         let asked = now.from(&json!({"dwells": 0.2}));
         assert_eq!((asked.dwells, asked.relearns), (0.2, 0.0));
@@ -763,6 +811,7 @@ mod tests {
             council: false,
             dwells: 0.0,
             relearns: 0.0,
+            words: false,
         };
         let mut allowed = 0;
         for neighbours in [false, true] {
@@ -774,6 +823,7 @@ mod tests {
                             council,
                             dwells,
                             relearns,
+                            words: false,
                         };
                         let fits = (!council || neighbours)
                             && (dwells == 0.0 || council)
@@ -795,6 +845,7 @@ mod tests {
         assert!(
             Setup {
                 relearns: 6.4,
+                words: false,
                 ..off
             }
             .asking("counts")
@@ -804,6 +855,7 @@ mod tests {
         assert!(
             Setup {
                 relearns: -1.0,
+                words: false,
                 ..off
             }
             .asking("body")
@@ -815,6 +867,7 @@ mod tests {
             council: true,
             dwells: 0.2,
             relearns: 0.0,
+            words: false,
         };
         assert_eq!(on.from(&json!({})), on);
         assert_eq!(
@@ -891,6 +944,7 @@ mod tests {
                 council: false,
                 dwells: 0.0,
                 relearns: 0.0,
+                words: false,
             },
             learned: 0,
             read: 0,

@@ -819,6 +819,11 @@ impl Peers {
         neighbours
     }
 
+    /// The reader of the reading peer.
+    pub fn reader(&self) -> &(dyn Reader + Send) {
+        &*self.peers[self.now].reader
+    }
+
     /// Peers there are, and the one that reads.
     pub fn peers(&self) -> (usize, usize) {
         (self.peers.len(), self.now)

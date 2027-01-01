@@ -105,6 +105,12 @@ Speaking teaches it nothing. What it learns here is lost when the server stops, 
           per letter better, one asking all 0.0755, for no message more (the letter after each did as well; every letter twice did better,
           learning 4.3 times as many letters twice). Experiment 43: within a council, learning twice where the council knew better gave 0.038.</p>
       </div>
+      <div class="way">
+        <span class="k">WORDS · EXP. 45</span>
+        <label><input type="checkbox" id="words">a stage of words over the peers, cut after the signs after which their surprise usually rises</label>
+        <p id="wordsnote">It learns by itself after which signs to cut (the space, in practice), counts what follows each word it knows,
+          after the word before, and corrects the peers' odds with it. What it says then holds more real words.</p>
+      </div>
     </div>
     <div class="row">
       <button id="setup">Start again with these ways</button>
@@ -168,6 +174,7 @@ function ways(s) {
   if (s.council) w.push("council");
   if (s.dwells > 0) w.push("twice where the council knew " + s.dwells + " bit better");
   if (s.relearns > 0) w.push("twice when surprised by " + s.relearns + " bits");
+  if (s.words) w.push("a stage of words");
   return w.join(", ");
 }
 
@@ -185,6 +192,10 @@ function state(s) {
     ["reader, books", s.reader + ", " + (s.books.join(", ") || "none")],
     ["ways", ways(s.setup)],
   ];
+  if (s.words) cells.push(
+    ["words known", s.words.known.toLocaleString("en")],
+    ["cuts after", s.words.after.length ? s.words.after.map(c => c === " " ? "space" : c).join(" ") : "not yet"],
+    ["words met most", s.words.most.map(w => w.trim()).filter(w => w).slice(0, 8).join(" · ") || "none yet"]);
   $("state").innerHTML = cells.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("");
   $("legend").innerHTML = `<span>surprise 0<span class="heat"></span>${KNOWS_NOTHING.toFixed(2)} bits (knows nothing)</span>` +
     Array.from({length: Math.min(s.peers, 4)}, (_, i) => `<span><i style="background:var(--p${i})"></i>peer ${i}${s.peers > 4 && i === 3 ? " (colours repeat)" : ""}</span>`).join("");
@@ -194,6 +205,7 @@ function state(s) {
 function shown(w) {
   $(w.neighbours ? "neighbours" : "all").checked = true;
   $("council").checked = w.council;
+  $("words").checked = w.words;
   $(w.dwells > 0 ? "dwell" : w.relearns > 0 ? "relearn" : "never").checked = true;
   if (w.dwells > 0) $("dwells").value = w.dwells;
   if (w.relearns > 0) $("relearns").value = w.relearns;
@@ -260,7 +272,7 @@ async function post(path, body) {
 $("setup").onclick = async () => {
   const twice = document.querySelector("input[name=twice]:checked").value;
   const asked = {
-    neighbours: $("neighbours").checked, council: $("council").checked,
+    neighbours: $("neighbours").checked, council: $("council").checked, words: $("words").checked,
     dwells: twice === "dwells" ? (+$("dwells").value || 0.2) : 0, relearns: twice === "relearns" ? (+$("relearns").value || 5) : 0,
   };
   $("setup").disabled = true; busy(true, "reading its books again");

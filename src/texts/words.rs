@@ -113,7 +113,16 @@ pub enum Chunking {
     Told(Vec<bool>),
     /// No chunks: the counts of the last letters, up to this many, over the odds of the reader of letters. A control.
     Sliding(usize),
+    /// After the signs after which the surprise of the reader of letters is usually higher, by more than this many
+    /// bits, than after all letters: learned as it reads, from its own surprise. A cut after a sign is known as soon
+    /// as the sign is read, so that the next letter is expected as the first of a chunk.
+    Usual(f32),
+    /// After these signs, told: a control, known as soon as the sign is read, as the usual ones.
+    After(Vec<u8>),
 }
+
+/// Times a sign is met before the surprise after it can cut.
+const MET: u32 = 50;
 
 /// How a reader of words reads.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -124,6 +133,9 @@ pub struct Wording {
     pub longest: usize,
     /// What is taken from each count, to leave room for what was never seen, as for counts.
     pub discount: f32,
+    /// What follows is also counted after the cell before: the chunk before is known, not only the letters of the
+    /// chunk begun.
+    pub before: bool,
 }
 
 /// Chosen on practice books.
@@ -131,7 +143,20 @@ pub const WORDING: Wording = Wording {
     born: 2,
     longest: 16,
     discount: 0.8,
+    before: true,
 };
+
+/// Chosen on practice books in experiment 45, for texts with spaces read by SPIN's peers.
+pub const STACKING: Wording = Wording {
+    born: 2,
+    longest: 16,
+    discount: 0.6,
+    before: true,
+};
+
+/// Bits by which the surprise after a sign must usually pass the surprise after all letters for the sign to cut,
+/// chosen with [`STACKING`].
+pub const USUALLY: f32 = 1.0;
 
 /// The end of a chunk, after the letters.
 const END: usize = LETTERS;
@@ -151,9 +176,9 @@ fn code(letters: &[u8]) -> Code {
 /// letters, and keeps a cell for each chunk met often enough. It counts what came after the letters of the chunk
 /// begun so far, alone and after the cell before. Its odds are those of the reader of letters, corrected by these
 /// counts.
-pub struct Words {
+pub struct Words<L = Box<dyn Reader + Send>> {
     p: Wording,
-    letters: Box<dyn Reader + Send>,
+    letters: L,
     chunking: Chunking,
     /// State of the draws of random chunks.
     draws: u64,
@@ -166,6 +191,12 @@ pub struct Words {
     signal: f32,
     pending: Option<f32>,
     odds: Option<Odds>,
+    /// The next letter is learned twice by the reader of letters.
+    twice: bool,
+    /// The letter before, and the bits of surprise after each sign, summed, with the times, and after all signs.
+    previous: Option<u8>,
+    usual: [(f64, u32); LETTERS],
+    overall: (f64, u64),
     /// What came after each context, a cell (or 0) and letters: `[next letter or end]`.
     seen: HashMap<(Code, Code), [u32; SYMBOLS]>,
     /// Times each chunk was met, and how it is spelled.
@@ -175,8 +206,8 @@ pub struct Words {
     log: Option<Vec<usize>>,
 }
 
-impl Words {
-    pub fn new(p: Wording, letters: Box<dyn Reader + Send>, chunking: Chunking) -> Self {
+impl<L: Reader> Words<L> {
+    pub fn new(p: Wording, letters: L, chunking: Chunking) -> Self {
         assert!(p.longest <= 21);
         let seed = match chunking {
             Chunking::Random(_, seed) => seed,
@@ -193,6 +224,10 @@ impl Words {
             signal: 0.0,
             pending: None,
             odds: None,
+            twice: false,
+            previous: None,
+            usual: [(0.0, 0); LETTERS],
+            overall: (0.0, 0),
             seen: HashMap::new(),
             met: HashMap::new(),
             chunked: 0,
@@ -204,6 +239,11 @@ impl Words {
     pub fn logged(mut self) -> Self {
         self.log = Some(Vec::new());
         self
+    }
+
+    /// The reader of letters under it.
+    pub fn letters(&self) -> &L {
+        &self.letters
     }
 
     /// Chunks that ended, since it began.
@@ -226,6 +266,25 @@ impl Words {
             .collect();
         cells.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
         cells
+    }
+
+    /// Signs after which it cuts, learned from its surprise, with `Usual`.
+    pub fn usual(&self) -> Vec<u8> {
+        (0..LETTERS as u8).filter(|&l| self.cuts_after(l)).collect()
+    }
+
+    fn cuts_after(&self, letter: u8) -> bool {
+        match &self.chunking {
+            Chunking::Usual(rise) => {
+                let (sum, times) = self.usual[letter as usize];
+                times >= MET
+                    && self.overall.1 > 0
+                    && sum / f64::from(times)
+                        > self.overall.0 / self.overall.1 as f64 + f64::from(*rise)
+            }
+            Chunking::After(signs) => signs.contains(&letter),
+            _ => false,
+        }
     }
 
     /// The cell of this chunk, or 0 if it is not one.
@@ -263,7 +322,10 @@ impl Words {
         if begun.len() > self.p.longest {
             return std::array::from_fn(|i| base[i]);
         }
-        let (cell, letters) = (self.cell(before), code(begun));
+        let (cell, letters) = (
+            if self.p.before { self.cell(before) } else { 0 },
+            code(begun),
+        );
         let next = if cell == 0 {
             self.mixed(&[(0, letters)], base)
         } else {
@@ -272,7 +334,7 @@ impl Words {
         let mut odds: Odds = std::array::from_fn(|i| next[i]);
         if next[END] > 0.0 {
             // The chunk may end here: then comes the first letter of the next, after this one.
-            let cell = self.cell(begun);
+            let cell = if self.p.before { self.cell(begun) } else { 0 };
             let first = if cell == 0 {
                 self.mixed(&[(0, 0)], base)
             } else {
@@ -297,7 +359,11 @@ impl Words {
         if let Some(log) = &mut self.log {
             log.push(begun);
         }
-        let cell = self.cell(&self.text[..self.start]);
+        let cell = if self.p.before {
+            self.cell(&self.text[..self.start])
+        } else {
+            0
+        };
         let chunk = self.text[self.start..to].to_vec();
         if learns && chunk.len() <= self.p.longest {
             for k in 0..=chunk.len() {
@@ -315,6 +381,15 @@ impl Words {
         self.start = to - self.start;
     }
 
+    /// The reader of letters learns the letter, twice if asked, or only reads it.
+    fn passes(&mut self, letter: u8, learns: bool) {
+        match (learns, std::mem::take(&mut self.twice)) {
+            (true, true) => self.letters.learns_twice(letter),
+            (true, false) => self.letters.learns(letter),
+            _ => self.letters.reads(letter),
+        }
+    }
+
     fn moves_on(&mut self, letter: u8, learns: bool) {
         let odds = self.odds.take().unwrap_or_else(|| self.letters.expects());
         if let Chunking::Sliding(most) = self.chunking {
@@ -323,10 +398,8 @@ impl Words {
                     let context = (0, code(&self.text[self.text.len() - length..]));
                     self.seen.entry(context).or_insert([0; SYMBOLS])[letter as usize] += 1;
                 }
-                self.letters.learns(letter);
-            } else {
-                self.letters.reads(letter);
             }
+            self.passes(letter, learns);
             self.text.push(letter);
             if self.text.len() > most {
                 self.text.remove(0);
@@ -338,15 +411,12 @@ impl Words {
             Chunking::Signal(Cutting {
                 signal: Signal::Surprise,
                 ..
-            }) => bits(&odds, letter),
+            })
+            | Chunking::Usual(_) => bits(&odds, letter),
             Chunking::Signal(_) => unsure(&odds),
             _ => 0.0,
         };
-        if learns {
-            self.letters.learns(letter);
-        } else {
-            self.letters.reads(letter);
-        }
+        self.passes(letter, learns);
         self.text.push(letter);
         self.read += 1;
         let last = self.text.len() - 1;
@@ -375,12 +445,25 @@ impl Words {
                     self.ends(last, learns);
                 }
             }
+            Chunking::Usual(_) | Chunking::After(_) => {
+                if learns && let Some(before) = self.previous {
+                    let usual = &mut self.usual[before as usize];
+                    usual.0 += f64::from(now);
+                    usual.1 += 1;
+                    self.overall.0 += f64::from(now);
+                    self.overall.1 += 1;
+                }
+                self.previous = Some(letter);
+                if self.cuts_after(letter) {
+                    self.ends(last + 1, learns);
+                }
+            }
             Chunking::Sliding(_) => unreachable!(),
         }
     }
 }
 
-impl Reader for Words {
+impl<L: Reader + Send + 'static> Reader for Words<L> {
     fn expects(&mut self) -> Odds {
         let letters = self.letters.expects();
         self.odds = Some(letters);
@@ -424,6 +507,12 @@ impl Reader for Words {
         self.moves_on(letter, false);
     }
 
+    /// The reader of letters learns it twice, if it can; the stage counts it once, as it counts chunks.
+    fn learns_twice(&mut self, letter: u8) {
+        self.twice = true;
+        self.moves_on(letter, true);
+    }
+
     fn holds(&self) -> usize {
         let met: usize = self
             .met
@@ -435,7 +524,7 @@ impl Reader for Words {
     }
 
     fn copy(&self) -> Box<dyn Reader + Send> {
-        Box::new(Words {
+        Box::new(Words::<Box<dyn Reader + Send>> {
             p: self.p,
             letters: self.letters.copy(),
             chunking: self.chunking.clone(),
@@ -446,11 +535,39 @@ impl Reader for Words {
             signal: self.signal,
             pending: self.pending,
             odds: self.odds,
+            twice: false,
+            previous: self.previous,
+            usual: self.usual,
+            overall: self.overall,
             seen: self.seen.clone(),
             met: self.met.clone(),
             chunked: self.chunked,
             log: self.log.clone(),
         })
+    }
+
+    fn messages(&self) -> u64 {
+        self.letters.messages()
+    }
+
+    fn speaking(&self) -> usize {
+        self.letters.speaking()
+    }
+
+    fn sorted(&self) -> usize {
+        self.letters.sorted()
+    }
+
+    fn traffic(&self) -> [u64; 3] {
+        self.letters.traffic()
+    }
+
+    fn words(&self) -> Vec<(Vec<u8>, u32)> {
+        self.cells()
+    }
+
+    fn cuts_after(&self) -> Vec<u8> {
+        self.usual()
     }
 
     fn work(&self) -> usize {
@@ -534,7 +651,7 @@ mod tests {
         let cut = cuts(p, &signal);
         let mut words = Words::new(
             WORDING,
-            Box::new(Counts::new(3, 0.8, None, None)),
+            Counts::new(3, 0.8, None, None),
             Chunking::Signal(p),
         )
         .logged();
@@ -571,7 +688,7 @@ mod tests {
         let (heard, _) = spoken(&sample());
         let mut over = Words::new(
             WORDING,
-            Box::new(Counts::new(0, 0.8, None, None)),
+            Counts::new(0, 0.8, None, None),
             Chunking::Sliding(4),
         );
         let mut alone = Counts::new(0, 0.8, None, None);
@@ -593,7 +710,7 @@ mod tests {
         let (heard, starts) = spoken(&letters(&"le chat dort. un chien court. ".repeat(60)));
         let mut words = Words::new(
             WORDING,
-            Box::new(Counts::new(2, 0.8, None, None)),
+            Counts::new(2, 0.8, None, None),
             Chunking::Told(starts),
         );
         let mut alone = Counts::new(2, 0.8, None, None);
@@ -623,7 +740,7 @@ mod tests {
         };
         let mut words = Words::new(
             WORDING,
-            Box::new(Reads::new(super::super::reading::READING)),
+            Reads::new(super::super::reading::READING),
             Chunking::Signal(p),
         );
         for &l in &heard[..1500] {
@@ -647,7 +764,7 @@ mod tests {
         let (heard, _) = spoken(&sample());
         let mut words = Words::new(
             WORDING,
-            Box::new(Counts::new(1, 0.8, None, None)),
+            Counts::new(1, 0.8, None, None),
             Chunking::Random(0.2, 3),
         );
         for &l in &heard {
