@@ -366,17 +366,29 @@ impl Spin {
             copy,
             rng: StdRng::seed_from_u64(seed),
             turn: self.setup.dialogues,
+            ended: false,
         }
     }
 
     /// A message heard: in dialogues, a turn, after the mark.
     fn hear(&mut self, text: &str, learn: bool) -> Value {
         if self.setup.dialogues {
-            let text = clean(text);
+            // "qq" written for "quelques" is not heard as a mark.
+            let text: Vec<String> = clean(text)
+                .split(' ')
+                .map(|w| {
+                    if w == TURN.trim() {
+                        "quelques".to_string()
+                    } else {
+                        w.to_string()
+                    }
+                })
+                .collect();
+            let text = text.join(" ");
             if text.trim().is_empty() {
                 return self.read("", learn);
             }
-            self.read(&format!("{TURN}{}", text.trim()), learn)
+            self.read(&format!(" {TURN}{}", text.trim()), learn)
         } else {
             self.read(text, learn)
         }
@@ -388,6 +400,8 @@ struct Voice {
     rng: StdRng,
     /// It speaks a turn: it stops when it says the mark, which is not said.
     turn: bool,
+    /// Its last turn ended by saying the mark.
+    ended: bool,
 }
 
 /// Letters drawn from its own odds, on a copy that reads them without learning, then is dropped: speaking teaches
@@ -399,8 +413,10 @@ fn speak(
     mut each: impl FnMut(char, f32, usize) -> bool,
 ) -> String {
     let mut said = String::new();
-    let mark: Vec<char> = TURN.chars().collect();
-    // In a turn, the last letters wait until it is known whether they are the mark.
+    voice.ended = false;
+    // The mark without its space: "qq".
+    let mark: Vec<char> = TURN.trim().chars().collect();
+    // In a turn, the last letters wait until it is known whether they are the mark, with the space before it.
     let mut waiting: std::collections::VecDeque<(char, f32, usize)> =
         std::collections::VecDeque::new();
     for _ in 0..count.min(SAYS) {
@@ -420,21 +436,49 @@ fn speak(
             continue;
         }
         waiting.push_back((letter(l), bits(&odds, l), reading));
-        let before = said.chars().last();
         let tail: Vec<char> = waiting.iter().map(|w| w.0).collect();
-        if tail.ends_with(&mark) && (tail.len() > mark.len() || before.is_none_or(|c| c == ' ')) {
-            // The mark: its turn ends.
-            for _ in 0..mark.len() {
-                waiting.pop_back();
+        // The mark, as a word of its own followed by a space: its turn ends.
+        if tail.len() > mark.len() && tail.ends_with(&[mark.as_slice(), &[' ']].concat()) {
+            let at = tail.len() - mark.len() - 1;
+            let alone = if at == 0 {
+                said.chars().last().is_none_or(|c| c == ' ')
+            } else {
+                tail[at - 1] == ' '
+            };
+            if alone {
+                waiting.truncate(at);
+                // Nor the space before it.
+                while waiting.back().is_some_and(|w| w.0 == ' ') {
+                    waiting.pop_back();
+                }
+                voice.ended = true;
+                break;
             }
-            break;
         }
-        while waiting.len() > mark.len() {
+        while waiting.len() > mark.len() + 2 {
             let (c, b, r) = waiting.pop_front().expect("a letter");
             if !each(c, b, r) {
                 return said;
             }
             said.push(c);
+        }
+    }
+    if !voice.ended {
+        // Cut before the end: what may begin the mark is not said.
+        let tail: Vec<char> = waiting.iter().map(|w| w.0).collect();
+        let start = (0..tail.len()).find(|&k| {
+            let rest = &tail[k..];
+            let word = rest
+                .iter()
+                .position(|&c| c == ' ')
+                .map_or(rest, |n| &rest[..n]);
+            (k == 0 || tail[k - 1] == ' ')
+                && !word.is_empty()
+                && mark.starts_with(word)
+                && word.len() == rest.len()
+        });
+        if let Some(k) = start {
+            waiting.truncate(k);
         }
     }
     for (c, b, r) in waiting {
@@ -614,6 +658,8 @@ fn completion(spin: &Mutex<Spin>, stream: &mut TcpStream, asked: &Value) {
     if !streamed {
         let said = speak(&mut voice, count, warmth, |_, _, _| true);
         let n = said.chars().count();
+        // A turn that ended by saying the mark stopped, as a model stops; otherwise it was cut at its length.
+        let finish = if voice.ended { "stop" } else { finish };
         return send(
             stream,
             &json!({
@@ -661,6 +707,7 @@ fn completion(spin: &Mutex<Spin>, stream: &mut TcpStream, asked: &Value) {
     if gone {
         return;
     }
+    let finish = if voice.ended { "stop" } else { finish };
     let _ = stream.write_all(chunk(json!({}), json!(finish), None).as_bytes());
     if usage {
         let n = said.chars().count() as u64;
@@ -1249,9 +1296,28 @@ mod tests {
         }
         // Most answers end as turns do, before 200 letters.
         assert!(ended >= 15, "{ended}");
-        // A message is heard as a turn.
+        // A message is heard as a turn; "qq" for "quelques" is not a mark.
         let heard = a.hear("Bonjour !", true);
         assert!(heard["count"].as_u64().unwrap_or(0) >= 10);
+        let heard = a.hear("J'ai qq questions.", true);
+        assert_eq!(
+            heard["count"].as_u64(),
+            Some(" qq j'ai quelques questions.".chars().count() as u64)
+        );
+        // A turn that ends by the mark says so, and keeps no space at its end.
+        let mut voice = a.voice(Some(3));
+        let said = speak(&mut voice, 200, 1.0, |_, _, _| true);
+        if voice.ended {
+            assert!(!said.ends_with(' '), "{said:?}");
+        }
+        // Cut at its length, it never ends with the start of the mark.
+        for seed in 0..50 {
+            let said = speak(&mut a.voice(Some(seed)), 12, 1.0, |_, _, _| true);
+            assert!(
+                !said.ends_with(" q") && !said.ends_with(" qq") && said != "q" && said != "qq",
+                "{said:?}"
+            );
+        }
     }
 
     #[test]
