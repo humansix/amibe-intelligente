@@ -737,9 +737,6 @@ fn main() {
     }
     let mut summary = Vec::new();
     for (k, row) in rows.iter().enumerate() {
-        let col = |kind: &str, key: &str| -> Vec<f64> {
-            results.iter().map(|rs| f(&rs[k], kind, key)).collect()
-        };
         let bits: Vec<f64> = results
             .iter()
             .map(|rs| rs[k]["bits"].as_f64().unwrap_or(0.0))
