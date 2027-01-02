@@ -122,7 +122,9 @@ Speaking teaches it nothing. What it learns here is lost when the server stops, 
       <div class="way">
         <span class="k">DIALOGUES · EXP. 48</span>
         <label><input type="checkbox" id="dialogues">read French plays whose turns are marked, hear each message as a turn, answer with a turn</label>
-        <p>It reads L'Avare and Don Juan, each turn begun by a mark in place of the name of who speaks. Your message is heard as a turn;
+        <label id="attendsl"><input type="checkbox" id="attends">attend to your line: its words lead to the words that usually answer them, and may be said again (exp. 49)</label>
+        <p>Experiment 49: with attention, the true answer was easier to foresee, and more after its own line than after another, through copying its words; what SPIN says does not answer yet.</p>
+        <p>It reads L'Avare and Don Juan, and Claire's interviews and classical theatre when they are cleaned, each turn begun by a mark in place of the name of who speaks. Your message is heard as a turn;
           it answers after the mark, and stops when it says the mark again, as a turn ends. Experiment 48 tests whether it takes turns,
           and whether its answers depend on the line: it took turns (76 % of its answers ended by the mark, 61 % of those after a full stop, against 10 % with marks at random places), but its answers did not depend on the line.</p>
       </div>
@@ -191,7 +193,7 @@ function ways(s) {
   if (s.relearns > 0) w.push("twice when surprised by " + s.relearns + " bits");
   if (s.words) w.push(s.before === 3 ? "words, the three before" : "words, the one before");
   if (s.phrases) w.push("phrases");
-  if (s.dialogues) w.push("dialogues");
+  if (s.dialogues) w.push(s.attends && s.words ? "dialogues, attending" : "dialogues");
   return w.join(", ");
 }
 
@@ -212,6 +214,7 @@ function state(s) {
   if (s.words) cells.push(
     ["words known", s.words.known.toLocaleString("en")],
     ["cuts after", s.words.after.length ? s.words.after.map(c => c === " " ? "space" : c).join(" ") : "not yet"],
+    ...(s.setup.dialogues && s.setup.attends ? [["attends to", s.words.attended.length ? s.words.attended.join(" ") : "no line yet"]] : []),
     ...(s.setup.phrases ? [["phrases end after", s.words.phrases.length ? s.words.phrases.map(c => c === " " ? "space" : c).join(" ") : "not yet"]] : []),
     ["words met most", s.words.most.map(w => w.trim()).filter(w => w).slice(0, 8).join(" · ") || "none yet"]);
   $("state").innerHTML = cells.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("");
@@ -227,6 +230,7 @@ function shown(w) {
   $(w.before === 3 ? "before3" : "before1").checked = true;
   $("phrases").checked = w.phrases;
   $("dialogues").checked = w.dialogues;
+  $("attends").checked = w.attends;
   $(w.dwells > 0 ? "dwell" : w.relearns > 0 ? "relearn" : "never").checked = true;
   if (w.dwells > 0) $("dwells").value = w.dwells;
   if (w.relearns > 0) $("relearns").value = w.relearns;
@@ -248,10 +252,14 @@ function allowed() {
   $("words").disabled = council;
   $("wordsl").classList.toggle("off", council);
   if (!$("words").checked) $("phrases").checked = false;
+  // Attention needs dialogues and words.
+  const attends = $("dialogues").checked && $("words").checked;
+  $("attends").disabled = !attends;
+  $("attendsl").classList.toggle("off", !attends);
   $("phrases").disabled = !$("words").checked;
   $("phrasesl").classList.toggle("off", !$("words").checked);
 }
-for (const id of ["all", "neighbours", "council", "words"]) $(id).onchange = allowed;
+for (const id of ["all", "neighbours", "council", "words", "dialogues"]) $(id).onchange = allowed;
 
 function esc(c) { return c === " " ? "&nbsp;" : c.replace("&", "&amp;").replace("<", "&lt;"); }
 
@@ -300,7 +308,7 @@ async function post(path, body) {
 $("setup").onclick = async () => {
   const twice = document.querySelector("input[name=twice]:checked").value;
   const asked = {
-    neighbours: $("neighbours").checked, council: $("council").checked, words: $("words").checked, before: +document.querySelector("input[name=before]:checked").value, phrases: $("phrases").checked, dialogues: $("dialogues").checked,
+    neighbours: $("neighbours").checked, council: $("council").checked, words: $("words").checked, before: +document.querySelector("input[name=before]:checked").value, phrases: $("phrases").checked, dialogues: $("dialogues").checked, attends: $("attends").checked,
     dwells: twice === "dwells" ? (+$("dwells").value || 0.2) : 0, relearns: twice === "relearns" ? (+$("relearns").value || 5) : 0,
   };
   $("setup").disabled = true; busy(true, "reading its books again");

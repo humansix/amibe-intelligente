@@ -1846,6 +1846,11 @@ impl Reader for Peers {
         let (notes, bytes, moved) = Peers::traffic(self);
         [notes, bytes, moved]
     }
+
+    /// The words the reading peer attends to.
+    fn attended(&self) -> Vec<(Vec<u8>, f32)> {
+        self.peers[self.now].reader.attended()
+    }
 }
 
 #[cfg(test)]

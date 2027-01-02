@@ -5,6 +5,7 @@
 
 use std::collections::HashMap;
 
+use super::attention::{Attending, Attention};
 use super::reading::{LETTERS, Odds, Reader, bits, floored, letters};
 
 /// Letters of a text without its spaces and signs, and whether each began a word.
@@ -294,6 +295,10 @@ pub struct Words<L = Box<dyn Reader + Send>> {
     /// Chunks that ended, and where they began, if it keeps them.
     chunked: u64,
     log: Option<Vec<usize>>,
+    /// Attention to the line before the turn begun (experiment 49), and the bits of the letters of the chunk begun,
+    /// for the reader of letters.
+    attention: Option<Attention>,
+    word_bits: f32,
 }
 
 impl<L: Reader> Words<L> {
@@ -340,7 +345,27 @@ impl<L: Reader> Words<L> {
             met: HashMap::new(),
             chunked: 0,
             log: None,
+            attention: None,
+            word_bits: 0.0,
         }
+    }
+
+    /// The same, attending to the line before each turn, turns beginning with this mark, cut as a chunk.
+    pub fn attending(mut self, p: Attending, mark: &[u8]) -> Self {
+        assert!(
+            matches!(self.chunking, Chunking::Usual(_) | Chunking::After(_)),
+            "attention with chunks cut after signs"
+        );
+        self.attention = Some(Attention::new(p, code(mark), mark));
+        self
+    }
+
+    /// The words of the line it attends to, with their weights.
+    pub fn notebook(&self) -> Vec<(Vec<u8>, f32)> {
+        self.attention
+            .as_ref()
+            .map(Attention::notebook)
+            .unwrap_or_default()
     }
 
     /// The same, gathering its chunks into phrases this way.
@@ -721,6 +746,18 @@ impl<L: Reader> Words<L> {
             self.at_start = ends;
         }
         self.begun_help = 0.0;
+        if self.attention.is_some() {
+            let id = if chunk.len() <= self.p.longest {
+                code(&chunk)
+            } else {
+                0
+            };
+            let cell = self.is_cell(id);
+            let bits = std::mem::take(&mut self.word_bits);
+            if let Some(attention) = &mut self.attention {
+                attention.ended(id, &chunk, bits, cell, learns);
+            }
+        }
         // Only the chunk that ended is kept, before the one begun.
         self.text.drain(..self.start);
         self.start = to - self.start;
@@ -761,6 +798,9 @@ impl<L: Reader> Words<L> {
             Chunking::Signal(_) => unsure(&odds),
             _ => 0.0,
         };
+        if self.attention.is_some() {
+            self.word_bits += bits(&odds, letter);
+        }
         if let Some((with, alone)) = self.helped.take()
             && learns
         {
@@ -847,6 +887,10 @@ impl<L: Reader + Send + 'static> Reader for Words<L> {
         };
         let all: f32 = odds.iter().sum();
         let odds = odds.map(|odds| odds / all);
+        let odds = match &self.attention {
+            Some(attention) => attention.moves(odds, &self.text[self.start..]),
+            None => odds,
+        };
         if matches!(self.phrasing, Phrasing::Usual(_) | Phrasing::Signs(_))
             && !matches!(self.chunking, Chunking::Sliding(_))
         {
@@ -891,6 +935,7 @@ impl<L: Reader + Send + 'static> Reader for Words<L> {
             + met
             + self.following.len() * 7
             + self.past.len() * 4
+            + self.attention.as_ref().map_or(0, Attention::holds)
     }
 
     fn copy(&self) -> Box<dyn Reader + Send> {
@@ -927,6 +972,8 @@ impl<L: Reader + Send + 'static> Reader for Words<L> {
             met: self.met.clone(),
             chunked: self.chunked,
             log: self.log.clone(),
+            attention: self.attention.clone(),
+            word_bits: self.word_bits,
         })
     }
 
@@ -956,6 +1003,10 @@ impl<L: Reader + Send + 'static> Reader for Words<L> {
 
     fn ends_phrases(&self) -> Vec<Vec<u8>> {
         self.phrase_ends()
+    }
+
+    fn attended(&self) -> Vec<(Vec<u8>, f32)> {
+        self.notebook()
     }
 
     fn phrase_counts(&self) -> Vec<(u64, u64)> {
