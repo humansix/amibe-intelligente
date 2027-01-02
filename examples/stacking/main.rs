@@ -369,7 +369,18 @@ fn run(row: &Row, p: Wording, text: &[u8], known: &Known, seed: u64) -> Value {
                 said["by sign"] = json!(matches!(row.phrases, Phrases::Signs(_)));
                 said["with a full stop"] =
                     json!(ends.iter().filter(|w| w.contains(&FULL_STOP)).count());
-                said["most"] = json!(ends.iter().take(8).map(|w| spelled(w)).collect::<Vec<_>>());
+                // All the last signs of phrase ends; the eight words met most for phrase ends by word.
+                let shown = if matches!(row.phrases, Phrases::Signs(_)) {
+                    ends.len()
+                } else {
+                    8
+                };
+                said["most"] = json!(
+                    ends.iter()
+                        .take(shown)
+                        .map(|w| spelled(w))
+                        .collect::<Vec<_>>()
+                );
                 // Phrases that ended after a word whose last sign is a full stop, against all phrase ends and all
                 // such words, as the reading peer learned.
                 let counts = r.reader().phrase_counts();
