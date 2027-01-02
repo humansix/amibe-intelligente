@@ -6134,11 +6134,56 @@ It does not try to give lines a meaning, nor to tell who speaks.
 
 Prediction 5 is nearly a check: on the rehearsal the differences were a quarter of the bounds or less. Prediction 1 is the tightest: the rehearsal gave 0.020, and 10 courses better. Not predicted, but reported: each course; the surprise of the mark after a line; answer lengths; births; turns marked, each a phrase with its start known; samples of lines and answers.
 
+### Results
+
+**The run.** The 8 official plays, 32 courses of 2 plays, 4 rows each, read in 91 s on 18 cores, 12 runs at a time, holding at most 5.7 GB (`/usr/bin/time -l`; `target/dialogues.html`). The first line printed was "experiment 48: 32 courses of 2 plays, 45000 letters each, the last 22500 of each scored; the first 20 letters of each turn measured apart; 40 lines of the last play answered, 200 letters at most"
+
+**The checks held:** 128 lines, 4 rows for each of the 32 courses; 40 lines answered in each.
+
+**On the official plays**, mean over the 32 courses, as printed on the summary lines:
+
+| Row | Bits, letters not marks | against | Turn starts | against | Ended by the mark | after a full stop | Answer length (true 109) | One peer at the end |
+|---|---|---|---|---|---|---|---|---|
+| turns unmarked | 2.254 | −0.007 (28 of 32 better) | 2.144 | +0.026 (2 of 32 better) | 0 % | — | 200 | 11 of 32 |
+| turns marked | 2.261 | | 2.118 | | 76 % | 61 % | 104 | 11 of 32 |
+| marks at random places | 2.285 | +0.023 (3 of 32) | 2.166 | +0.048 (2 of 32) | 80 % | 10 % | 97 | 12 of 32 |
+| turns marked, each a phrase with its start known | 2.261 | −0.001 (25 of 32) | 2.115 | −0.003 (26 of 32) | 75 % | 61 % | 105 | 11 of 32 |
+
+**Predictions: all 5 held.**
+
+| # | Prediction | Official | Held |
+|---|---|---|---|
+| 1 | Turn starts: unmarked at least 0.01 worse than marked, better in at most 14 of 32 | +0.0264, better in 2 of 32 | yes |
+| 2 | Letters that are not marks: unmarked at least 0.002 better, better in at least 20 of 32 | −0.0074, 28 of 32 | yes |
+| 3 | Marks at random places: at least 0.02 worse at turn starts, and not better on letters that are not marks | +0.0481 and +0.0234 | yes |
+| 4 | Marked: at least 60 % of answers end by the mark, at least 50 % of those after a full stop; random: at most 25 % after a full stop | 76 %, 61 %; 10 % | yes |
+| 5 | Marked: the true answer's bits after its own line within 0.02 of after another; word shares within 0.03 | −0.0009; +0.0008 | yes |
+
+**How much chance moves these numbers**, from the differences course by course on the official plays (one standard error, over 32 courses; a rough guide): unmarked against marked by about 0.0027 bit per letter, and 0.0051 at turn starts; marks at random places by 0.0035 and 0.0053; the true answer after its own line against another by 0.0017, and the word shares by 0.0031.
+
+**What it shows:**
+- **SPIN learned to take turns.** Reading plays whose turns begin with a mark, then given a line it had not read and the mark of its answer, it ended 76 % of its answers by saying the mark (50 % in the worst course), 61 % of those after a full stop (36 % in the worst), as turns end; with marks at random places, which end as often, 10 % after a full stop. Its answers were about as long as true ones, 104 letters against 109.
+- **Marks helped at the start of turns, and cost on the other letters.** The first 20 letters of turns were 0.026 bit per letter easier to foresee with marks (unmarked better in 2 of 32 courses), but the letters that are not marks, turn starts included, 0.007 harder (unmarked better in 28 of 32). Over the 18 courses with two peers in both rows: 0.032 easier at turn starts (in 18 of 18), 0.009 harder on the letters that are not marks (17 of 18). A possible cause of the cost, not measured: the mark takes the place of the word before, and of a word in the runs of three.
+- **True marks, not any marks.** Marks at random places were 0.048 worse at turn starts and 0.023 worse on the letters that are not marks (better in 2 and 3 of 32 courses).
+- **But its answers did not answer.** The true answer cost as many bits after its own line as after another (−0.0009 bit per letter, fewer in 15 of 32 courses), and SPIN's words were as often in the true answer as in another (+0.0008). On the rehearsal the line had helped a little (0.006, 0.009 without marks); here not at all, in any row. A possible cause, not measured: SPIN counts at most the three words before, so a line is soon out of reach; what it says after a line follows the last words and the mark, not the line.
+- **Knowing where a turn begins helped a little more**: 0.001 bit per letter, and 0.003 at turn starts (26 of 32 courses).
+- **Births** were the same with and without marks here: 11 courses of 32 ended with one peer; on the rehearsal, 10 against 4.
+- **What it said**, after the course 20577 then 3825, given the line "he'll make a bad use of it, i'm afraid.": "oh, don't be in the deliza"; and after "i suppose we must give him a fiver.": "you know, pickering, i never had the…", then letters that make no words. It answers in the voice of a play, without answering.
+- **Cost.** 27.0 million numbers held at the end with marks, against 26.6 million without; a course took 7.8 s against 7.5 s, as a rough guide, 12 at a time. No message is added.
+- **The answer to the question, here: partly.** SPIN learns from plays to take turns: after a line it speaks a turn that ends as turns end, and true marks help it foresee how turns begin. But what it says after a line does not depend on the line: it takes its turn without answering.
+
+### What this does not show
+
+- **Not answers.** Nothing in SPIN links a line to its answer beyond the three words before; a question and its answer, or words with a meaning, are still to come.
+- **Not who speaks, nor dialogue in novels.** The mark says only that a turn begins.
+- **Not clean plays.** Some names and directions are left, most in Cyrano de Bergerac (rehearsal) and in the French official plays.
+- **Not the chat.** The chat's way of dialogues reads two French plays and hears each message as a turn; its answers were not measured.
+
 ### Run it again
 
 ```sh
 python3 examples/reading/plays.py   # downloads the 16 plays from Project Gutenberg (3.2 MB) and cleans them
-caffeinate -i cargo run --release --example dialogues -- official   # about 2 minutes, 12 runs at a time
+caffeinate -i cargo run --release --example dialogues -- official   # about 2 minutes (91 s), 12 runs at a time
 cargo run --release --example dialogues -- rehearsal   # the practice the predictions come from (95 s)
 cargo run --release --example dialogues -- practice   # the practice plays, 8 courses
 ```
