@@ -416,7 +416,7 @@ flowchart LR
 ```
 
 On French conversations, 32 courses of spoken conversations and classical theatre:
-- **SPIN found a sense of words by itself**: 34 % of the 5 nearest words of listed words were of the same kind (numbers, pronouns, determiners, family...), against 1 % by chance; "trois" near "deux, neuf, douze, quatre, six", "je" near "tu, ne, il". Mostly determiners and numbers; words met seldom were placed poorly.
+- **SPIN found a sense of words by itself**: 34 % of the 5 nearest words of listed words were of the same kind (numbers, pronouns, determiners, family...), against 1 % by chance; "trois" near "deux, neuf, douze, quatre, six", "je" near "tu, ne, j'y, j'en, il". Mostly determiners and numbers; words met seldom were placed poorly.
 - **It helped foresee, a little**: 0.0035 bit per letter with families and nearest words, in 32 of 32 courses, mostly from nearest words in the links; nearest words drawn at random did worse than none.
 - **Answers were a little easier, and a little less specific to their line**: in theatre the gap between own line and another shrank. What SPIN says does not answer yet.
 

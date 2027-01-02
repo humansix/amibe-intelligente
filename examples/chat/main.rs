@@ -446,10 +446,11 @@ impl Spin {
                     .take(8)
                     .map(|(w, _)| w.iter().map(|&l| letter(l)).collect())
                     .collect();
-                heard["state"] = self.state();
             }
             if self.setup.senses && self.setup.words {
                 self.near = self.nearest(&text);
+            }
+            if self.setup.words && (self.setup.attends || self.setup.senses) {
                 heard["state"] = self.state();
             }
             heard

@@ -87,6 +87,7 @@ caffeinate -i cargo run --release --example stacking -- target/texts official 46
 caffeinate -i cargo run --release --example stacking -- target/texts official 47   # phrases found by last sign (3 min, see target/stacking-47.html)
 python3 examples/reading/plays.py && caffeinate -i cargo run --release --example dialogues -- official   # turns from plays (2 min, see target/dialogues.html)
 python3 examples/reading/claire.py && caffeinate -i cargo run --release --example answers -- official   # attention made of counts (6 min, 8 GB; needs Claire, see section 49)
+python3 examples/reading/claire.py ESLO_interview TCOF_adults CFPP TheatreClassique && caffeinate -i cargo run --release --example senses -- official   # a sense of words by their neighbours (8 min, 10 GB; needs Claire, see section 50)
 cargo run --release --example chat           # talk to SPIN: its surprise letter by letter, at http://127.0.0.1:8037 (also /v1/chat/completions); its page starts it again with the ways of experiments 39 and 42 to 50
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
