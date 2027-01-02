@@ -369,6 +369,20 @@ impl<L: Reader> Words<L> {
             .map(|head| joined(&[head]))
     }
 
+    /// The same, to foresee with: only for chunks in the family of another word, and met fewer than `rare` times,
+    /// if set; a chunk alone in its family would be counted twice.
+    fn family_used(&self, cell: Code) -> Option<Code> {
+        let senses = self.senses.as_ref()?;
+        let rare = senses.p.rare;
+        if rare > 0 && self.met.get(&cell).is_some_and(|(n, _)| *n >= rare) {
+            return None;
+        }
+        if senses.family(cell) == Some(cell) {
+            return None;
+        }
+        self.family(cell)
+    }
+
     /// The same, attending to the line before each turn, turns beginning with this mark, cut as a chunk.
     pub fn attending(mut self, p: Attending, mark: &[u8]) -> Self {
         assert!(
@@ -605,7 +619,7 @@ impl<L: Reader> Words<L> {
         if runs && self.starts && self.at_start {
             contexts.push((START, letters));
         }
-        if runs && let Some(family) = self.family(cell) {
+        if runs && let Some(family) = self.family_used(cell) {
             contexts.push((family, letters));
         }
         if cell != 0 {
@@ -633,7 +647,7 @@ impl<L: Reader> Words<L> {
             if runs && self.starts && ends {
                 contexts.push((START, 0));
             }
-            if runs && let Some(family) = self.family(cell) {
+            if runs && let Some(family) = self.family_used(cell) {
                 contexts.push((family, 0));
             }
             if cell != 0 {

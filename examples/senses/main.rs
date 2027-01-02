@@ -359,8 +359,21 @@ fn run(row: Row, course: &Course, seed: u64) -> Value {
         }
         r.learns(l);
     }
-    // The sense found, on the lists of words of a kind.
-    let (found, chance, listed, placed) = sense(&r.neighbours());
+    // The sense found, on the lists of words of a kind, and the nearest words of a few of them.
+    let placed_words = r.neighbours();
+    let (found, chance, listed, placed) = sense(&placed_words);
+    let mut examples = String::new();
+    for w in ["lundi", "trois", "père", "paris", "main", "je", "était"] {
+        let key = letters(&format!("{w} "));
+        if let Some((_, near)) = placed_words.iter().find(|(x, _)| *x == key) {
+            let near: Vec<String> = near
+                .iter()
+                .take(5)
+                .map(|v| spelled(v).trim().to_string())
+                .collect();
+            examples += &format!("{w}: {} | ", near.join(", "));
+        }
+    }
     let mut rng = StdRng::seed_from_u64(seed);
     let mut measures = serde_json::Map::new();
     let mut sample = String::new();
@@ -434,7 +447,7 @@ fn run(row: Row, course: &Course, seed: u64) -> Value {
     }
     json!({
         "row": row.name, "bits": mean(&scored), "marks": mean(&marks), "sense": found, "chance": chance,
-        "listed": listed, "placed": placed, "answers": measures, "peers": r.peers().0, "holds": r.holds(),
+        "listed": listed, "placed": placed, "examples": examples, "answers": measures, "peers": r.peers().0, "holds": r.holds(),
         "sample": sample, "secs": began.elapsed().as_secs(),
     })
 }
@@ -504,6 +517,7 @@ fn main() {
         links: env("LINKS", SENSING.links),
         near: env("NEAR", SENSING.near),
         every: env("EVERY", SENSING.every),
+        rare: env("RARE", SENSING.rare),
         ..SENSING
     };
     let rows: Vec<Row> = [
@@ -593,6 +607,9 @@ fn main() {
                 r["listed"],
                 r["placed"]
             );
+            if let Some(e) = r["examples"].as_str().filter(|e| !e.is_empty()) {
+                line += &format!("; nearest words: {e}");
+            }
             for kind in ["spoken", "played"] {
                 line += &format!(
                     "; {kind}: true answer after its line {:.4}, after another {:.4}, words of the answer in the true \

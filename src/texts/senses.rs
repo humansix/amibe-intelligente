@@ -24,8 +24,10 @@ pub struct Sensing {
     pub family: f32,
     /// Chunks learned between two placings.
     pub every: usize,
-    /// The stage also counts what follows the family of the word before.
+    /// The stage also counts what follows the family of the word before, and uses it for words before met fewer
+    /// than `rare` times (0: all of them).
     pub classes: bool,
+    pub rare: u32,
     /// Attention's links from a word of the line serve its nearest words too, with this share.
     pub links: f32,
     /// Nearest words drawn at random among the placed ones, with the same nearness: a control.
@@ -41,6 +43,7 @@ pub const SENSING: Sensing = Sensing {
     family: 0.3,
     every: 20_000,
     classes: true,
+    rare: 0,
     links: 0.5,
     random: false,
 };
