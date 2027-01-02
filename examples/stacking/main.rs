@@ -111,6 +111,8 @@ struct Row {
     deeper: Option<f32>,
     /// A word that begins a phrase is also counted after the start of a phrase (experiment 47).
     starts: bool,
+    /// What follows the last sign of the word before is counted and used to foresee (experiment 47).
+    signed: bool,
 }
 
 impl Row {
@@ -158,7 +160,12 @@ impl Row {
         } else {
             ""
         };
-        format!("{stage}{place}{before}{further}{deeper}{phrases}{starts}{born}")
+        let signed = if self.signed {
+            ", what follows each last sign counted"
+        } else {
+            ""
+        };
+        format!("{stage}{place}{before}{further}{deeper}{phrases}{starts}{signed}{born}")
     }
 
     fn phrasing(&self) -> Phrasing {
@@ -346,6 +353,7 @@ fn run(row: &Row, p: Wording, text: &[u8], known: &Known, seed: u64) -> Value {
             if row.each {
                 let stage = Words::new(p, Reads::new(READING), chunking).phrased(row.phrasing());
                 let stage = if row.starts { stage.starting() } else { stage };
+                let stage = if row.signed { stage.signing() } else { stage };
                 let mut r = peers(Box::new(stage), row.new);
                 let b = read(&mut r, text, &scored_ranges);
                 // The signs after which the reading peer cuts, and the words after which it ends a phrase.
@@ -358,6 +366,7 @@ fn run(row: &Row, p: Wording, text: &[u8], known: &Known, seed: u64) -> Value {
                         / cells.len().max(1) as f64
                 );
                 said["phrase ends"] = json!(ends.len());
+                said["by sign"] = json!(matches!(row.phrases, Phrases::Signs(_)));
                 said["with a full stop"] =
                     json!(ends.iter().filter(|w| w.contains(&FULL_STOP)).count());
                 said["most"] = json!(ends.iter().take(8).map(|w| spelled(w)).collect::<Vec<_>>());
@@ -480,6 +489,7 @@ fn main() {
         phrases: Phrases::Whole,
         deeper: None,
         starts: false,
+        signed: false,
     };
     let (phrase_rise, phrase_chance, most) = (
         env("PHRASES", 1.0),
@@ -506,7 +516,7 @@ fn main() {
             row(Stage::Letters, false, true),
         ]
     } else if experiment == 47 {
-        let signs = env("SIGNS", 1.0);
+        let signs = env("SIGNS", 0.6);
         let starting = |phrases: Phrases| Row {
             starts: true,
             ..words(most, phrases)
@@ -519,6 +529,10 @@ fn main() {
             words(most, Phrases::Told),
             starting(Phrases::Usual(phrase_rise)),
             starting(Phrases::Random(phrase_chance)),
+            Row {
+                signed: true,
+                ..words(most, Phrases::Whole)
+            },
         ]
     } else {
         vec![
@@ -569,7 +583,7 @@ fn main() {
             p.discount,
             most + 1,
             p.deeper,
-            env("SIGNS", 1.0)
+            env("SIGNS", 0.6)
         );
     } else {
         println!(
@@ -633,6 +647,17 @@ fn main() {
             };
             let triples = if experiment >= 46 {
                 let ends = match s["phrase ends"].as_u64() {
+                    Some(n) if n > 0 && s["by sign"] == json!(true) => format!(
+                        "; ends phrases after words whose last sign is one of {n} ({})",
+                        s["most"]
+                            .as_array()
+                            .map(|m| m
+                                .iter()
+                                .filter_map(|w| w.as_str())
+                                .collect::<Vec<_>>()
+                                .join("|"))
+                            .unwrap_or_default()
+                    ),
                     Some(n) if n > 0 => format!(
                         "; ends phrases after {n} words, {} with a full stop ({}); {:.3} of its words hold one",
                         s["with a full stop"],
