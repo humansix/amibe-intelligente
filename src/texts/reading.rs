@@ -122,6 +122,14 @@ pub trait Reader {
     fn attended(&self) -> Vec<(Vec<u8>, f32)> {
         Vec::new()
     }
+    /// Its placed words, each with its nearest words, if it places its words.
+    fn neighbours(&self) -> Vec<(Vec<u8>, Vec<Vec<u8>>)> {
+        Vec::new()
+    }
+    /// Times it placed its words, and the share of words whose family changed between two placings in a row.
+    fn placing(&self) -> (u32, f64) {
+        (0, 0.0)
+    }
 }
 
 /// A boxed reader reads as the reader inside it.
@@ -194,6 +202,12 @@ impl Reader for Box<dyn Reader + Send> {
     }
     fn attended(&self) -> Vec<(Vec<u8>, f32)> {
         (**self).attended()
+    }
+    fn neighbours(&self) -> Vec<(Vec<u8>, Vec<Vec<u8>>)> {
+        (**self).neighbours()
+    }
+    fn placing(&self) -> (u32, f64) {
+        (**self).placing()
     }
 }
 

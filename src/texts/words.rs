@@ -7,6 +7,7 @@ use std::collections::HashMap;
 
 use super::attention::{Attending, Attention};
 use super::reading::{LETTERS, Odds, Reader, bits, floored, letters};
+use super::senses::{Senses, Sensing};
 
 /// Letters of a text without its spaces and signs, and whether each began a word.
 pub fn spoken(text: &[u8]) -> (Vec<u8>, Vec<bool>) {
@@ -299,6 +300,8 @@ pub struct Words<L = Box<dyn Reader + Send>> {
     /// for the reader of letters.
     attention: Option<Attention>,
     word_bits: f32,
+    /// The sense of its words by their neighbours (experiment 50).
+    senses: Option<Senses>,
 }
 
 impl<L: Reader> Words<L> {
@@ -347,7 +350,37 @@ impl<L: Reader> Words<L> {
             log: None,
             attention: None,
             word_bits: 0.0,
+            senses: None,
         }
+    }
+
+    /// The same, placing its words by their neighbours, and using their families and nearest words.
+    pub fn sensing(mut self, p: Sensing) -> Self {
+        self.senses = Some(Senses::new(p));
+        self
+    }
+
+    /// The context of the family of a chunk, if the stage counts families and the chunk has one.
+    fn family(&self, cell: Code) -> Option<Code> {
+        let senses = self.senses.as_ref().filter(|s| s.p.classes)?;
+        (cell != 0)
+            .then(|| senses.family(cell))
+            .flatten()
+            .map(|head| joined(&[head]))
+    }
+
+    /// The same, to foresee with: only for chunks in the family of another word, and met fewer than `rare` times,
+    /// if set; a chunk alone in its family would be counted twice.
+    fn family_used(&self, cell: Code) -> Option<Code> {
+        let senses = self.senses.as_ref()?;
+        let rare = senses.p.rare;
+        if rare > 0 && self.met.get(&cell).is_some_and(|(n, _)| *n >= rare) {
+            return None;
+        }
+        if senses.family(cell) == Some(cell) {
+            return None;
+        }
+        self.family(cell)
     }
 
     /// The same, attending to the line before each turn, turns beginning with this mark, cut as a chunk.
@@ -586,6 +619,9 @@ impl<L: Reader> Words<L> {
         if runs && self.starts && self.at_start {
             contexts.push((START, letters));
         }
+        if runs && let Some(family) = self.family_used(cell) {
+            contexts.push((family, letters));
+        }
         if cell != 0 {
             contexts.push((cell, letters));
             if runs && self.p.further > 0 {
@@ -610,6 +646,9 @@ impl<L: Reader> Words<L> {
             }
             if runs && self.starts && ends {
                 contexts.push((START, 0));
+            }
+            if runs && let Some(family) = self.family_used(cell) {
+                contexts.push((family, 0));
             }
             if cell != 0 {
                 contexts.push((cell, 0));
@@ -676,6 +715,7 @@ impl<L: Reader> Words<L> {
         } else {
             Vec::new()
         };
+        let family = self.family(cell);
         if learns && chunk.len() <= self.p.longest {
             for k in 0..=chunk.len() {
                 let next = chunk.get(k).map_or(END, |&letter| letter as usize);
@@ -686,6 +726,9 @@ impl<L: Reader> Words<L> {
                 }
                 for &head in &heads {
                     self.seen.entry((head, letters)).or_insert([0; SYMBOLS])[next] += 1;
+                }
+                if let Some(family) = family {
+                    self.seen.entry((family, letters)).or_insert([0; SYMBOLS])[next] += 1;
                 }
                 if self.starts && self.at_start {
                     self.seen.entry((START, letters)).or_insert([0; SYMBOLS])[next] += 1;
@@ -755,7 +798,17 @@ impl<L: Reader> Words<L> {
             let cell = self.is_cell(id);
             let bits = std::mem::take(&mut self.word_bits);
             if let Some(attention) = &mut self.attention {
-                attention.ended(id, &chunk, bits, cell, learns);
+                attention.ended(id, &chunk, bits, cell, learns, self.senses.as_ref());
+            }
+        }
+        if self.senses.is_some() {
+            let id = if chunk.len() <= self.p.longest {
+                code(&chunk)
+            } else {
+                0
+            };
+            if let Some(senses) = &mut self.senses {
+                senses.ended(id, learns, &self.met);
             }
         }
         // Only the chunk that ended is kept, before the one begun.
@@ -936,6 +989,7 @@ impl<L: Reader + Send + 'static> Reader for Words<L> {
             + self.following.len() * 7
             + self.past.len() * 4
             + self.attention.as_ref().map_or(0, Attention::holds)
+            + self.senses.as_ref().map_or(0, Senses::holds)
     }
 
     fn copy(&self) -> Box<dyn Reader + Send> {
@@ -974,6 +1028,7 @@ impl<L: Reader + Send + 'static> Reader for Words<L> {
             log: self.log.clone(),
             attention: self.attention.clone(),
             word_bits: self.word_bits,
+            senses: self.senses.clone(),
         })
     }
 
@@ -1007,6 +1062,28 @@ impl<L: Reader + Send + 'static> Reader for Words<L> {
 
     fn attended(&self) -> Vec<(Vec<u8>, f32)> {
         self.notebook()
+    }
+
+    fn neighbours(&self) -> Vec<(Vec<u8>, Vec<Vec<u8>>)> {
+        let Some(senses) = &self.senses else {
+            return Vec::new();
+        };
+        let spelled = |c: &Code| self.met.get(c).map(|(_, s)| s.clone());
+        senses
+            .placed()
+            .filter_map(|(w, near)| {
+                Some((
+                    spelled(w)?,
+                    near.iter().filter_map(|(v, _)| spelled(v)).collect(),
+                ))
+            })
+            .collect()
+    }
+
+    fn placing(&self) -> (u32, f64) {
+        self.senses
+            .as_ref()
+            .map_or((0, 0.0), |s| (s.placings(), s.changed()))
     }
 
     fn phrase_counts(&self) -> Vec<(u64, u64)> {
