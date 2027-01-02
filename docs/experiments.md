@@ -6056,3 +6056,84 @@ SIGNS=0.5 ONLY="last sign, phrase starts" cargo run --release --example stacking
 ```
 
 `SIGNS`, `PHRASES`, `PHRASE_CHANCE`, `FURTHER`, `DEEPER`, `USUAL`, `DISCOUNT`, `BORN`, `LONGEST` and `ONLY` must not be set for the official run: its first line ends "phrases end after the last signs that alone usually spare the next word more than 0.6 bits more than all last signs, or after the words after which the word before spares it 1 bits less, or at random with a chance of 0.08". The first rule by last sign ran an earlier version of the code.
+
+## 48. Does SPIN learn to take turns from plays, and does what it says after a line answer it?
+
+*Predictions written on 2 January 2027, before the official plays were read for this experiment.*
+
+### Question
+
+So far SPIN read novels, and in the chat it goes on with what it is told, in the same voice: it does not answer. A play is made of turns, each answering the one before. If each turn begins with the same mark, can SPIN learn where turns begin and end, so that after a line it says the mark and speaks a turn of its own that ends as turns end? And does what it says depend on the line, as an answer does?
+
+It does not try to give lines a meaning, nor to tell who speaks.
+
+### Setup
+
+- **Plays** (`examples/reading/plays.py`): 16 public-domain plays from Project Gutenberg, 8 French and 8 English. In each, the name of the character who speaks is replaced by the same turn mark, "qq", a word none of the plays uses; stage directions in brackets, parentheses or underscores, headings of acts and scenes, and Project Gutenberg's start and end are cut; the rest is cleaned as the books are. SPIN is never told who speaks, only that a turn begins. Some noise is left: directions written as plain prose (Shaw), notes after a play (Musset's table of contents).
+- **Courses** (`examples/dialogues`): a French play then an English one, or the other way round, the first 50,000 letters of each; the last 25,000 letters of each play are scored, each letter before it is learned.
+- **Peers**: as in the chat: they ask all, learn twice the letters that surprised them by 5 bits, and each has a stage of words that cuts where its surprise usually rises and counts after the three words before; peers are born new.
+- **Lines answered**: after each course, 40 turns of the last play that SPIN did not read (after its first 50,000 letters), each with the turn that follows it. A copy of SPIN reads the line, with its mark; with marks, how surprised it is by the mark that follows (it would begin the answer) is measured, then the mark is given; and SPIN draws up to 200 letters at warmth 1, stopping when it says the mark, as a turn ends.
+
+**Rows**:
+- turns unmarked: the marks taken out, the turns running on, as a novel's dialogue would read here;
+- turns marked: the way tested, the row the others are measured against;
+- marks at random places: as many marks, before words drawn at random, the true ones taken out;
+- turns marked, each a phrase with its start known: a phrase ends after each mark (`Phrasing::Word`), so the first word of a turn is foreseen after the start of a phrase, and the words of the turn before are not counted as runs.
+
+**Measures**:
+- bits per letter; bits of the first 20 letters of each turn (after its mark, where there is one); bits of the marks themselves; against turns marked, course by course;
+- how surprised SPIN is by the mark after a line (bits of its 3 letters);
+- answers that end by the mark, as turns do, and of these the share that end after a full stop; their length against the true answers';
+- whether the answer depends on the line: the bits SPIN needs to read the true answer after its own line, against after another of the 40 lines; and the share of the words SPIN says that are in the true answer, against in another answer.
+
+**Cost.** Marks add about one word to each turn. No message is added.
+
+| Given | Learned |
+|---|---|
+| Plays with each turn marked by "qq" | Where turns begin and end; what follows a mark |
+
+**Where the numbers come from** (`target/exp48/`):
+- **Practice plays** (L'Avare 6318, Don Juan 5130; The Importance of Being Earnest 844, Arms and the Man 3618; 8 courses; `probe4.txt`): marked turns read 0.072 bit per letter better than unmarked, and 0.082 better at the start of turns; marks at random places 0.032 worse than true marks. With marks, 73 % of answers ended by saying the mark, 64 % of those after a full stop, against 12 % with marks at random places; answers were 112 letters long against 125 for the true ones. The true answer cost 0.005 bit per letter more after its own line than after another, and SPIN's words were as often in another answer as in the true one.
+- **Earlier probes** (`probe1.txt` to `probe3.txt`, earlier versions of the measures): the same bits; the answer measures were added one by one.
+- **Rehearsal plays** (La Mère coupable 34841, Cyrano de Bergerac 1256; An Ideal Husband 885, The Admirable Crichton 3490; 8 courses; `pred.txt`); the predictions are written from them.
+- **Official plays**: Le Mariage de Figaro 20577, Le Barbier de Séville 36826, Musset's Comédies I 20246, Le Médecin malgré lui 20498; Pygmalion 3825, The Playboy of the Western World 1240, The Rivals 24761, She Stoops to Conquer 383; 32 courses. No experiment has read any of the 16 plays before.
+- **Why these bounds**: on the rehearsal plays, the differences course by course spread with a standard deviation of 0.033 bit for unmarked against marked, 0.027 for marks at random places, and 0.007 for the bits of an answer after its own line against another; over 32 courses a mean moves by about 0.012, 0.009 and 0.003 by chance (twice the standard deviation over the root of 32; a rough guide; courses share plays). Only 8 courses were practised each time.
+
+**On the rehearsal plays**, mean over the 8 courses:
+
+| Row | Bits | against | Turn starts | against | Ended by the mark | after a full stop | Answer length (true 116) | True answer after its line, against another |
+|---|---|---|---|---|---|---|---|---|
+| turns unmarked | 2.353 | +0.065 (0 of 8 better) | 2.253 | +0.061 (0 of 8) | 0 % | — | 200 | +0.0001 |
+| turns marked | 2.288 | | 2.192 | | 80 % | 67 % | 90 | +0.0044 |
+| marks at random places | 2.308 | +0.020 (1 of 8) | 2.234 | +0.042 (0 of 8) | 77 % | 12 % | 98 | −0.0014 |
+| turns marked, each a phrase with its start known | 2.285 | −0.003 (8 of 8) | 2.177 | −0.015 (8 of 8) | 79 % | 64 % | 92 | +0.0000 |
+
+- **Marks made SPIN foresee better**, most at the start of turns: 0.065 bit per letter, and 0.061 over the first 20 letters of turns, in 8 of 8 courses. True marks were better than as many marks at random places, by 0.020 (7 of 8) and 0.042 at turn starts (8 of 8).
+- **It took turns as turns end**: after a line, the mark that would begin the answer cost 3.2 bits over its 3 letters; given the mark, SPIN ended 80 % of its answers by saying it, 67 % of those after a full stop, against 12 % with marks at random places, which end about as often but anywhere. Its answers were shorter than the true ones, 90 letters against 116.
+- **But its answers did not answer**: the true answer cost as many bits after its own line as after another (+0.004 bit per letter with marks), and SPIN's words were as often in another answer as in the true one (−0.0003). A possible cause, not measured: it counts at most the three words before, and the words of a line are soon out of reach.
+- **Knowing where a turn begins helped a little more**: 0.003 bit per letter, and 0.015 at turn starts, in 8 of 8 courses; on the practice plays, nothing at turn starts (0.000).
+- Samples of lines and answers are on `target/dialogues-rehearsal.html`. An answer after "why do you say that.": "i did not sell myself about a woman in the world i worship, was secretary,".
+
+### Predictions
+
+**Checks, not predictions:** 128 lines, 4 rows for each of the 32 courses; 40 lines answered in each.
+
+**Predictions**, on the 8 official plays, 32 courses. A row's difference is the mean over the courses of its value minus that of turns marked, as printed on its summary lines, with the courses where it did better. A bound counts as within it.
+1. **Marks make SPIN foresee better.** Turns unmarked read at least 0.03 bit per letter worse than turns marked, worse in at least 28 of 32 courses.
+2. **Most at the start of turns.** Over the first 20 letters of turns, unmarked at least 0.03 worse.
+3. **True marks, not any marks.** Marks at random places read at least 0.005 worse than turns marked, and at least 0.02 worse at turn starts.
+4. **SPIN takes turns as turns end.** With turns marked, at least 50 % of its answers end by saying the mark, and at least 40 % of those after a full stop; with marks at random places, at most 25 % of those after a full stop.
+5. **But its answers do not answer the line.** With turns marked, the bits of the true answer after its own line are within 0.01 of those after another line; and the share of SPIN's words that are in the true answer is within 0.02 of that in another answer.
+
+Not predicted, but reported: each course; the surprise of the mark after a line; answer lengths; turns marked, each a phrase with its start known; samples.
+
+### Run it again
+
+```sh
+python3 examples/reading/plays.py   # downloads the 16 plays from Project Gutenberg (3.2 MB) and cleans them
+caffeinate -i cargo run --release --example dialogues -- official   # about a minute, 12 runs at a time
+cargo run --release --example dialogues -- rehearsal   # the practice the predictions come from (25 s)
+cargo run --release --example dialogues -- practice   # the practice plays
+```
+
+`THREADS` and `ONLY` must not be set for the official run: its first line ends "40 lines of the last play answered, 200 letters at most".
