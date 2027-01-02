@@ -707,7 +707,7 @@ fn main() {
         println!("{line}");
         summary.push(json!({
             "row": row.name(), "bits": mean(&of("bits")), "real": mean(&of("real")), "pairs": mean(&of("pairs")),
-            "sample": results[0][k]["said"]["sample"],
+            "triples": mean(&of("triples")), "sample": results[0][k]["said"]["sample"],
         }));
     }
     println!("{} s", started.elapsed().as_secs());
@@ -720,8 +720,13 @@ fn main() {
     let rows_html: String = summary
         .iter()
         .map(|s| {
+            let three = if experiment == 46 {
+                format!("<td>{:.1} %</td>", 100.0 * s["triples"].as_f64().unwrap_or(0.0))
+            } else {
+                String::new()
+            };
             format!(
-                "<tr><td>{}</td><td>{:.3}</td><td>{:.1} %</td><td>{:.1} %</td><td class=s>{}</td></tr>",
+                "<tr><td>{}</td><td>{:.3}</td><td>{:.1} %</td><td>{:.1} %</td>{three}<td class=s>{}</td></tr>",
                 s["row"].as_str().unwrap_or(""),
                 s["bits"].as_f64().unwrap_or(0.0),
                 100.0 * s["real"].as_f64().unwrap_or(0.0),
@@ -731,16 +736,21 @@ fn main() {
         })
         .collect();
     let html = format!(
-        "<!doctype html><meta charset=utf-8><title>Experiment 45: a stage of words</title><style>body{{background:\
+        "<!doctype html><meta charset=utf-8><title>Experiment {experiment}: words in SPIN</title><style>body{{background:\
          #050607;color:#d8dcd2;font:12.5px ui-monospace,Menlo,monospace;margin:32px}}h1{{font-size:14px;color:\
          #d4ff3f}}table{{border-collapse:collapse}}td,th{{border-bottom:1px solid #1c2020;padding:8px 10px;\
-         text-align:left;vertical-align:top}}.s{{max-width:560px;color:#9aa096}}</style><h1>Experiment 45 ({set}): a \
-         stage of words over SPIN's peers</h1><p>{} courses of 2 books; bits per letter on the scored letters; words \
-         said that are words of the two books; pairs of words said that follow each other in them. Samples: what SPIN \
-         said after the course {}.</p><table><tr><th>Row</th><th>Bits</th><th>Real words</th><th>Pairs seen</th>\
-         <th>What it said</th></tr>{rows_html}</table>",
+         text-align:left;vertical-align:top}}.s{{max-width:560px;color:#9aa096}}</style><h1>Experiment {experiment} \
+         ({set}): words in SPIN's peers</h1><p>{} courses of 2 books; bits per letter on the scored letters; words said \
+         that are words of the two books; pairs (and runs of three) of words said that follow each other in them. \
+         Samples: what SPIN said after the course {}.</p><table><tr><th>Row</th><th>Bits</th><th>Real words</th>\
+         <th>Pairs seen</th>{}<th>What it said</th></tr>{rows_html}</table>",
         courses.len(),
-        courses[0].0
+        courses[0].0,
+        if experiment == 46 {
+            "<th>Three seen</th>"
+        } else {
+            ""
+        }
     );
     std::fs::write(&path, html).expect("the page");
     println!("{path}");

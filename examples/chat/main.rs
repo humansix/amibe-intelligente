@@ -859,6 +859,22 @@ mod tests {
                     assert_eq!(p.copies, !words);
                     // The peers accept it.
                     let reader: Box<dyn Reader + Send> = if words {
+                        // As the chat builds it, counting after the three words before.
+                        let mut peers = Peers::new(
+                            p,
+                            Box::new(Words::new(
+                                Wording {
+                                    further: setup.before - 1,
+                                    ..STACKING
+                                },
+                                Reads::new(READING),
+                                Chunking::Usual(USUALLY),
+                            )),
+                        );
+                        for &l in &letters(&"le chat dort sur le mur. ".repeat(20)) {
+                            peers.expects();
+                            peers.learns(l);
+                        }
                         Box::new(Words::new(
                             STACKING,
                             Reads::new(READING),
