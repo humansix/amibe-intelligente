@@ -118,6 +118,10 @@ pub trait Reader {
     fn phrase_counts(&self) -> Vec<(u64, u64)> {
         Vec::new()
     }
+    /// The words of the line it attends to, with their weights, if it attends.
+    fn attended(&self) -> Vec<(Vec<u8>, f32)> {
+        Vec::new()
+    }
 }
 
 /// A boxed reader reads as the reader inside it.
@@ -187,6 +191,9 @@ impl Reader for Box<dyn Reader + Send> {
     }
     fn phrase_counts(&self) -> Vec<(u64, u64)> {
         (**self).phrase_counts()
+    }
+    fn attended(&self) -> Vec<(Vec<u8>, f32)> {
+        (**self).attended()
     }
 }
 
