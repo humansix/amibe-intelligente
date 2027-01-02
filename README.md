@@ -12,7 +12,7 @@ Details: [architecture](docs/architecture.md), [biology](docs/biological-inspira
 
 ## Where it stands
 
-This is a research notebook more than a tool: 50 small experiments, each with a question, controls, results and what it does not show, most with predictions written beforehand. Predictions that failed and mistakes found in review are kept.
+This is a research notebook more than a tool: 51 small experiments, each with a question, controls, results and what it does not show, most with predictions written beforehand. Predictions that failed and mistakes found in review are kept.
 
 - **What it does**: bodies of a few cells learn within one life where to push, how to hold what they reach, and whom to listen to, from what they eat. They can notice that part of their world has changed, learn to foresee a very simple physical world, be saved, and be woken up elsewhere. Lineages pass on genes. A body that reads foresees letters, and learns a second language as fast as a newborn while keeping the first, once it is given a way to tell kinds of text apart. Several such readers, as peers, also find among themselves which one should read, from nothing but how surprised each is: the first step of what we call SPIN (*Surprise-routed Peer Intelligence Network*).
 - **What is given**: the senses, the few basic acts, the learning rules and their settings, which cells push and which hold, and, but in experiments 28, 29, 31, 32 and 33, which kind of moment it is. The recent experiments list it. The aim is to give less and less.
@@ -88,7 +88,8 @@ caffeinate -i cargo run --release --example stacking -- target/texts official 47
 python3 examples/reading/plays.py && caffeinate -i cargo run --release --example dialogues -- official   # turns from plays (2 min, see target/dialogues.html)
 python3 examples/reading/claire.py && caffeinate -i cargo run --release --example answers -- official   # attention made of counts (6 min, 8 GB; needs Claire, see section 49)
 python3 examples/reading/claire.py ESLO_interview TCOF_adults CFPP TheatreClassique && caffeinate -i cargo run --release --example senses -- official   # a sense of words by their neighbours (8 min, 10 GB; needs Claire, see section 50)
-cargo run --release --example chat           # talk to SPIN: its surprise letter by letter, at http://127.0.0.1:8037 (also /v1/chat/completions); its page starts it again with the ways of experiments 39 and 42 to 50
+caffeinate -i cargo run --release --example world -- official   # a small world of shapes and colours with French sentences (24 min, 2.4 GB; nothing to download, see section 51)
+cargo run --release --example chat           # talk to SPIN: its surprise letter by letter, at http://127.0.0.1:8037 (also /v1/chat/completions); its page starts it again with the ways of experiments 39 and 42 to 51
 cargo run --release --example population       # thousands of amibes at once, one actor each (15 s)
 cargo run --release --example throughput       # throughput measurement
 cargo test

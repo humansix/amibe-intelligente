@@ -107,6 +107,19 @@ fn test(world: &mut World, scene: Scene) -> Test {
     }
 }
 
+/// A sentence up to the end of a word of it, at its start or after a space.
+fn through<'a>(sentence: &'a str, word: &str) -> &'a str {
+    let at = if sentence.starts_with(word) {
+        0
+    } else {
+        sentence
+            .find(&format!(" {word}"))
+            .map(|i| i + 1)
+            .expect("the word named is in the sentence")
+    };
+    &sentence[..at + word.len()]
+}
+
 /// The same things, in any order.
 fn same(a: &Scene, b: &Scene) -> bool {
     a.things.len() == b.things.len() && a.things.iter().all(|t| b.things.contains(t))
@@ -326,9 +339,13 @@ fn run(row: Row, course: &Course) -> Value {
             chosen.iter().filter(|&&k| right(k)).count() as f64 / chosen.len().max(1) as f64
         };
         // The true sentence, or the same with another colour, shape or quarter: the bits each takes after its own
-        // scene, and how many fewer than after the three other scenes on average, what seeing this scene adds
-        // whatever the habits of the sentences.
-        let costs = |truth: usize, sentence: &dyn Fn(usize) -> String| -> (Vec<f64>, Vec<f64>) {
+        // scene; and, over its letters up to the end of the word named, how many fewer than after the three other
+        // scenes on average, what seeing this scene adds whatever the habits of the sentences. The letters after
+        // that word are left out: those of a pair never read start from odds so low that any lift lowers them much.
+        let costs = |truth: usize,
+                     sentence: &dyn Fn(usize) -> String,
+                     word: &dyn Fn(usize) -> String|
+         -> (Vec<f64>, Vec<f64>) {
             let sentences: Vec<String> = (0..4).map(sentence).collect();
             let after_own: Vec<f64> = (0..4)
                 .map(|k| {
@@ -341,30 +358,32 @@ fn run(row: Row, course: &Course) -> Value {
                 .collect();
             let drops: Vec<f64> = (0..4)
                 .map(|k| {
-                    let before = if k == truth {
-                        mean(&others)
-                    } else {
-                        mean(
-                            &apart
-                                .iter()
-                                .map(|o| cost(&**o, &sentences[k]))
-                                .collect::<Vec<_>>(),
-                        )
-                    };
-                    after_own[k] - before
+                    let part = through(&sentences[k], &word(k));
+                    let before: Vec<f64> = apart.iter().map(|o| cost(&**o, part)).collect();
+                    cost(&*state, part) - mean(&before)
                 })
                 .collect();
             (after_own, drops)
         };
-        let (colour, colour_drop) = costs(thing.colour, &|c| {
-            said(thing.shape, c, thing.place, t.template)
-        });
-        let (shape, shape_drop) = costs(thing.shape, &|s| {
-            said(s, thing.colour, thing.place, t.template)
-        });
-        let (place, place_drop) = costs(thing.place, &|p| {
-            said(thing.shape, thing.colour, p, t.template)
-        });
+        let hue = |shape: usize, c: usize| {
+            let (he, she) = COLOURS[c];
+            if SHAPES[shape].1 { she } else { he }.to_string()
+        };
+        let (colour, colour_drop) = costs(
+            thing.colour,
+            &|c| said(thing.shape, c, thing.place, t.template),
+            &|c| hue(thing.shape, c),
+        );
+        let (shape, shape_drop) = costs(
+            thing.shape,
+            &|s| said(s, thing.colour, thing.place, t.template),
+            &|s| SHAPES[s].0.to_string(),
+        );
+        let (place, place_drop) = costs(
+            thing.place,
+            &|p| said(thing.shape, thing.colour, p, t.template),
+            &|p| PLACES[p].to_string(),
+        );
         let (colour, shape, place) = (best(&colour), best(&shape), best(&place));
         let things = &t.scene.things;
         // Its own scene is chosen of four if no other is cheaper, shared with those as cheap.
@@ -830,4 +849,28 @@ fn page(set: &str, rows: &[Row], results: &[Vec<Value>], summary: &[String]) -> 
          <p>Scenes of the first world, and what SPIN said after them.</p>{scenes}<h2>Summary</h2><pre>{}</pre></body></html>",
         summary.join("\n")
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_sentence_is_cut_after_the_word_named() {
+        let first = said(1, 2, 0, 0);
+        assert_eq!(first, "il y a une croix verte en haut à gauche.");
+        assert_eq!(through(&first, "croix"), "il y a une croix");
+        assert_eq!(through(&first, "verte"), "il y a une croix verte");
+        assert_eq!(
+            through(&first, "en haut à gauche"),
+            "il y a une croix verte en haut à gauche"
+        );
+        let place_first = said(0, 1, 3, 2);
+        assert_eq!(place_first, "en bas à droite, un carré bleu.");
+        assert_eq!(through(&place_first, "en bas à droite"), "en bas à droite");
+        assert_eq!(
+            through(&place_first, "bleu"),
+            "en bas à droite, un carré bleu"
+        );
+    }
 }
