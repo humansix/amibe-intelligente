@@ -401,6 +401,14 @@ impl<L: Reader> Words<L> {
             .unwrap_or_default()
     }
 
+    /// The words attention foresees in the turn begun, if it attends.
+    pub fn foreseen(&self) -> Vec<(Vec<u8>, f32)> {
+        self.attention
+            .as_ref()
+            .map(Attention::foreseen)
+            .unwrap_or_default()
+    }
+
     /// The same, gathering its chunks into phrases this way.
     pub fn phrased(mut self, phrasing: Phrasing) -> Self {
         if let Phrasing::Usual(_) | Phrasing::Signs(_) = phrasing {
@@ -1062,6 +1070,10 @@ impl<L: Reader + Send + 'static> Reader for Words<L> {
 
     fn attended(&self) -> Vec<(Vec<u8>, f32)> {
         self.notebook()
+    }
+
+    fn foreseen(&self) -> Vec<(Vec<u8>, f32)> {
+        Words::foreseen(self)
     }
 
     fn neighbours(&self) -> Vec<(Vec<u8>, Vec<Vec<u8>>)> {

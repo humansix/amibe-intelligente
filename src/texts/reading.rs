@@ -122,6 +122,10 @@ pub trait Reader {
     fn attended(&self) -> Vec<(Vec<u8>, f32)> {
         Vec::new()
     }
+    /// The words it foresees in the turn begun, with their masses, the heaviest first, if it attends.
+    fn foreseen(&self) -> Vec<(Vec<u8>, f32)> {
+        Vec::new()
+    }
     /// Its placed words, each with its nearest words, if it places its words.
     fn neighbours(&self) -> Vec<(Vec<u8>, Vec<Vec<u8>>)> {
         Vec::new()
@@ -202,6 +206,9 @@ impl Reader for Box<dyn Reader + Send> {
     }
     fn attended(&self) -> Vec<(Vec<u8>, f32)> {
         (**self).attended()
+    }
+    fn foreseen(&self) -> Vec<(Vec<u8>, f32)> {
+        (**self).foreseen()
     }
     fn neighbours(&self) -> Vec<(Vec<u8>, Vec<Vec<u8>>)> {
         (**self).neighbours()

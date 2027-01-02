@@ -1852,6 +1852,16 @@ impl Reader for Peers {
         self.peers[self.now].reader.attended()
     }
 
+    /// Signs after which the reading peer cuts its words.
+    fn cuts_after(&self) -> Vec<u8> {
+        self.peers[self.now].reader.cuts_after()
+    }
+
+    /// The words the reading peer foresees.
+    fn foreseen(&self) -> Vec<(Vec<u8>, f32)> {
+        self.peers[self.now].reader.foreseen()
+    }
+
     /// The placed words of the reading peer.
     fn neighbours(&self) -> Vec<(Vec<u8>, Vec<Vec<u8>>)> {
         self.peers[self.now].reader.neighbours()

@@ -17,6 +17,7 @@
 //!                                            [--peers all | neighbours] [--council] [--dwells 0.2] [--relearns 5]
 //!                                            [--words on | off] [--before 1 | 3] [--phrases on | off]
 //!                                            [--dialogues on | off] [--attention on | off] [--senses on | off]
+//!                                            [--world on | off]
 //!
 //! Then open http://127.0.0.1:8037. It listens on this machine only. What it learns is lost when it stops.
 
@@ -25,13 +26,14 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use ludri::texts::attention::ATTENDING;
+use ludri::texts::attention::{ATTENDING, SEEING};
 use ludri::texts::peers::{ASKING, Asking, Peers};
 use ludri::texts::reading::{
     ALPHABET, Counts, LETTERS, Odds, READING, Reader, Reads, bits, floored, letters,
 };
 use ludri::texts::senses::SENSING;
 use ludri::texts::words::{Chunking, Phrasing, STACKING, TELLS, USUALLY, Wording, Words};
+use ludri::worlds::shapes::{COLOURS, PLACES, Retina, SHAPES, TEMPLATES, World, said};
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 use serde_json::{Value, json};
@@ -134,6 +136,10 @@ const TURN: &str = "qq ";
 const PLAYS: &str = "6318,5130";
 /// In dialogues, the parts of Claire-Dialogue-French read too, if they were cleaned.
 const CLAIRE: [&str; 2] = ["ESLO_interview", "TheatreClassique"];
+/// In dialogues with attention and the small world, the scenes it reads, each with a sentence, and the seed of its
+/// world.
+const SCENES: usize = 3_000;
+const WORLD: u64 = 51;
 
 /// How SPIN is set up: the ways of the experiments, off or on.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -162,6 +168,10 @@ struct Setup {
     /// In dialogues, it places its words by their neighbours: families of words in what follows the word before,
     /// and nearest words in attention's links (experiment 50).
     senses: bool,
+    /// In dialogues with attention, it also reads a small world of shapes and colours, each scene followed by a
+    /// French sentence naming one of its things, and attends as chosen for it: odds multiplied, no word of the line
+    /// said again (experiment 51).
+    world: bool,
 }
 
 impl Setup {
@@ -177,6 +187,7 @@ impl Setup {
             dialogues: asked["dialogues"].as_bool().unwrap_or(self.dialogues),
             attends: asked["attends"].as_bool().unwrap_or(self.attends),
             senses: asked["senses"].as_bool().unwrap_or(self.senses),
+            world: asked["world"].as_bool().unwrap_or(self.world),
             dwells: number("dwells", self.dwells),
             // One way to learn a letter twice at a time: asking to dwell turns relearning off, unless asked too.
             relearns: number(
@@ -244,7 +255,7 @@ impl Setup {
             "neighbours": self.neighbours, "council": self.council,
             "dwells": bits(self.dwells), "relearns": bits(self.relearns), "words": self.words,
             "before": self.before, "phrases": self.phrases, "dialogues": self.dialogues, "attends": self.attends,
-            "senses": self.senses,
+            "senses": self.senses, "world": self.world,
         })
     }
 }
@@ -272,6 +283,8 @@ struct Spin {
     attended: Vec<String>,
     /// In dialogues with senses, words of the last message with their nearest words.
     near: Vec<String>,
+    /// With the small world, the world it draws scenes from and its eyes.
+    world: Option<(World, Retina)>,
 }
 
 impl Spin {
@@ -412,6 +425,66 @@ impl Spin {
             }
         }
         near
+    }
+
+    /// A scene of the small world drawn, heard as a turn without learning from it, and answered: the cells, the
+    /// marks heard, for each thing the colour, shape and quarter SPIN finds most likely by a choice among four, and
+    /// what it says.
+    fn scene(&mut self, warmth: f32, seed: Option<u64>) -> Result<Value, String> {
+        let Some((world, retina)) = &mut self.world else {
+            return Err("the small world needs dialogues with attention and the world on".into());
+        };
+        let count = 1 + world.below(3);
+        let scene = world.scene(count);
+        let marks = retina.sees(&scene);
+        self.hear(&marks, false);
+        let mut state = self.peers.copy();
+        for l in letters(&format!(" {TURN}")) {
+            state.expects();
+            state.reads(l);
+        }
+        let cost = |sentence: &str| -> f32 {
+            let mut copy = state.copy();
+            letters(sentence)
+                .iter()
+                .map(|&l| {
+                    let b = bits(&copy.expects(), l);
+                    copy.reads(l);
+                    b
+                })
+                .sum()
+        };
+        let best = |f: &dyn Fn(usize) -> String| -> usize {
+            (0..4)
+                .map(|k| (k, cost(&f(k))))
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .map_or(0, |(k, _)| k)
+        };
+        let things: Vec<Value> = scene
+            .things
+            .iter()
+            .map(|t| {
+                let colour = best(&|c| said(t.shape, c, t.place, 0));
+                let shape = best(&|s| said(s, t.colour, t.place, 0));
+                let place = best(&|p| said(t.shape, t.colour, p, 0));
+                let feminine = SHAPES[t.shape].1;
+                let hue = |c: usize| if feminine { COLOURS[c].1 } else { COLOURS[c].0 };
+                json!({
+                    "said": t.said(0), "shape": SHAPES[t.shape].0, "colour": hue(t.colour), "place": PLACES[t.place],
+                    "named": { "shape": SHAPES[shape].0, "colour": hue(colour), "place": PLACES[place] },
+                })
+            })
+            .collect();
+        let grid: Vec<Vec<i64>> = scene
+            .grid()
+            .iter()
+            .map(|row| row.iter().map(|c| c.map_or(-1, |c| c as i64)).collect())
+            .collect();
+        let mut voice = self.voice(seed);
+        let answer = speak(&mut voice, 120, warmth, |_, _, _| true);
+        Ok(
+            json!({ "grid": grid, "marks": marks, "things": things, "said": answer, "state": self.state() }),
+        )
     }
 
     /// A message heard: in dialogues, a turn, after the mark.
@@ -843,6 +916,14 @@ fn serve(spin: &Mutex<Spin>, from: &Start, mut stream: TcpStream) {
                 &json!({ "text": text, "letters": said, "state": state }),
             )
         }
+        ("POST", "/scene") => {
+            let warmth = asked["warmth"].as_f64().unwrap_or(0.7) as f32;
+            let value = lock(spin).scene(warmth, asked["seed"].as_u64());
+            match value {
+                Ok(v) => send(&mut stream, &v),
+                Err(e) => refuse(&mut stream, "400 Bad Request", &e),
+            }
+        }
         ("GET", "/v1/models") => send(
             &mut stream,
             &json!({ "object": "list", "data": [{ "id": "spin", "object": "model", "created": 0, "owned_by": "ludri" }] }),
@@ -871,7 +952,8 @@ fn start(from: &Start, setup: Setup) -> Result<Spin, String> {
                 stage
             };
             let stage = if setup.dialogues && setup.attends {
-                stage.attending(ATTENDING, &letters(TURN))
+                let p = if setup.world { SEEING } else { ATTENDING };
+                stage.attending(p, &letters(TURN))
             } else {
                 stage
             };
@@ -897,6 +979,7 @@ fn start(from: &Start, setup: Setup) -> Result<Spin, String> {
         books: Vec::new(),
         attended: Vec::new(),
         near: Vec::new(),
+        world: None,
     };
     let (folder, books, how) = if setup.dialogues {
         ("target/plays/clean", PLAYS, "plays.py")
@@ -957,6 +1040,34 @@ fn start(from: &Start, setup: Setup) -> Result<Spin, String> {
         );
         spin.books.push(book.clone());
     }
+    if setup.dialogues && setup.attends && setup.words && setup.world {
+        // The small world: each scene as the retina hands it over, a sentence naming one of its things, a silence.
+        let mut world = World::new(WORLD);
+        let retina = Retina::drawn(WORLD ^ 0x5151);
+        let mut text = String::new();
+        for _ in 0..SCENES {
+            let count = 1 + world.below(3);
+            let scene = world.scene(count);
+            let named = world.below(count);
+            let template = world.below(TEMPLATES);
+            text += &format!(
+                "{TURN}{} {TURN}{} {TURN}",
+                retina.sees(&scene),
+                scene.things[named].said(template)
+            );
+        }
+        let began = Instant::now();
+        let done = spin.read(&text, true);
+        println!(
+            "read a small world: {SCENES} scenes, {} letters in {:.1} s, {:.2} bits per letter, {} peers",
+            done["count"],
+            began.elapsed().as_secs_f32(),
+            done["mean"].as_f64().unwrap_or(0.0),
+            done["state"]["peers"]
+        );
+        spin.books.push("a small world".into());
+        spin.world = Some((world, retina));
+    }
     Ok(spin)
 }
 
@@ -980,6 +1091,7 @@ fn main() {
         dialogues: false,
         attends: true,
         senses: true,
+        world: true,
     };
     let mut relearns = None;
     let mut words = None;
@@ -1012,6 +1124,13 @@ fn main() {
             }
             "--senses" => {
                 setup.senses = match value().as_str() {
+                    "on" => true,
+                    "off" => false,
+                    _ => panic!("on or off"),
+                }
+            }
+            "--world" => {
+                setup.world = match value().as_str() {
                     "on" => true,
                     "off" => false,
                     _ => panic!("on or off"),
@@ -1099,6 +1218,7 @@ mod tests {
             dialogues: false,
             attends: true,
             senses: true,
+            world: true,
         };
         let asked = now.from(&json!({"dwells": 0.2}));
         assert_eq!((asked.dwells, asked.relearns), (0.2, 0.0));
@@ -1119,6 +1239,7 @@ mod tests {
             dialogues: false,
             attends: true,
             senses: true,
+            world: true,
         };
         let mut allowed = 0;
         for (neighbours, council, dwells, relearns, words) in (0..32).map(|n| {
@@ -1141,6 +1262,7 @@ mod tests {
                 dialogues: false,
                 attends: true,
                 senses: true,
+                world: true,
             };
             let fits = (!council || neighbours)
                 && (dwells == 0.0 || council)
@@ -1196,6 +1318,7 @@ mod tests {
                 dialogues: false,
                 attends: true,
                 senses: true,
+                world: true,
                 ..off
             }
             .asking("body")
@@ -1207,6 +1330,7 @@ mod tests {
                 dialogues: false,
                 attends: true,
                 senses: true,
+                world: true,
                 words: true,
                 before: 3,
                 ..off
@@ -1224,6 +1348,7 @@ mod tests {
                 dialogues: false,
                 attends: true,
                 senses: true,
+                world: true,
                 ..off
             }
             .asking("counts")
@@ -1239,6 +1364,7 @@ mod tests {
                 dialogues: false,
                 attends: true,
                 senses: true,
+                world: true,
                 ..off
             }
             .asking("body")
@@ -1256,6 +1382,7 @@ mod tests {
             dialogues: false,
             attends: true,
             senses: true,
+            world: true,
         };
         assert_eq!(on.from(&json!({})), on);
         assert_eq!(
@@ -1338,6 +1465,7 @@ mod tests {
                 dialogues: false,
                 attends: true,
                 senses: true,
+                world: true,
             },
             learned: 0,
             read: 0,
@@ -1347,6 +1475,7 @@ mod tests {
             books: Vec::new(),
             attended: Vec::new(),
             near: Vec::new(),
+            world: None,
         }
     }
 
@@ -1463,6 +1592,55 @@ mod tests {
             .collect();
         assert!(words.iter().any(|w| w.starts_with("argent")), "{attended}");
         assert!(words.iter().any(|w| w.starts_with("où")), "{attended}");
+    }
+
+    #[test]
+    fn with_the_small_world_a_scene_is_heard_named_and_answered() {
+        let mut a = spin();
+        assert!(a.scene(0.7, Some(1)).is_err(), "no world yet");
+        a.setup.words = true;
+        a.setup.dialogues = true;
+        a.peers = Peers::new(
+            Asking {
+                copies: false,
+                ..ASKING
+            },
+            Box::new(
+                Words::new(
+                    STACKING,
+                    Counts::new(3, 0.8, None, None),
+                    Chunking::After(vec![letters(" ")[0]]),
+                )
+                .attending(SEEING, &letters(TURN)),
+            ),
+        );
+        let mut world = World::new(WORLD);
+        let retina = Retina::drawn(WORLD ^ 0x5151);
+        let mut text = String::new();
+        for _ in 0..600 {
+            let scene = world.scene(1);
+            text += &format!(
+                "{TURN}{} {TURN}{} {TURN}",
+                retina.sees(&scene),
+                scene.things[0].said(0)
+            );
+        }
+        a.read(&text, true);
+        a.world = Some((world, retina));
+        let (learned, read) = (a.learned, a.read);
+        let scene = a.scene(0.7, Some(3)).expect("a scene");
+        let grid = scene["grid"].as_array().expect("cells");
+        assert_eq!(grid.len(), 6);
+        let things = scene["things"].as_array().expect("things");
+        assert!(!things.is_empty() && things.len() <= 3, "{scene}");
+        for t in things {
+            assert!(SHAPES.iter().any(|s| t["named"]["shape"] == s.0), "{t}");
+            assert!(PLACES.iter().any(|p| t["named"]["place"] == *p), "{t}");
+        }
+        assert!(scene["said"].is_string() && scene["marks"].is_string());
+        // The scene was heard without learning from it.
+        assert_eq!(a.learned, learned);
+        assert!(a.read > read);
     }
 
     #[test]

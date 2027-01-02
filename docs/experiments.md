@@ -6484,3 +6484,77 @@ RARE=20 ONLY="families of the word before" cargo run --release --example senses 
 ```
 
 `FAMILY`, `LINKS`, `NEAR`, `EVERY`, `RARE`, `THREADS` and `ONLY` must not be set for the official run: its first line ends "10 nearest, families at 0.3 for words met fewer than 0 times (0: all), every 20000 words, links shared 0.5".
+
+## 51. In a small world of shapes and colours, does SPIN link French words to what it sees?
+
+*Predictions written on 2 January 2027, before the official worlds were drawn for this experiment.*
+
+### Question
+
+Until now SPIN's words were grounded in nothing but other words (experiment 50). A world model needs words linked to what is seen. This asks, in the smallest world that can fail: when each scene is read as the marks a retina hands over, and followed by a French sentence naming one of its things, does attention made of counts (experiment 49) link the words to the marks? Is a sentence easier to foresee after its own scene? Does SPIN find which of four scenes a sentence fits? Does it name the colour, shape and place of what it sees? Does any of it carry over to a shape and a colour never seen together?
+
+It is not a world of pixels, of movement or of physics. The marks are symbols that are not words, drawn again for each world, and the retina that makes them is given.
+
+### Setup
+
+- **The world** (`src/worlds/shapes.rs`): a grid of 6 by 6 cells holding one to three things, each in a quarter of its own. A thing is a shape (a square of 2 by 2 cells, a cross of 5, a bar of 3, a triangle of 4) of a colour (red, blue, green, yellow), its box placed at random in its quarter. A sentence names one of the things, in one of four ways: "il y a une croix verte en haut à gauche.", "je vois une croix verte en haut à gauche.", "en haut à gauche, une croix verte.", "regarde la croix verte en haut à gauche." Colours agree with the name: "vert" and "verte", "bleu" and "bleue".
+- **The retina** (given, as genes): it reads the coloured cells row after row and hands over four marks for each: its colour, which of its eight neighbours have the same colour, its row, its column. Each mark is a pseudo-word of three consonants (no "q", the turn mark, and no "y", a word of the sentences), drawn at random for each world: 272 marks, none a word of the sentences or the beginning of another mark. The retina does not find shapes: it sees cells and their neighbours. Most patterns of neighbours belong to one shape only (the middle of a cross, a corner of a square); the top of a triangle and the top arm of a cross give the same one. Things of the same colour in quarters side by side may touch, and then give patterns of both. A scene of one thing is 12 to 20 marks; of three, up to 60.
+- **Pairs held**: each world holds one colour for each shape, each colour once (so that every colour is still said of a masculine and of a feminine name). The scenes read never show them.
+- **Courses** (`examples/world`): each world reads 3,000 scenes, each as "qq <marks>. qq <sentence> qq ": the scene as a turn, the sentence as the turn after it, then a silence, a turn in which nothing is said. About 530,000 letters, of which about 115,000 are letters of sentences; the last half is scored on the letters of sentences. Worlds differ by their seed only: nothing is downloaded.
+- **Peers**: as in the chat's way of dialogues (as in experiments 49 and 50), with no attention or with attention.
+- **Attention**, two changes from experiment 49 (`src/texts/attention.rs`):
+  - **A turn in which nothing was said answers nothing.** Attention learns each turn as an answer to the turn before. Without the silence, the next scene was learned as an answer to each sentence, so half the turns answered were scenes, and words said in every sentence ("en", "à") looked twice as likely after a scene as after any line: they took most of what attention foresaw. With the silence, the sentence before is answered by nothing, and the scene after it answers nothing. In the conversations and plays read in experiments 48 to 50, no turn is empty (0 of 977,779); a turn whose only words are longer than 16 letters counts as empty too, since attention keeps no longer word (not counted).
+  - **Odds multiplied rather than mixed** (`SEEING`: `times` 30). In experiment 49 attention mixed its own odds into the stage's, with a weight up to 0.3: on sentences this regular, where the stage is nearly sure of most letters, that cost more than it gave. Now the odds of each next letter are multiplied by one plus 30 times the share of the mass of the words attended to whose next letter it is (scaled down when that mass is small, as the weight was), then made to add up to one again. A letter the stage is sure of stays sure; where the stage leaves a choice open (which colour, which shape), attention moves it.
+  - In both rows with attention, no word of the line is said again (copy 0): the marks never come in sentences.
+
+**Rows**:
+- no attention;
+- attention mixed: as in experiment 49, saying no word of the line again;
+- attention multiplied (`SEEING`): the way tested;
+- attention multiplied, sentences of other scenes: the same scenes and the same sentences, but each sentence names a thing of the scene 1,500 scenes away, so that nothing links a sentence to the scene before it: a control.
+
+**Measures**, on copies after the course, with scenes drawn after the 3,000 of the course from the same world: 20 scenes of each count of things (one, two, three) of pairs seen, and 40 scenes of one thing of a pair held. Each comes with a sentence naming one of its things (the way drawn), and three other scenes with as many things, none holding that shape of that colour in that quarter.
+- **Own scene against another**: the bits per letter of the sentence after its own scene, minus after the first other scene.
+- **Of four**: the share of scenes after which the sentence takes fewer bits than after each of the three others; when some cost exactly the same (the scene changed nothing), the credit is shared among them. By chance: 0.25.
+- **Naming, by a choice among four**: the sentence as said, against the same with each of the three other colours (shapes, quarters), in the same way of saying; right when the true one takes the fewest bits, the credit shared as above. "Any present": when the one chosen is that of any thing of the scene. By chance: 0.25 for quarters; about 1/3 for colours and shapes of pairs seen, since one of the four makes a pair held, never read.
+- **What it says**: after 20 scenes of one thing, up to 80 letters drawn from its odds (warmth 1), until it says the mark; whether its words hold the colour (either form), the shape, and both words of the quarter.
+- Bits per letter of sentences; peers.
+
+| Given | Learned |
+|---|---|
+| The retina: cells read row after row, four marks for each; marks drawn per world; the grid, the things, the sentences; the silence; attention's settings (`times` 30, copy 0) | Which marks go with which words; which words come after a scene |
+
+**Where the numbers come from** (`target/exp51/`):
+- **A first try** (`practice1.txt`; practice: worlds 0 to 7; the first code, with attention mixed as in experiment 49, no silence, ties not shared): with attention, sentences were 0.1067 bit per letter harder to foresee than without (in 8 of 8 worlds). A sentence was still easier after its own scene of one thing than after another (8 of 8), and it found its own scene of four 0.531 of the time. But what it said after a scene named its colour 0.219, its shape 0.213 and its quarter 0.144 of the time, no better than without attention; and sentences of pairs held were harder after their own scene (0 of 8).
+- **Odds multiplied** (`times3.txt`, `TIMES-*.txt`; still no silence): 3, 10 and 30 times, 0.0046, 0.0068 and 0.0077 bit per letter better than no attention. But after a scene, attention foresaw first "à" and "en" (0.500 each), words of every sentence, and most of what it said after a scene of one thing was only its quarter ("en bas à gauche."): at 30 times it named the shape 0.269 of the time.
+- **With the silence** (`sil-*.txt`): 10, 30 and 100 times, 0.0206, 0.0220 and 0.0148 better than no attention; at 30 times, of four 0.956 for scenes of one thing, the shape said 0.613 of the time. After a green square at the bottom right, attention foresaw "carré" 0.180, "un" 0.088, "vert" 0.046, "le" 0.040, "bas" 0.040, "droite." 0.027, "croix" 0.025, "jaune" 0.022. Words of the line weighed equally rather than by their surprise, 30 times: 0.0239 better; the weights by surprise of experiment 49 were kept (within 0.002). Attention mixed, with the silence: 0.0828 worse than no attention. 30 times was kept.
+- **Practice** (`practice.txt`) and **rehearsal** (`pred.txt`: worlds 100 to 131), the code as it is now: the predictions are written from the rehearsal.
+- **Official**: worlds 1,000 to 1,031. No run has drawn them.
+- **Why these bounds**: on the rehearsal, course by course, the bits of sentences of attention multiplied against no attention spread with a standard deviation of 0.0016; of four, for scenes of one, two and three things and of a pair held, 0.047, 0.120, 0.111 and 0.064; naming of one thing, the colour 0.118, the shape 0.043, the quarter 0.095; against no attention, 0.122, 0.099 and 0.155; the shape said, 0.090, and against the control 0.140. Over 32 worlds a mean moves by about twice the standard deviation over the root of 32 by chance (a rough guide): 0.0006; 0.017, 0.042, 0.039, 0.023; 0.042, 0.015, 0.034; 0.043, 0.035, 0.055; 0.032, 0.049.
+
+**On the rehearsal**, mean over the 32 worlds, as printed on the summary lines (attention multiplied against its control: as printed on the lines "attention against its control"):
+
+| Row | Bits of sentences | against no attention | Of four: 1, 2, 3 things | Of four, pair held | Named, 1 thing: colour, shape, quarter | Named, pair held: colour, shape | Said, 1 thing: colour, shape, quarter |
+|---|---|---|---|---|---|---|---|
+| no attention | 0.2216 | | 0.273, 0.255, 0.232 | 0.260 | 0.339, 0.325, 0.255 | 0.000, 0.000 | 0.250, 0.248, 0.234 |
+| attention mixed | 0.3044 | +0.0828 (lower in 0 of 32) | 0.661, 0.484, 0.378 | 0.145 | 0.423, 0.792, 0.494 | 0.000, 0.000 | 0.337, 0.405, 0.111 |
+| attention multiplied | 0.1986 | −0.0230 (32 of 32) | 0.953, 0.680, 0.487 | 0.862 | 0.619, 0.966, 0.561 | 0.000, 0.000 | 0.433, 0.617, 0.445 |
+| attention multiplied, sentences of other scenes | 0.2362 | +0.0147 (0 of 32) | 0.259, 0.255, 0.217 | 0.283 | 0.339, 0.362, 0.236 | 0.000, 0.000 | 0.259, 0.281, 0.230 |
+
+Own scene against another, attention multiplied: −0.1030, −0.0461 and −0.0240 bit per letter for scenes of one, two and three things, −0.0861 for a pair held, lower in 32 of 32 each; its control +0.0007, +0.0013, −0.0011 and −0.0024. No second peer was born in any world and row. 436 s, 1.5 GB, 8 runs at a time.
+
+### Predictions
+
+**Checks, not predictions:** 128 lines, 4 rows for each of the 32 worlds; no second peer born in any world and row (if one is, it is reported, and predictions 2 to 8 are judged with and without that world, "without" computed from the lines of each world; a prediction holds only if it holds both ways); no attention: own scene against another within 0.005 bit per letter of 0 for each count of things, and of four within 0.1 of 0.25 (without attention, SPIN sees of the scene at most its last marks before the mark).
+
+**Predictions**, on the official worlds (1,000 to 1,031), 32 worlds. Values are means over the worlds, as printed on the summary lines; a difference between rows is the difference of these means, with the worlds where it went the way said, as printed where printed and otherwise from the lines of each world. A bound counts as within it.
+1. **Seeing helps foresee.** Attention multiplied: bits of sentences at least 0.015 lower than no attention, lower in at least 30 of 32 worlds.
+2. **A sentence fits its own scene.** Attention multiplied: for scenes of one thing, own scene against another at least 0.05 bit per letter lower, lower in at least 30 of 32; of four at least 0.85, 0.55 and 0.38 for scenes of one, two and three things.
+3. **It names what it sees.** Attention multiplied, scenes of one thing, by a choice among four: the shape at least 0.85, the colour at least 0.5, the quarter at least 0.45; each at least 0.15 above no attention.
+4. **The control sees nothing.** Attention multiplied, sentences of other scenes: for scenes of one thing, of four at most 0.40, and own scene against another within 0.01 bit per letter of 0; its bits of sentences at least 0.025 higher than attention multiplied's.
+5. **Seeing carries over to pairs never seen, to foresee.** Attention multiplied, pairs held: own scene against another at least 0.04 bit per letter lower, lower in at least 30 of 32; of four at least 0.7.
+6. **But not to name them.** Attention multiplied, pairs held, by a choice among four: the colour and the shape each at most 0.1.
+7. **Mixed as in experiment 49, attention costs on such sentences.** Attention mixed: bits of sentences at least 0.05 higher than no attention, higher in at least 30 of 32.
+8. **What it says names the shape it sees.** Attention multiplied, after a scene of one thing: the shape said at least 0.45 of the time, at least 0.15 more than its control.
+
+Predictions 6 and 7 are nearly checks: on the rehearsal the colour and shape of a pair held were never chosen, in any world, and mixing cost 0.0828 with a standard deviation of 0.0005. Not predicted, but reported: each world; colours and quarters for scenes of two and three things, strictly and for any thing present; the colour and quarter said; the mixed row; bits of scenes; what attention foresees after the first scene of each world.

@@ -63,6 +63,8 @@ button:disabled { opacity: .45; cursor: wait; }
 svg { width: 100%; height: 120px; display: block; margin-top: 10px; }
 .chat .you { margin: 8px 0 2px; color: var(--dim); }
 .chat .it { margin: 0 0 12px; }
+.chat svg.scene { width: 96px; height: 96px; margin: 4px 0; }
+.chat .named { color: var(--dim); font-size: 12px; margin: -8px 0 12px; }
 .err { color: rgb(var(--heat)); }
 @media (max-width: 720px) { section { grid-template-columns: 1fr; gap: 10px; } .bar, main { padding-left: 16px; padding-right: 16px; } }
 </style>
@@ -124,6 +126,7 @@ Speaking teaches it nothing. What it learns here is lost when the server stops, 
         <label><input type="checkbox" id="dialogues">read French plays whose turns are marked, hear each message as a turn, answer with a turn</label>
         <label id="attendsl"><input type="checkbox" id="attends">attend to your line: its words lead to the words that usually answer them, and may be said again (exp. 49)</label>
         <label id="sensesl"><input type="checkbox" id="senses">place words by their neighbours: words met between the same words are near, and lend each other what follows them and what answers them (exp. 50)</label>
+        <label id="worldl"><input type="checkbox" id="world">see a small world: scenes of shapes and colours, each followed by a French sentence naming one of its things; attention then multiplies its odds and says no word of your line again (exp. 51)</label>
         <p>Experiment 49: with attention, the true answer was easier to foresee, and more after its own line than after another, through copying its words; what SPIN says does not answer yet.</p>
         <p>Experiment 50: placing words by their neighbours, it found a sense of use by itself (34 % of the nearest words of listed words of the same kind, against 1 % by chance), which helped foresee a little; the nearest words of your words show in its state.</p>
         <p>It reads L'Avare and Don Juan, and Claire's interviews and classical theatre when they are cleaned, each turn begun by a mark in place of the name of who speaks. Your message is heard as a turn;
@@ -176,6 +179,10 @@ Speaking teaches it nothing. What it learns here is lost when the server stops, 
       <textarea id="say" style="min-height:44px" placeholder="Your message"></textarea>
       <button id="send">Send</button>
     </div>
+    <div class="row">
+      <button id="scene">Show it a scene</button>
+      <span class="said-note">With the small world (exp. 51): it sees a scene it draws from its world, as the marks of its retina, and answers. Under it, the colour, shape and place it finds most likely for each thing, by a choice among four sentences.</span>
+    </div>
   </div>
 </section>
 </main>
@@ -197,10 +204,15 @@ function ways(s) {
   if (s.phrases) w.push("phrases");
   if (s.dialogues) w.push(s.attends && s.words ? "dialogues, attending" : "dialogues");
   if (s.dialogues && s.words && s.senses) w.push("senses of words");
+  if (s.dialogues && s.words && s.attends && s.world) w.push("a small world");
   return w.join(", ");
 }
 
+// The scene button follows the ways SPIN runs with, not those ticked on the form.
+let sees = false;
 function state(s) {
+  sees = s.setup.dialogues && s.setup.words && s.setup.attends && s.setup.world;
+  $("scene").disabled = !sees;
   const cells = [
     ["peers", s.peers], ["peer reading", s.reading],
     ["surprise lately", s.lately.toFixed(2) + " bits"],
@@ -236,6 +248,7 @@ function shown(w) {
   $("dialogues").checked = w.dialogues;
   $("attends").checked = w.attends;
   $("senses").checked = w.senses;
+  $("world").checked = w.world;
   $(w.dwells > 0 ? "dwell" : w.relearns > 0 ? "relearn" : "never").checked = true;
   if (w.dwells > 0) $("dwells").value = w.dwells;
   if (w.relearns > 0) $("relearns").value = w.relearns;
@@ -263,10 +276,14 @@ function allowed() {
   $("attendsl").classList.toggle("off", !attends);
   $("senses").disabled = !attends;
   $("sensesl").classList.toggle("off", !attends);
+  // The small world needs attention.
+  const world = attends && $("attends").checked;
+  $("world").disabled = !world;
+  $("worldl").classList.toggle("off", !world);
   $("phrases").disabled = !$("words").checked;
   $("phrasesl").classList.toggle("off", !$("words").checked);
 }
-for (const id of ["all", "neighbours", "council", "words", "dialogues"]) $(id).onchange = allowed;
+for (const id of ["all", "neighbours", "council", "words", "dialogues", "attends"]) $(id).onchange = allowed;
 
 function esc(c) { return c === " " ? "&nbsp;" : c.replace("&", "&amp;").replace("<", "&lt;"); }
 
@@ -315,7 +332,7 @@ async function post(path, body) {
 $("setup").onclick = async () => {
   const twice = document.querySelector("input[name=twice]:checked").value;
   const asked = {
-    neighbours: $("neighbours").checked, council: $("council").checked, words: $("words").checked, before: +document.querySelector("input[name=before]:checked").value, phrases: $("phrases").checked, dialogues: $("dialogues").checked, attends: $("attends").checked, senses: $("senses").checked,
+    neighbours: $("neighbours").checked, council: $("council").checked, words: $("words").checked, before: +document.querySelector("input[name=before]:checked").value, phrases: $("phrases").checked, dialogues: $("dialogues").checked, attends: $("attends").checked, senses: $("senses").checked, world: $("world").checked,
     dwells: twice === "dwells" ? (+$("dwells").value || 0.2) : 0, relearns: twice === "relearns" ? (+$("relearns").value || 5) : 0,
   };
   $("setup").disabled = true; busy(true, "reading its books again");
@@ -390,6 +407,27 @@ $("send").onclick = async () => {
     history.push({role: "assistant", content: said});
   } catch (e) { it.innerHTML = `<span class="err">Error: ${e.message}</span>`; history.pop(); }
   finally { $("send").disabled = false; busy(false); }
+};
+// A scene from its small world: drawn here, answered there.
+const FILLS = ["#d64541", "#3b6fd4", "#2e9e52", "#e6b422"];
+$("scene").onclick = async () => {
+  $("scene").disabled = true; busy(true, "looking");
+  try {
+    const r = await post("/scene", {warmth: +$("warmth").value});
+    const cells = r.grid.flatMap((row, y) => row.map((c, x) => c < 0 ? "" :
+      `<rect x="${x * 10}" y="${y * 10}" width="9" height="9" fill="${FILLS[c]}"/>`)).join("");
+    const you = document.createElement("div"); you.className = "you";
+    you.innerHTML = `you › <svg class="scene" viewBox="0 0 60 60" role="img" aria-label="${r.things.map(t => t.said).join(" ")}">` +
+      `<rect width="60" height="60" fill="var(--faint)"/>${cells}</svg>`;
+    you.title = r.marks;
+    const it = document.createElement("div"); it.className = "it"; it.textContent = "spin › " + (r.said || "…");
+    const named = document.createElement("div"); named.className = "named";
+    const mark = (a, b) => a === b ? `${a} ✓` : `${a} ✗ (${b})`;
+    named.innerHTML = r.things.map(t => `${mark(t.named.shape, t.shape)} · ${mark(t.named.colour, t.colour)} · ${mark(t.named.place, t.place)}`).join("<br>");
+    $("talk").append(you, it, named);
+    state(r.state);
+  } catch (e) { const it = document.createElement("div"); it.innerHTML = `<span class="err">Error: ${e.message}</span>`; $("talk").append(it); }
+  finally { $("scene").disabled = !sees; busy(false); }
 };
 $("say").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("send").click(); } };
 

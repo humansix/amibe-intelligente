@@ -22,8 +22,13 @@ pub struct Attending {
     pub links: bool,
     /// Weight given to saying again the words of the line, against the links.
     pub copy: f32,
-    /// How much the words attended to may weigh, at most, in the odds of the next letter.
+    /// How much the words attended to may weigh, at most, in the odds of the next letter, mixed with the stage's.
     pub weight: f32,
+    /// If above 0, the odds of the next letter are multiplied rather than mixed (experiment 51): each by one plus this
+    /// many times the share of the mass of the words attended to whose next letter it is, scaled down as `weight`
+    /// is when that mass is small, then made to add up to one again. Attention then moves only the odds the stage
+    /// leaves open: a letter the stage is sure of stays sure. 0: mixed, with `weight`.
+    pub times: f32,
     /// Links learned from a line drawn at random among the last ones, rather than the line just before; the turn
     /// is still foreseen from the line just before: a control.
     pub random: bool,
@@ -36,7 +41,16 @@ pub const ATTENDING: Attending = Attending {
     links: true,
     copy: 0.5,
     weight: 0.3,
+    times: 0.0,
     random: false,
+};
+
+/// Chosen on practice in experiment 51, for scenes and the sentences that name what is in them: odds multiplied 30
+/// times rather than mixed, and no word of the line said again.
+pub const SEEING: Attending = Attending {
+    copy: 0.0,
+    times: 30.0,
+    ..ATTENDING
 };
 
 /// A link counts once a word was in this many lines answered, and once it led to a word in this many answers.
@@ -122,7 +136,8 @@ impl Attention {
             }
             return;
         }
-        if learns && !self.teacher.is_empty() {
+        // A turn in which nothing was said answers nothing (experiment 51).
+        if learns && !self.teacher.is_empty() && !self.turn.is_empty() {
             self.learn();
         }
         let line = self.kept();
@@ -283,8 +298,15 @@ impl Attention {
         if m <= 0.0 {
             return odds;
         }
-        let share = self.p.weight * m / (m + HALF);
-        let mixed: Odds = std::array::from_fn(|i| (1.0 - share) * odds[i] + share * next[i] / m);
+        let mixed: Odds = if self.p.times > 0.0 {
+            let gain = self.p.times * m / (m + HALF);
+            let raised: Odds = std::array::from_fn(|i| odds[i] * (1.0 + gain * next[i] / m));
+            let all: f32 = raised.iter().sum();
+            std::array::from_fn(|i| raised[i] / all)
+        } else {
+            let share = self.p.weight * m / (m + HALF);
+            std::array::from_fn(|i| (1.0 - share) * odds[i] + share * next[i] / m)
+        };
         // The letter that would go on with the mark keeps its odds; the others share the rest as mixed.
         if begun.len() < self.mark_letters.len() && self.mark_letters.starts_with(begun) {
             let x = self.mark_letters[begun.len()] as usize;
@@ -303,6 +325,11 @@ impl Attention {
             .iter()
             .map(|(s, w)| (s.letters.clone(), *w))
             .collect()
+    }
+
+    /// The words it foresees in the turn begun, with their masses, the heaviest first.
+    pub fn foreseen(&self) -> Vec<(Vec<u8>, f32)> {
+        self.candidates.clone()
     }
 
     /// Numbers it holds: links, and the counts beside them.
@@ -409,6 +436,45 @@ mod tests {
         // Its odds still add up to one.
         let all: f32 = copy.expects().iter().sum();
         assert!((all - 1.0).abs() < 1e-4, "{all}");
+    }
+
+    #[test]
+    fn multiplied_odds_keep_a_sure_letter_sure_and_move_an_open_choice() {
+        let mut a = Attention::new(SEEING, 1, &letters("qq "));
+        a.candidates = vec![(letters("verte "), 0.2), (letters("bas "), 0.05)];
+        let (i, v, r) = (letters("i")[0], letters("v")[0], letters("r")[0]);
+        // The stage is sure of the next letter: it stays sure.
+        let mut sure = [1e-4f32; LETTERS];
+        sure[i as usize] = 1.0 - 1e-4 * (LETTERS - 1) as f32;
+        let moved = a.moves(sure, &[]);
+        assert!(moved[i as usize] > 0.99, "{}", moved[i as usize]);
+        // Two letters are open: the one of the word attended to is raised.
+        let mut open = [0f32; LETTERS];
+        open[v as usize] = 0.5;
+        open[r as usize] = 0.5;
+        let moved = a.moves(open, &[]);
+        assert!(moved[v as usize] > 0.9, "{}", moved[v as usize]);
+        let all: f32 = moved.iter().sum();
+        assert!((all - 1.0).abs() < 1e-5, "{all}");
+        // Mixed as in experiment 49, the sure letter loses some of its odds.
+        let mut b = Attention::new(ATTENDING, 1, &letters("qq "));
+        b.candidates = a.candidates.clone();
+        assert!(b.moves(sure, &[])[i as usize] < 0.9);
+    }
+
+    #[test]
+    fn a_turn_in_which_nothing_was_said_answers_nothing() {
+        let mut a = Attention::new(SEEING, 1, &letters("qq "));
+        let said = |a: &mut Attention, code: Code| a.ended(code, &[0], 1.0, true, true, None);
+        // A line, its answer, a silence, then a line after the silence.
+        for code in [10, 1, 20, 1, 1, 30, 1] {
+            said(&mut a, code);
+        }
+        assert_eq!(a.turns, 1);
+        assert_eq!(a.lines.get(&10), Some(&1));
+        // The answer was not learned as a line answered by the silence, nor the silence by the next line.
+        assert_eq!(a.lines.get(&20), None);
+        assert_eq!(a.answers.get(&30), None);
     }
 
     #[test]
