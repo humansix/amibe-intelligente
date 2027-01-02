@@ -122,6 +122,10 @@ pub trait Reader {
     fn attended(&self) -> Vec<(Vec<u8>, f32)> {
         Vec::new()
     }
+    /// Its placed words, each with its nearest words, if it places its words.
+    fn neighbours(&self) -> Vec<(Vec<u8>, Vec<Vec<u8>>)> {
+        Vec::new()
+    }
 }
 
 /// A boxed reader reads as the reader inside it.
@@ -194,6 +198,9 @@ impl Reader for Box<dyn Reader + Send> {
     }
     fn attended(&self) -> Vec<(Vec<u8>, f32)> {
         (**self).attended()
+    }
+    fn neighbours(&self) -> Vec<(Vec<u8>, Vec<Vec<u8>>)> {
+        (**self).neighbours()
     }
 }
 

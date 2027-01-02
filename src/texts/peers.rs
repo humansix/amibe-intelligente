@@ -1851,6 +1851,11 @@ impl Reader for Peers {
     fn attended(&self) -> Vec<(Vec<u8>, f32)> {
         self.peers[self.now].reader.attended()
     }
+
+    /// The placed words of the reading peer.
+    fn neighbours(&self) -> Vec<(Vec<u8>, Vec<Vec<u8>>)> {
+        self.peers[self.now].reader.neighbours()
+    }
 }
 
 #[cfg(test)]

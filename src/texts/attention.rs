@@ -9,6 +9,7 @@
 use std::collections::{HashMap, VecDeque};
 
 use crate::texts::reading::{LETTERS, Odds};
+use crate::texts::senses::Senses;
 
 /// How a stage attends to the line before the turn begun.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -101,7 +102,15 @@ impl Attention {
     }
 
     /// A chunk ended: a word of the turn, or the mark that ends it.
-    pub fn ended(&mut self, code: Code, letters: &[u8], bits: f32, cell: bool, learns: bool) {
+    pub fn ended(
+        &mut self,
+        code: Code,
+        letters: &[u8],
+        bits: f32,
+        cell: bool,
+        learns: bool,
+        senses: Option<&Senses>,
+    ) {
         if code != self.mark {
             if code != 0 {
                 self.turn.push(Said {
@@ -131,7 +140,7 @@ impl Attention {
             self.earlier.pop_front();
         }
         self.turn.clear();
-        self.candidates = self.scores();
+        self.candidates = self.scores(senses);
     }
 
     /// The turn that ended answered the notebook: its words are counted after each word of the notebook.
@@ -189,17 +198,27 @@ impl Attention {
 
     /// The words of the turn begun, each with the mass the notebook gives it: what the words of the line lead to
     /// more than any line does, and the words of the line themselves.
-    fn scores(&self) -> Vec<(Vec<u8>, f32)> {
+    fn scores(&self, senses: Option<&Senses>) -> Vec<(Vec<u8>, f32)> {
         let mut mass: HashMap<Code, (f32, Vec<u8>)> = HashMap::new();
         if self.p.links && self.turns > 0 {
+            // Each word of the line, and its nearest words if the stage places its words, with a share.
+            let mut sources: Vec<(Code, f32)> = Vec::new();
             for (q, w) in &self.notebook {
-                let Some(&n) = self.lines.get(&q.code) else {
+                sources.push((q.code, *w));
+                if let Some(senses) = senses.filter(|s| s.p.links > 0.0) {
+                    for &(v, near) in senses.near(q.code) {
+                        sources.push((v, w * near * senses.p.links));
+                    }
+                }
+            }
+            for &(q, w) in &sources {
+                let Some(&n) = self.lines.get(&q) else {
                     continue;
                 };
                 if n < LINES {
                     continue;
                 }
-                let Some(after) = self.links.get(&q.code) else {
+                let Some(after) = self.links.get(&q) else {
                     continue;
                 };
                 for (&a, &k) in after {
