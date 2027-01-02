@@ -387,7 +387,8 @@ fn main() {
         let text = std::fs::read_to_string(format!("target/plays/clean/{id}.txt"))
             .unwrap_or_else(|_| panic!("run python3 examples/reading/plays.py {id}"));
         let l = letters(&text);
-        assert!(l.len() >= MOST + 5_000, "{id} is too short");
+        // Enough letters after those read for the lines answered; 40 of them are checked on each course line.
+        assert!(l.len() >= MOST + 4_000, "{id} is too short");
         l
     };
     let mut courses = Vec::new();

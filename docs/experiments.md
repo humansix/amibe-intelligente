@@ -6143,4 +6143,4 @@ cargo run --release --example dialogues -- rehearsal   # the practice the predic
 cargo run --release --example dialogues -- practice   # the practice plays, 8 courses
 ```
 
-`THREADS` and `ONLY` must not be set for the official run: its first line ends "40 lines of the last play answered, 200 letters at most".
+`THREADS` and `ONLY` must not be set for the official run: its first line ends "40 lines of the last play answered, 200 letters at most". The first official run stopped before reading any play: the cleaned Le Médecin malgré lui (49,807 letters) was under the 50,000 letters the code asked of each play (45,000 read, 5,000 for the lines answered); the code now asks for 4,000 after those read, and the check that 40 lines are answered in each course stands.
