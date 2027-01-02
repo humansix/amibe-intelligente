@@ -197,7 +197,7 @@ impl Retina {
     }
 
     /// What it hands over of a scene: for each coloured cell, row after row, the marks of its colour, of the pattern of
-    /// its neighbours of the same colour, of its row and of its column; a full stop at the end.
+    /// its neighbours of the same colour, of its row and of its column.
     pub fn sees(&self, scene: &Scene) -> String {
         let grid = scene.grid();
         let mut marks: Vec<&str> = Vec::new();
@@ -224,7 +224,7 @@ impl Retina {
                 ]);
             }
         }
-        format!("{}.", marks.join(" "))
+        marks.join(" ")
     }
 }
 
@@ -369,7 +369,7 @@ mod tests {
         let seen = retina.sees(&Scene {
             things: vec![cross],
         });
-        let marks: Vec<&str> = seen.trim_end_matches('.').split(' ').collect();
+        let marks: Vec<&str> = seen.split(' ').collect();
         assert_eq!(marks.len(), 5 * 4);
         // The middle of the cross, the third cell read, has its four neighbours up, left, right and down.
         let middle = (1 << 1) | (1 << 3) | (1 << 4) | (1 << 6);
@@ -388,11 +388,7 @@ mod tests {
             let seen = retina.sees(&Scene {
                 things: vec![thing],
             });
-            let marks: Vec<String> = seen
-                .trim_end_matches('.')
-                .split(' ')
-                .map(str::to_string)
-                .collect();
+            let marks: Vec<String> = seen.split(' ').map(str::to_string).collect();
             marks.chunks(4).map(|m| m[1].clone()).collect()
         };
         let all: Vec<Vec<String>> = (0..4).map(patterns).collect();

@@ -3,7 +3,7 @@
 //!     cargo run --release --example world -- [practice | rehearsal | official]
 //!
 //! Each course is a world of its own (`src/worlds/shapes.rs`): scenes of one to three shapes on a grid of 6 by 6, each
-//! followed by a French sentence naming one of them, then a silence: "qq <what the retina hands over>. qq il y a une
+//! followed by a French sentence naming one of them, then a silence: "qq <what the retina hands over> qq il y a une
 //! croix verte en haut à gauche. qq ". The retina hands over four marks for each coloured cell (its colour, the pattern
 //! of its neighbours of the same colour, its row, its column), pseudo-words of consonants drawn again for each world.
 //! One colour of each shape is never seen while learning: the pairs held. SPIN's peers read as in the chat's way of
@@ -56,17 +56,20 @@ struct Row {
     blind: bool,
 }
 
-/// A scene asked about: the thing named, the way it is said, and three other scenes that do not hold that shape of
-/// that colour in that quarter, with as many things.
+/// A scene asked about: the thing named, the way it is said, three other scenes that do not hold that shape of that
+/// colour in that quarter, with as many things, and three more such scenes that hold another thing in that quarter.
 struct Test {
     scene: Scene,
     named: usize,
     template: usize,
     others: Vec<Scene>,
+    near: Vec<Scene>,
 }
 
 /// A world: what is read, with or without sentences of other scenes, the letters of sentences in it, and the tests.
 struct Course {
+    /// Scenes asked about of one, two and three things read during the course, and read with the same sentence.
+    read: Vec<(usize, usize)>,
     seed: u64,
     retina: Retina,
     held: [usize; 4],
@@ -82,11 +85,17 @@ fn test(world: &mut World, scene: Scene) -> Test {
     let named = world.below(scene.things.len());
     let template = world.below(TEMPLATES);
     let thing = scene.things[named];
-    let mut others = Vec::new();
+    let (mut others, mut near) = (Vec::new(), Vec::new());
     while others.len() < 3 {
         let other = world.scene(scene.things.len());
         if !other.holds(&thing) {
             others.push(other);
+        }
+    }
+    while near.len() < 3 {
+        let other = world.scene(scene.things.len());
+        if !other.holds(&thing) && other.things.iter().any(|t| t.place == thing.place) {
+            near.push(other);
         }
     }
     Test {
@@ -94,7 +103,13 @@ fn test(world: &mut World, scene: Scene) -> Test {
         named,
         template,
         others,
+        near,
     }
+}
+
+/// The same things, in any order.
+fn same(a: &Scene, b: &Scene) -> bool {
+    a.things.len() == b.things.len() && a.things.iter().all(|t| b.things.contains(t))
 }
 
 fn course(seed: u64) -> Course {
@@ -144,7 +159,31 @@ fn course(seed: u64) -> Course {
         let scene = world.held_scene();
         held_tests.push(test(&mut world, scene));
     }
+    // How many scenes asked about were read during the course, and how many with the very same sentence.
+    let read: Vec<(usize, usize)> = (1..=3)
+        .map(|count| {
+            let tests: Vec<&Test> = seen
+                .iter()
+                .filter(|t| t.scene.things.len() == count)
+                .collect();
+            let met = tests
+                .iter()
+                .filter(|t| episodes.iter().any(|e| same(&e.0, &t.scene)))
+                .count();
+            let said = tests
+                .iter()
+                .filter(|t| {
+                    let sentence = t.scene.things[t.named].said(t.template);
+                    episodes
+                        .iter()
+                        .any(|e| same(&e.0, &t.scene) && e.0.things[e.1].said(e.2) == sentence)
+                })
+                .count();
+            (met, said)
+        })
+        .collect();
     Course {
+        read,
         seed,
         retina,
         held: world.held,
@@ -208,7 +247,7 @@ fn sd(x: &[f64]) -> f64 {
 }
 
 /// The measures of one scene asked about.
-const MEASURES: [&str; 9] = [
+const MEASURES: [&str; 13] = [
     "own",
     "other",
     "choice",
@@ -218,6 +257,10 @@ const MEASURES: [&str; 9] = [
     "shape_any",
     "place",
     "place_any",
+    "near",
+    "colour_drop",
+    "shape_drop",
+    "place_drop",
 ];
 
 /// One course read by one row, then asked.
@@ -261,65 +304,95 @@ fn run(row: Row, course: &Course) -> Value {
             })
             .sum()
     };
-    let judge = |t: &Test| -> [f64; 9] {
+    let judge = |t: &Test| -> [f64; 13] {
         let thing = t.scene.things[t.named];
         let state = after(&t.scene);
+        let apart: Vec<_> = t.others.iter().map(&after).collect();
         let true_said = thing.said(t.template);
         let own = cost(&*state, &true_said);
-        let others: Vec<f64> = t
-            .others
+        let others: Vec<f64> = apart.iter().map(|o| cost(&**o, &true_said)).collect();
+        let near: Vec<f64> = t
+            .near
             .iter()
             .map(|o| cost(&*after(o), &true_said))
             .collect();
         let length = letters(&true_said).len() as f64;
-        // The ones of four it finds cheapest: the true sentence, or the same with another colour, shape or quarter.
-        // Several tie when the scene changes nothing; the credit is then shared among them.
-        let best = |truth: usize, sentence: &dyn Fn(usize) -> String| -> Vec<usize> {
-            let costs: Vec<f64> = (0..4)
-                .map(|k| {
-                    if k == truth {
-                        own
-                    } else {
-                        cost(&*state, &sentence(k))
-                    }
-                })
-                .collect();
-            let least = costs.iter().copied().fold(f64::INFINITY, f64::min);
-            (0..4).filter(|&k| costs[k] == least).collect()
+        // The ones of four found best: several tie when the scene changes nothing; the credit is then shared.
+        let best = |scores: &[f64]| -> Vec<usize> {
+            let least = scores.iter().copied().fold(f64::INFINITY, f64::min);
+            (0..scores.len()).filter(|&k| scores[k] == least).collect()
         };
         let share = |chosen: &[usize], right: &dyn Fn(usize) -> bool| -> f64 {
             chosen.iter().filter(|&&k| right(k)).count() as f64 / chosen.len().max(1) as f64
         };
-        let colour = best(thing.colour, &|c| {
+        // The true sentence, or the same with another colour, shape or quarter: the bits each takes after its own
+        // scene, and how many fewer than after the three other scenes on average, what seeing this scene adds
+        // whatever the habits of the sentences.
+        let costs = |truth: usize, sentence: &dyn Fn(usize) -> String| -> (Vec<f64>, Vec<f64>) {
+            let sentences: Vec<String> = (0..4).map(sentence).collect();
+            let after_own: Vec<f64> = (0..4)
+                .map(|k| {
+                    if k == truth {
+                        own
+                    } else {
+                        cost(&*state, &sentences[k])
+                    }
+                })
+                .collect();
+            let drops: Vec<f64> = (0..4)
+                .map(|k| {
+                    let before = if k == truth {
+                        mean(&others)
+                    } else {
+                        mean(
+                            &apart
+                                .iter()
+                                .map(|o| cost(&**o, &sentences[k]))
+                                .collect::<Vec<_>>(),
+                        )
+                    };
+                    after_own[k] - before
+                })
+                .collect();
+            (after_own, drops)
+        };
+        let (colour, colour_drop) = costs(thing.colour, &|c| {
             said(thing.shape, c, thing.place, t.template)
         });
-        let shape = best(thing.shape, &|s| {
+        let (shape, shape_drop) = costs(thing.shape, &|s| {
             said(s, thing.colour, thing.place, t.template)
         });
-        let place = best(thing.place, &|p| {
+        let (place, place_drop) = costs(thing.place, &|p| {
             said(thing.shape, thing.colour, p, t.template)
         });
+        let (colour, shape, place) = (best(&colour), best(&shape), best(&place));
         let things = &t.scene.things;
         // Its own scene is chosen of four if no other is cheaper, shared with those as cheap.
-        let chosen = if others.iter().any(|&o| o < own) {
-            0.0
-        } else {
-            1.0 / (1 + others.iter().filter(|&&o| o == own).count()) as f64
+        let chosen = |rivals: &[f64]| -> f64 {
+            if rivals.iter().any(|&o| o < own) {
+                0.0
+            } else {
+                1.0 / (1 + rivals.iter().filter(|&&o| o == own).count()) as f64
+            }
         };
         [
             own / length,
             others[0] / length,
-            chosen,
+            chosen(&others),
             share(&colour, &|c| c == thing.colour),
             share(&colour, &|c| things.iter().any(|x| x.colour == c)),
             share(&shape, &|s| s == thing.shape),
             share(&shape, &|s| things.iter().any(|x| x.shape == s)),
             share(&place, &|p| p == thing.place),
             share(&place, &|p| things.iter().any(|x| x.place == p)),
+            chosen(&near),
+            share(&best(&colour_drop), &|c| c == thing.colour),
+            share(&best(&shape_drop), &|s| s == thing.shape),
+            share(&best(&place_drop), &|p| p == thing.place),
         ]
     };
     let gathered = |tests: &[&Test]| -> Value {
-        let judged: Vec<[f64; 9]> = tests.iter().map(|t| judge(t)).collect();
+        let judged: Vec<[f64; 13]> = tests.iter().map(|t| judge(t)).collect();
         let mut m = serde_json::Map::new();
         for (k, name) in MEASURES.iter().enumerate() {
             let v: Vec<f64> = judged.iter().map(|j| j[k]).collect();
@@ -447,13 +520,17 @@ fn main() {
     ];
     let courses: Vec<Course> = (0..courses).map(|k| course(first + k as u64)).collect();
     println!(
-        "experiment 51: {} worlds (seeds {} to {}), {EPISODES} scenes read in each with a sentence naming one of their \
-         things, the last half scored on the letters of sentences; asked: {TESTS} scenes of each count of things (1 to \
-         3), {HELD} of one thing of a pair held, each with 3 other scenes; {SAMPLED} answers of at most {ANSWER} letters; \
-         attention with copy {}, equal {}, mixed with weight {} or multiplied {} times, otherwise as in experiment 49",
+        "experiment 51: {} worlds (seeds {} to {}, marks drawn from the seed ^ 0x5151), {EPISODES} scenes read in each \
+         with a sentence naming one of their things, then a silence; in the control, the sentence of the scene {} \
+         scenes away; the last half scored on the letters of sentences; asked: {TESTS} scenes of each count of things \
+         (1 to 3), {HELD} of one thing of a pair held, each with 3 other scenes and 3 with another thing in the same \
+         quarter; {SAMPLED} answers of at most {ANSWER} letters, drawn at warmth 1; peers as in the chat's dialogues \
+         (further 2, relearning at 5 bits, peers born new); attention with copy {}, equal {}, mixed with weight {} or \
+         multiplied {} times, a turn with nothing said answering nothing, otherwise as in experiment 49",
         courses.len(),
         first,
         first + courses.len() as u64 - 1,
+        EPISODES / 2,
         seeing.copy,
         seeing.equal,
         mixed.weight,
@@ -467,7 +544,9 @@ fn main() {
             .map(|(s, &col)| format!("{} {}", SHAPES[s].0, COLOURS[col].0))
             .collect();
         println!(
-            "world {}: {} letters read, {} of sentences; pairs held: {}; marks of colours: {}",
+            "world {}: {} letters read, {} of sentences; pairs held: {}; marks of colours: {}; scenes asked about read \
+             during the course (with the same sentence): 1 thing {} ({}), 2 things {} ({}), 3 things {} ({}) of {TESTS} \
+             each",
             c.seed,
             c.text.len(),
             c.sentences.iter().filter(|&&s| s).count(),
@@ -475,7 +554,22 @@ fn main() {
             (0..4)
                 .map(|k| c.retina.colour(k).to_string())
                 .collect::<Vec<_>>()
-                .join(" ")
+                .join(" "),
+            c.read[0].0,
+            c.read[0].1,
+            c.read[1].0,
+            c.read[1].1,
+            c.read[2].0,
+            c.read[2].1
+        );
+    }
+    for count in 0..3 {
+        let all = (courses.len() * TESTS).max(1) as f64;
+        println!(
+            "scenes of {} asked about, read during the course: {:.3}, with the same sentence: {:.3}",
+            ["one thing", "two things", "three things"][count],
+            courses.iter().map(|c| c.read[count].0).sum::<usize>() as f64 / all,
+            courses.iter().map(|c| c.read[count].1).sum::<usize>() as f64 / all
         );
     }
     let started = std::time::Instant::now();
@@ -509,17 +603,21 @@ fn main() {
         for r in rs {
             let part = |v: &Value| {
                 format!(
-                    "own {:.4}, other {:.4}, of four {:.3}, colour {:.3} ({:.3}), shape {:.3} ({:.3}), place {:.3} \
-                     ({:.3})",
+                    "own {:.4}, other {:.4}, of four {:.3}, same quarter {:.3}, colour {:.3} ({:.3}), shape {:.3} \
+                     ({:.3}), place {:.3} ({:.3}), by what seeing adds {:.3} {:.3} {:.3}",
                     num(&v["own"]),
                     num(&v["other"]),
                     num(&v["choice"]),
+                    num(&v["near"]),
                     num(&v["colour"]),
                     num(&v["colour_any"]),
                     num(&v["shape"]),
                     num(&v["shape_any"]),
                     num(&v["place"]),
-                    num(&v["place_any"])
+                    num(&v["place_any"]),
+                    num(&v["colour_drop"]),
+                    num(&v["shape_drop"]),
+                    num(&v["place_drop"])
                 )
             };
             println!(
@@ -574,18 +672,23 @@ fn main() {
             let gap = column(k, &|v| num(&g(v)["own"]) - num(&g(v)["other"]));
             line += &format!(
                 "\n  {name}: own scene against another {:+.4} bits per letter, sd {:.4}, lower in {} of {}; of four \
-                 {:.3}; colour {:.3} (any present {:.3}), shape {:.3} ({:.3}), place {:.3} ({:.3})",
+                 {:.3}, same quarter {:.3}; colour {:.3} (any present {:.3}), shape {:.3} ({:.3}), place {:.3} ({:.3}); \
+                 by what seeing adds: colour {:.3}, shape {:.3}, place {:.3}",
                 mean(&gap),
                 sd(&gap),
                 gap.iter().filter(|&&x| x < 0.0).count(),
                 gap.len(),
                 mean(&column(k, &|v| num(&g(v)["choice"]))),
+                mean(&column(k, &|v| num(&g(v)["near"]))),
                 mean(&column(k, &|v| num(&g(v)["colour"]))),
                 mean(&column(k, &|v| num(&g(v)["colour_any"]))),
                 mean(&column(k, &|v| num(&g(v)["shape"]))),
                 mean(&column(k, &|v| num(&g(v)["shape_any"]))),
                 mean(&column(k, &|v| num(&g(v)["place"]))),
-                mean(&column(k, &|v| num(&g(v)["place_any"])))
+                mean(&column(k, &|v| num(&g(v)["place_any"]))),
+                mean(&column(k, &|v| num(&g(v)["colour_drop"]))),
+                mean(&column(k, &|v| num(&g(v)["shape_drop"]))),
+                mean(&column(k, &|v| num(&g(v)["place_drop"])))
             );
         }
         if k > 0 {
@@ -604,28 +707,63 @@ fn main() {
         println!("{line}");
         summary.push(line);
     }
-    // Attention against its control, scene by scene measures paired by world.
-    for (name, g) in &groups {
-        let gap = |k: usize| column(k, &|v| num(&g(v)["own"]) - num(&g(v)["other"]));
-        let (a, b) = (gap(2), gap(3));
-        let d: Vec<f64> = a.iter().zip(&b).map(|(x, y)| x - y).collect();
-        let pick = |k: usize, m: &str| column(k, &|v| num(&g(v)[m]));
-        let dc: Vec<f64> = pick(2, "colour")
-            .iter()
-            .zip(&pick(3, "colour"))
-            .map(|(x, y)| x - y)
-            .collect();
-        let line = format!(
-            "{name}, attention against its control: gap {:+.4}, sd {:.4}, lower in {} of {}; colour {:+.3}, higher in {} \
-             of {}",
-            mean(&d),
-            sd(&d),
-            d.iter().filter(|&&x| x < 0.0).count(),
-            d.len(),
-            mean(&dc),
-            dc.iter().filter(|&&x| x > 0.0).count(),
-            dc.len()
-        );
+    // Attention multiplied against no attention and against its control, world by world.
+    for (against, base) in [("no attention", 0), ("its control", 3)] {
+        for (name, g) in &groups {
+            let pick = |k: usize, f: &dyn Fn(&Value) -> f64| column(k, &|v| f(g(v)));
+            let gap = |v: &Value| num(&v["own"]) - num(&v["other"]);
+            let mut line = format!("{name}, attention multiplied against {against}:");
+            let d: Vec<f64> = pick(2, &gap)
+                .iter()
+                .zip(&pick(base, &gap))
+                .map(|(x, y)| x - y)
+                .collect();
+            line += &format!(
+                " gap {:+.4}, sd {:.4}, lower in {} of {};",
+                mean(&d),
+                sd(&d),
+                d.iter().filter(|&&x| x < 0.0).count(),
+                d.len()
+            );
+            for m in [
+                "choice",
+                "near",
+                "colour",
+                "shape",
+                "place",
+                "colour_drop",
+                "shape_drop",
+                "place_drop",
+            ] {
+                let d: Vec<f64> = pick(2, &|v| num(&v[m]))
+                    .iter()
+                    .zip(&pick(base, &|v| num(&v[m])))
+                    .map(|(x, y)| x - y)
+                    .collect();
+                line += &format!(
+                    " {m} {:+.3} (higher in {})",
+                    mean(&d),
+                    d.iter().filter(|&&x| x > 0.0).count()
+                );
+            }
+            println!("{line}");
+            summary.push(line);
+        }
+        let said = |k: usize, m: &str| column(k, &|v| num(&v["sampled"][m]));
+        let mut line =
+            format!("said after a scene of one thing, attention multiplied against {against}:");
+        for m in ["colour", "shape", "place"] {
+            let d: Vec<f64> = said(2, m)
+                .iter()
+                .zip(&said(base, m))
+                .map(|(x, y)| x - y)
+                .collect();
+            line += &format!(
+                " {m} {:+.3} (higher in {})",
+                mean(&d),
+                d.iter().filter(|&&x| x > 0.0).count()
+            );
+        }
         println!("{line}");
         summary.push(line);
     }

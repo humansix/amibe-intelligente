@@ -454,11 +454,12 @@ impl Spin {
                 })
                 .sum()
         };
-        let best = |f: &dyn Fn(usize) -> String| -> usize {
-            (0..4)
-                .map(|k| (k, cost(&f(k))))
-                .min_by(|a, b| a.1.total_cmp(&b.1))
-                .map_or(0, |(k, _)| k)
+        // The one of four it finds cheapest, none when several tie (the scene changed nothing).
+        let best = |f: &dyn Fn(usize) -> String| -> Option<usize> {
+            let costs: Vec<f32> = (0..4).map(|k| cost(&f(k))).collect();
+            let least = costs.iter().copied().fold(f32::INFINITY, f32::min);
+            let all: Vec<usize> = (0..4).filter(|&k| costs[k] == least).collect();
+            (all.len() == 1).then(|| all[0])
         };
         let things: Vec<Value> = scene
             .things
@@ -471,7 +472,9 @@ impl Spin {
                 let hue = |c: usize| if feminine { COLOURS[c].1 } else { COLOURS[c].0 };
                 json!({
                     "said": t.said(0), "shape": SHAPES[t.shape].0, "colour": hue(t.colour), "place": PLACES[t.place],
-                    "named": { "shape": SHAPES[shape].0, "colour": hue(colour), "place": PLACES[place] },
+                    "named": {
+                        "shape": shape.map(|s| SHAPES[s].0), "colour": colour.map(hue), "place": place.map(|p| PLACES[p]),
+                    },
                 })
             })
             .collect();
@@ -1056,6 +1059,8 @@ fn start(from: &Start, setup: Setup) -> Result<Spin, String> {
                 scene.things[named].said(template)
             );
         }
+        // The last silence ends where the next message begins with its mark, so that it stays empty.
+        text.pop();
         let began = Instant::now();
         let done = spin.read(&text, true);
         println!(

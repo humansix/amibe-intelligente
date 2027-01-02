@@ -124,7 +124,7 @@ Speaking teaches it nothing. What it learns here is lost when the server stops, 
       <div class="way">
         <span class="k">DIALOGUES · EXP. 48</span>
         <label><input type="checkbox" id="dialogues">read French plays whose turns are marked, hear each message as a turn, answer with a turn</label>
-        <label id="attendsl"><input type="checkbox" id="attends">attend to your line: its words lead to the words that usually answer them, and may be said again (exp. 49)</label>
+        <label id="attendsl"><input type="checkbox" id="attends">attend to your line: its words lead to the words that usually answer them, and without the small world may be said again (exp. 49)</label>
         <label id="sensesl"><input type="checkbox" id="senses">place words by their neighbours: words met between the same words are near, and lend each other what follows them and what answers them (exp. 50)</label>
         <label id="worldl"><input type="checkbox" id="world">see a small world: scenes of shapes and colours, each followed by a French sentence naming one of its things; attention then multiplies its odds and says no word of your line again (exp. 51)</label>
         <p>Experiment 49: with attention, the true answer was easier to foresee, and more after its own line than after another, through copying its words; what SPIN says does not answer yet.</p>
@@ -422,7 +422,7 @@ $("scene").onclick = async () => {
     you.title = r.marks;
     const it = document.createElement("div"); it.className = "it"; it.textContent = "spin › " + (r.said || "…");
     const named = document.createElement("div"); named.className = "named";
-    const mark = (a, b) => a === b ? `${a} ✓` : `${a} ✗ (${b})`;
+    const mark = (a, b) => a === null ? `? (${b})` : a === b ? `${a} ✓` : `${a} ✗ (${b})`;
     named.innerHTML = r.things.map(t => `${mark(t.named.shape, t.shape)} · ${mark(t.named.colour, t.colour)} · ${mark(t.named.place, t.place)}`).join("<br>");
     $("talk").append(you, it, named);
     state(r.state);
