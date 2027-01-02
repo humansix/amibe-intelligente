@@ -800,6 +800,8 @@ fn main() {
                 d.len()
             );
         }
+        // Own line against another, for the page, over the same courses as the summary.
+        let mut page = serde_json::Map::new();
         for kind in ["spoken", "played"] {
             // Only the courses with enough lines of this kind.
             let results: Vec<&Vec<Value>> = results
@@ -817,6 +819,7 @@ fn main() {
                 .iter()
                 .map(|rs| f(&rs[k], kind, "true") - f(&rs[k], kind, "another"))
                 .collect();
+            page.insert(kind.to_string(), json!(mean(&helps)));
             line += &format!(
                 "\n  {kind}: true answer after its line {:.4}, after another {:.4}; own line against another {:+.4}, \
                  sd {:.4}, fewer in {} of {}; words closer to the true answer {:+.4}, sd {:.4}, in {} of {}; in the \
@@ -879,8 +882,8 @@ fn main() {
         );
         println!("{line}");
         summary.push(json!({
-            "row": row.name, "bits": mean(&bits), "spoken": mean(&col("spoken", "own")) - mean(&col("spoken", "other")),
-            "played": mean(&col("played", "own")) - mean(&col("played", "other")), "sample": results[0][k]["sample"],
+            "row": row.name, "bits": mean(&bits), "spoken": page["spoken"], "played": page["played"],
+            "sample": results[0][k]["sample"],
         }));
     }
     println!("{} s", started.elapsed().as_secs());
