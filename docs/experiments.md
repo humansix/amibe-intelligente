@@ -6425,6 +6425,53 @@ In brackets: the courses where the row did better (fewer bits), or, for the gap,
 
 Predictions 4 and 5 are nearly checks: on the rehearsal the differences were a third of the bounds or less. Not predicted, but reported: each course; the sense by kind; families changed; the nearest words of a few words; spoken answers and gap; numbers held.
 
+### Results
+
+**The run.** The official conversations, 32 courses, 5 rows each, read in 494 s on 18 cores, 8 runs at a time, holding at most 9.8 GB (`/usr/bin/time -l`; `target/senses.html`). The first line printed ended "10 nearest, families at 0.3 for words met fewer than 0 times (0: all), every 20000 words, links shared 0.5".
+
+**The checks held:** 160 lines, 5 rows for each of the 32 courses; every run ended with one peer; drawn at random, the sense found was 0.0119, against 0.0111 by chance (at most twice). As foreseen, less spoken text was read than on the rehearsal: 92,893 letters on the mean (fewest 41,816), 19 % of the scored half (lowest 9 %). 28 courses had 40 spoken lines, one 38, one 29 and two only 2: spoken answers are over the 30 courses with at least 20 lines. Theatre had 40 lines in every course.
+
+**On the official conversations**, mean over the courses, as printed on the summary lines:
+
+| Row | Sense found (by chance) | Bits | against | True answer, spoken | against | True answer, theatre | against | Gap in theatre, against | Numbers held |
+|---|---|---|---|---|---|---|---|---|---|
+| attention, no senses | — | 1.9096 | | 1.975 | | 1.985 | | (−0.0167) | 63.6 M |
+| families of the word before | 0.3382 (0.0111) | 1.9092 | −0.0004 (21 of 32) | 1.976 | +0.0012 (10 of 30) | 1.986 | +0.0004 (14 of 32) | −0.0000 (17 of 32) | 70.1 M |
+| nearest words in attention's links | 0.3382 (0.0111) | 1.9068 | −0.0027 (31 of 32) | 1.972 | −0.0027 (22 of 30) | 1.983 | −0.0025 (26 of 32) | +0.0015 (11 of 32) | 64.2 M |
+| families and nearest words | 0.3382 (0.0111) | 1.9061 | −0.0035 (32 of 32) | 1.973 | −0.0024 (20 of 30) | 1.983 | −0.0025 (24 of 32) | +0.0016 (11 of 32) | 70.1 M |
+| families and nearest words, drawn at random | 0.0119 (0.0111) | 1.9111 | +0.0015 (4 of 32) | 1.980 | +0.0047 (8 of 30) | 1.988 | +0.0025 (8 of 32) | +0.0020 (12 of 32) | 70.4 M |
+
+In brackets: the courses where the row did better (fewer bits), or, for the gap, where it was more negative than attention's.
+
+**Predictions: all 6 held.**
+
+| # | Prediction | Official | Held |
+|---|---|---|---|
+| 1 | Families and nearest words: a sense found of at least 0.2, and at least 10 times its "by chance" value | 0.3382, 30 times 0.0111 | yes |
+| 2 | Families and nearest words: at least 0.001 bit per letter better than attention alone, in at least 26 of 32 | −0.0035, 32 of 32 | yes |
+| 3 | Drawn at random: a difference of at least −0.0005, and at least 0.002 worse than families and nearest words | +0.0015; 0.0050 worse | yes |
+| 4 | Families of the word before within 0.002 of attention alone | −0.0004 | yes |
+| 5 | Families and nearest words: the true answer, spoken and in theatre, and the gap in theatre, within 0.01 of attention alone | −0.0024, −0.0025; +0.0016 | yes |
+| 6 | Families and nearest words: the gap in theatre against attention's above 0, more negative in at most 12 of 32 | +0.0016, 11 of 32 | yes |
+
+**How much chance moves these numbers**, from the differences course by course on the official conversations (one standard error, a rough guide): families and nearest words against attention alone by about 0.0002 bit per letter of reading, 0.0010 for the true answer in theatre and 0.0013 spoken, 0.0007 for the gap in theatre; against nearest words drawn at random by 0.0002 in reading.
+
+**What it shows:**
+- **SPIN finds a sense of words by itself, from counts**: of the 5 nearest words of each listed chunk placed (111 on the mean, spelling 82 words, among 1,545 placed), 33.8 % were of its kind, against 1.1 % by chance, from 27 % to 41 % by course; drawn at random, 1.2 %. As on the rehearsal, most of it came from determiners (0.715) and numbers (0.624); then pronouns 0.235, family 0.180, être and avoir 0.161, body 0.102; days (0.081, placed in 10 courses), months (0.000, 10 courses) and places (0.025) were met too seldom to be placed well. After the first course, the nearest words of "trois" were "deux, neuf, douze, quatre, six"; of "je", "tu, ne, j'y, j'en, il"; of "était", "est, sait, voulait, allait, fut"; of "père", "père,, courage, frère, frère,, habit"; of "main", "gloire, mère., victoire, vengeance, valeur": words met in the same places, not always of the same meaning.
+- **Families change a lot**: words were placed 3.9 times in a course on the mean, and 39 % of the words placed at two placings in a row changed family (54 % drawn at random).
+- **The sense helps foresee, a little**: families and nearest words read 0.0035 bit per letter better than attention alone, in 32 of 32 courses, 0.0050 better than nearest words drawn at random (32 of 32), which read 0.0015 worse than attention alone. Nearest words in attention's links gave most of it (0.0027, 31 of 32); families of the word before, 0.0004 (21 of 32). It is about a tenth of what attention gave over no attention in experiment 49 (0.030, on other courses).
+- **Answers were a little easier, and a little less the answers to their line**: the true answer was 0.0025 easier in theatre (24 of 32) and 0.0024 spoken (20 of 30) with families and nearest words. But in theatre the gap between own line and another line shrank from −0.0167 by 0.0016 (more negative in only 11 of 32 courses), as predicted: lending a word's links to its nearest words makes what is foreseen after a line a little less specific to that line. Spoken, by 0.0007 (14 of 30).
+- **What SPIN said was not closer to the true answer**: with families and nearest words, its words were 0.5 point less often in the true answer than in another spoken, 0.05 point more in theatre. After "c'est une région très très belle et j'aime beaucoup", it said "révéne du toute l'objeœmdet douleurs sur tous leur n'est ce part toutes la salle."
+- **Cost**: families add about 6.5 million numbers held, 10 % more (70.1 million against 63.6 million); nearest words in the links add almost none but time: a course took 21.0 s with attention alone, 22.2 s with families, 25.8 s with nearest words, as a rough guide, 8 at a time.
+
+### What this does not show
+
+- That SPIN knows what words mean. Words are near when they are met between the same words: "main" near "gloire" and "vengeance" in theatre, "père" near "courage". It is a sense of use, not of the world; words are grounded in nothing but other words.
+- That the sense found would be as good with more text: each course read at most 600,000 letters, and words met seldom (days, months, cities) were placed poorly or not at all. Many French sources are the next step.
+- That families are the right way to use the sense: they change at almost every placing, and what a family counted stays under the family named when it was counted (a possible cause of their small help, not measured). Rebuilding a family's counts from its words at each placing is not tried.
+- That the nearest words' help comes from meaning rather than from smoothing: nearest words drawn at random did worse than none, so the nearness matters, but lending links to words of the same use may help mostly by giving rare words the links of common ones (not measured).
+- That the official spoken conversations compare with the rehearsal's: they are mostly spontaneous conversations (TCOF), shorter, with less of them read, and two courses had only 2 spoken lines.
+
 ### Run it again
 
 ```sh
