@@ -15,7 +15,7 @@
 //!     cargo run --release --example chat -- [--port 8037] [--texts target/texts] [--books 4791,1874]
 //!                                            [--letters 150000] [--reader body | counts] [--seed 1]
 //!                                            [--peers all | neighbours] [--council] [--dwells 0.2] [--relearns 5]
-//!                                            [--words on | off] [--before 1 | 3]
+//!                                            [--words on | off] [--before 1 | 3] [--phrases on | off]
 //!
 //! Then open http://127.0.0.1:8037. It listens on this machine only. What it learns is lost when it stops.
 
@@ -28,7 +28,7 @@ use ludri::texts::peers::{ASKING, Asking, Peers};
 use ludri::texts::reading::{
     ALPHABET, Counts, LETTERS, Odds, READING, Reader, Reads, bits, floored, letters,
 };
-use ludri::texts::words::{Chunking, STACKING, USUALLY, Wording, Words};
+use ludri::texts::words::{Chunking, Phrasing, STACKING, TELLS, USUALLY, Wording, Words};
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 use serde_json::{Value, json};
@@ -141,6 +141,9 @@ struct Setup {
     words: bool,
     /// With words, what follows is counted after this many words before: 1, or 3 (experiment 46).
     before: usize,
+    /// With words, phrases end after the last signs that tell most of the next word, and the first word of a
+    /// phrase is foreseen as first words are (experiment 47).
+    phrases: bool,
 }
 
 impl Setup {
@@ -152,6 +155,7 @@ impl Setup {
             council: asked["council"].as_bool().unwrap_or(self.council),
             words: asked["words"].as_bool().unwrap_or(self.words),
             before: asked["before"].as_u64().map_or(self.before, |b| b as usize),
+            phrases: asked["phrases"].as_bool().unwrap_or(self.phrases),
             dwells: number("dwells", self.dwells),
             // One way to learn a letter twice at a time: asking to dwell turns relearning off, unless asked too.
             relearns: number(
@@ -190,6 +194,9 @@ impl Setup {
         if self.before != 1 && self.before != 3 {
             return Err("the word before, or the three words before".into());
         }
+        if self.phrases && !self.words {
+            return Err("phrases need words".into());
+        }
         let base = match reader {
             "body" => ASKING,
             // Counts peers are born from a newborn: see docs/spin.md.
@@ -215,7 +222,7 @@ impl Setup {
         json!({
             "neighbours": self.neighbours, "council": self.council,
             "dwells": bits(self.dwells), "relearns": bits(self.relearns), "words": self.words,
-            "before": self.before,
+            "before": self.before, "phrases": self.phrases,
         })
     }
 }
@@ -267,6 +274,7 @@ impl Spin {
             "known": words.len(),
             "most": words.iter().take(12).map(|(w, _)| spelled(w)).collect::<Vec<_>>(),
             "after": reader.cuts_after().iter().map(|&l| letter(l).to_string()).collect::<Vec<_>>(),
+            "phrases": reader.ends_phrases().iter().map(|w| w.iter().map(|&l| letter(l)).collect::<String>()).collect::<Vec<_>>(),
         })
     }
 
@@ -665,17 +673,22 @@ fn serve(spin: &Mutex<Spin>, from: &Start, mut stream: TcpStream) {
 fn start(from: &Start, setup: Setup) -> Result<Spin, String> {
     let p = setup.asking(&from.kind)?;
     let (reader, name): (Box<dyn Reader + Send>, &'static str) = match from.kind.as_str() {
-        "body" if setup.words => (
-            Box::new(Words::new(
+        "body" if setup.words => {
+            let stage = Words::new(
                 Wording {
                     further: setup.before - 1,
                     ..STACKING
                 },
                 Reads::new(READING),
                 Chunking::Usual(USUALLY),
-            )),
-            "body",
-        ),
+            );
+            let stage = if setup.phrases {
+                stage.phrased(Phrasing::Signs(TELLS)).starting()
+            } else {
+                stage
+            };
+            (Box::new(stage), "body")
+        }
         "body" => (Box::new(Reads::new(READING)), "body"),
         "counts" => (Box::new(Counts::new(5, 0.8, None, None)), "counts"),
         _ => return Err("body or counts".into()),
@@ -726,6 +739,7 @@ fn main() {
         relearns: 0.0,
         words: false,
         before: 3,
+        phrases: false,
     };
     let mut relearns = None;
     let mut words = None;
@@ -749,6 +763,13 @@ fn main() {
             "--council" => setup.council = true,
             "--dwells" => setup.dwells = value().parse().expect("bits"),
             "--before" => setup.before = value().parse().expect("1 or 3"),
+            "--phrases" => {
+                setup.phrases = match value().as_str() {
+                    "on" => true,
+                    "off" => false,
+                    _ => panic!("on or off"),
+                }
+            }
             "--words" => {
                 words = Some(match value().as_str() {
                     "on" => true,
@@ -813,6 +834,7 @@ mod tests {
             relearns: 5.0,
             words: false,
             before: 1,
+            phrases: false,
         };
         let asked = now.from(&json!({"dwells": 0.2}));
         assert_eq!((asked.dwells, asked.relearns), (0.2, 0.0));
@@ -829,6 +851,7 @@ mod tests {
             relearns: 0.0,
             words: false,
             before: 1,
+            phrases: false,
         };
         let mut allowed = 0;
         for (neighbours, council, dwells, relearns, words) in (0..32).map(|n| {
@@ -847,6 +870,7 @@ mod tests {
                 relearns,
                 words,
                 before: if words { 3 } else { 1 },
+                phrases: false,
             };
             let fits = (!council || neighbours)
                 && (dwells == 0.0 || council)
@@ -895,11 +919,32 @@ mod tests {
         assert!(Setup { before: 2, ..off }.asking("body").is_err());
         assert_eq!(off.from(&json!({ "before": 3 })).before, 3);
         assert_eq!(off.from(&json!({})).before, off.before);
+        // Phrases need words.
+        assert!(
+            Setup {
+                phrases: true,
+                ..off
+            }
+            .asking("body")
+            .is_err()
+        );
+        assert!(
+            Setup {
+                phrases: true,
+                words: true,
+                before: 3,
+                ..off
+            }
+            .asking("body")
+            .is_ok()
+        );
+        assert!(off.from(&json!({ "phrases": true })).phrases);
         assert!(
             Setup {
                 relearns: 6.4,
                 words: false,
                 before: 1,
+                phrases: false,
                 ..off
             }
             .asking("counts")
@@ -911,6 +956,7 @@ mod tests {
                 relearns: -1.0,
                 words: false,
                 before: 1,
+                phrases: false,
                 ..off
             }
             .asking("body")
@@ -924,6 +970,7 @@ mod tests {
             relearns: 0.0,
             words: false,
             before: 1,
+            phrases: false,
         };
         assert_eq!(on.from(&json!({})), on);
         assert_eq!(
@@ -1002,6 +1049,7 @@ mod tests {
                 relearns: 0.0,
                 words: false,
                 before: 1,
+                phrases: false,
             },
             learned: 0,
             read: 0,

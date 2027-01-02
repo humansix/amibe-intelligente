@@ -219,6 +219,10 @@ pub const STACKING: Wording = Wording {
 /// chosen with [`STACKING`].
 pub const USUALLY: f32 = 1.0;
 
+/// Bits by which a last sign must usually tell more of the next chunk than all last signs to end phrases
+/// ([`Phrasing::Signs`]), chosen on practice books in experiment 47.
+pub const TELLS: f32 = 0.6;
+
 /// The end of a chunk, after the letters.
 const END: usize = LETTERS;
 const SYMBOLS: usize = LETTERS + 1;

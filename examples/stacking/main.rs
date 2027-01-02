@@ -31,7 +31,7 @@ use ludri::texts::peers::{ASKING, Asking, Peers};
 use ludri::texts::reading::{
     ALPHABET, LETTERS, Odds, READING, Reader, Reads, bits, floored, letters,
 };
-use ludri::texts::words::{Chunking, Phrasing, STACKING, USUALLY, Wording, Words, scored};
+use ludri::texts::words::{Chunking, Phrasing, STACKING, TELLS, USUALLY, Wording, Words, scored};
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 use serde_json::{Value, json};
@@ -527,7 +527,7 @@ fn main() {
             row(Stage::Letters, false, true),
         ]
     } else if experiment == 47 {
-        let signs = env("SIGNS", 0.6);
+        let signs = env("SIGNS", TELLS);
         let starting = |phrases: Phrases| Row {
             starts: true,
             ..words(most, phrases)
@@ -594,7 +594,7 @@ fn main() {
             p.discount,
             most + 1,
             p.deeper,
-            env("SIGNS", 0.6)
+            env("SIGNS", TELLS)
         );
     } else {
         println!(
