@@ -398,19 +398,22 @@ impl Spin {
             if text.trim().is_empty() {
                 return self.read("", learn);
             }
-            let heard = self.read(&format!(" {TURN}{}", text.trim()), learn);
-            // The message enters the notebook when the mark of the answer is read: on a copy, as when it answers.
-            let mut copy = self.peers.copy();
-            for l in letters(&format!(" {TURN}")) {
-                copy.expects();
-                copy.reads(l);
+            let mut heard = self.read(&format!(" {TURN}{}", text.trim()), learn);
+            if self.setup.attends && self.setup.words {
+                // The message enters the notebook when the mark of the answer is read: on a copy, as when it answers.
+                let mut copy = self.peers.copy();
+                for l in letters(&format!(" {TURN}")) {
+                    copy.expects();
+                    copy.reads(l);
+                }
+                self.attended = copy
+                    .attended()
+                    .iter()
+                    .take(8)
+                    .map(|(w, _)| w.iter().map(|&l| letter(l)).collect())
+                    .collect();
+                heard["state"] = self.state();
             }
-            self.attended = copy
-                .attended()
-                .iter()
-                .take(8)
-                .map(|(w, _)| w.iter().map(|&l| letter(l)).collect())
-                .collect();
             heard
         } else {
             self.read(text, learn)
@@ -1385,8 +1388,10 @@ mod tests {
             .map(|i| format!("{TURN}{}", turns[i % turns.len()]))
             .collect();
         a.read(&text.join(" "), true);
-        a.hear("Où est mon argent ?", true);
-        let attended = a.state()["words"]["attended"].clone();
+        let heard = a.hear("Où est mon argent ?", true);
+        // The state given back with what it heard shows it already, as the page shows it.
+        let attended = heard["state"]["words"]["attended"].clone();
+        assert_eq!(attended, a.state()["words"]["attended"]);
         let words: Vec<&str> = attended
             .as_array()
             .into_iter()

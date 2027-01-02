@@ -6325,7 +6325,7 @@ Prediction 7 is nearly a check. Not predicted, but reported: each course; the ga
 - **Not answers.** What SPIN says does not answer; what changed is how easily it foresees the true answer.
 - **Not attention as in a transformer.** One notebook, the line before, weighed by surprise or equally, with counts; no layers, no learned weights, no attention to its own answer so far.
 - **Not other data.** French interviews and classical theatre only; question-answer sets such as PIAF, downloaded, were not used.
-- **Not what the links learn.** Links from lines drawn at random keep most of their gain; that they learn the subject of a conversation more than what answers what is a reading, not measured. A possible cause: 300,000 letters hold a few thousand pairs.
+- **Not what the links learn.** Links from lines drawn at random keep most of their gain; that they learn the subject of a conversation more than what answers what is a reading, not measured. A possible cause of little learned of what answers what: 300,000 letters hold a few thousand pairs.
 - **Not the chat's answers.** The chat's way of dialogues now attends, and reads Claire's interviews and theatre; its answers were not measured.
 
 ### Run it again

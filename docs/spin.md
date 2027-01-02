@@ -397,7 +397,7 @@ flowchart LR
 
 On French conversations, 32 courses of interviews recorded in Orléans and classical theatre:
 - **The true answer was easier to foresee**: 0.058 bit per letter in theatre, 0.045 in interviews; reading 0.030 better.
-- **It depended more on its own line** (in theatre, 0.023 bit per letter, 30 of 32 courses, where without attention it did not depend on it at all); that came from copying the words of the line. Links learned from lines drawn at random kept most of the links' gain; a possible reading, not measured: they learn mostly the subject of a conversation.
+- **It depended more on its own line** (in theatre, 0.023 bit per letter, 30 of 32 courses, where without attention it showed no measurable dependence); that came from copying the words of the line. Links learned from lines drawn at random kept most of the links' gain; a possible reading, not measured: they learn mostly the subject of a conversation.
 - **Surprise as a weight did not help**: equal weights did a little better. What SPIN says was not closer to the answer.
 
 Details: [experiment 49](experiments.md#49-with-attention-made-of-counts-does-what-spin-says-after-a-line-depend-on-the-line).
