@@ -1327,4 +1327,68 @@ mod tests {
             same.expects().map(f32::to_bits)
         );
     }
+
+    #[test]
+    fn it_learns_after_which_last_sign_phrases_end_and_knows_how_they_begin() {
+        use crate::texts::reading::Counts;
+        // Sentences of words drawn at random, each begun by "il" or "elle" and ended by a full stop: that a word
+        // ends with a full stop tells much of the next one, that it ends with a letter does not.
+        let middle = [
+            "le", "chat", "dort", "sur", "mur", "chien", "court", "dans", "pré", "petit",
+        ];
+        let mut state = 9u64;
+        let mut text = String::new();
+        for _ in 0..600 {
+            text += if drawn(&mut state) < 0.5 {
+                "il"
+            } else {
+                "elle"
+            };
+            for _ in 0..3 + (drawn(&mut state) * 4.0) as usize {
+                text += " ";
+                text += middle[(drawn(&mut state) * middle.len() as f64) as usize];
+            }
+            text += ". ";
+        }
+        let text = letters(&text);
+        let stop = letters(".")[0];
+        let space = letters(" ")[0];
+        let read = |starts: bool| -> (f32, Words<Counts>) {
+            let p = Wording {
+                further: 2,
+                ..STACKING
+            };
+            let words = Words::new(
+                p,
+                Counts::new(1, 0.8, None, None),
+                Chunking::After(vec![space]),
+            )
+            .phrased(Phrasing::Signs(USUALLY));
+            let mut words = if starts { words.starting() } else { words };
+            let mut late = 0.0;
+            for (i, &l) in text.iter().enumerate() {
+                let odds = words.expects();
+                if i > text.len() / 2 {
+                    late += bits(&odds, l);
+                }
+                words.learns(l);
+            }
+            (late, words)
+        };
+        let (with, words) = read(true);
+        // The full stop, and only it, ends phrases; and phrases end after the words that end with it.
+        assert_eq!(words.phrase_ends(), vec![vec![stop]]);
+        let (stops, ends) = words.finals()[stop as usize];
+        assert!(stops > 500 && ends > stops * 9 / 10, "{stops} {ends}");
+        // Knowing where a phrase begins foresees better.
+        let (without, _) = read(false);
+        assert!(with < without, "{with} {without}");
+        // A copy knows the same.
+        let mut copy = words.copy();
+        let mut same = words;
+        assert_eq!(
+            copy.expects().map(f32::to_bits),
+            same.expects().map(f32::to_bits)
+        );
+    }
 }

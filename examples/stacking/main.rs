@@ -17,9 +17,9 @@
 //! full stop (told), or at random; and what SPIN says is also compared with the runs of three words of the books.
 //! `FURTHER`, `TRUSTED`, `DEEPER`, `PHRASES` and `PHRASE_CHANCE` change these settings (practice).
 //!
-//! Experiment 47 (`47`) looks for where sentences end: phrases end after the words whose last sign is one after which
-//! the word before usually helps least (learned by last sign), or by word as in experiment 46, after a full stop
-//! (told), or at random; with or without the start of a phrase known as a context. `SIGNS` changes its setting. Writes `target/stacking.html` (or `target/stacking-practice.html`...).
+//! Experiment 47 (`47`) looks for where sentences end: phrases end after the words whose last sign alone usually tells
+//! most of the next word (learned by last sign), or by word as in experiment 46, after a full stop (told), or at
+//! random; with or without the start of a phrase known as a context. `SIGNS` changes its setting. Writes `target/stacking.html` (or `target/stacking-practice.html`...).
 
 use std::collections::HashSet;
 use std::ops::Range;
@@ -93,7 +93,7 @@ enum Phrases {
     Told,
     /// After a word, with this chance.
     Random(f64),
-    /// After the words whose last sign is one after which the word before usually helps least (experiment 47).
+    /// After the words whose last sign alone usually tells most of the next word (experiment 47).
     Signs(f32),
 }
 
@@ -573,9 +573,9 @@ fn main() {
         println!(
             "experiment 47: {} courses of 2 books, {MOST} letters each, the last {} of each scored; words cut where \
              surprise is usually more than {usual} bits higher; born {}, longest {}, discount {}; up to {} words before, \
-             deeper {}; phrases end after the last signs after which the word before usually spares the next word more \
-             than {} bits less, or the words after which it does by {phrase_rise} bits, or at random with a chance of \
-             {phrase_chance}",
+             deeper {}; phrases end after the last signs that alone usually spare the next word more than {} bits more \
+             than all last signs, or after the words after which the word before spares it {phrase_rise} bits less, or \
+             at random with a chance of {phrase_chance}",
             courses.len(),
             MOST - WARM,
             p.born,
