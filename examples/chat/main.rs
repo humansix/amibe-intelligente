@@ -16,6 +16,7 @@
 //!                                            [--letters 150000] [--reader body | counts] [--seed 1]
 //!                                            [--peers all | neighbours] [--council] [--dwells 0.2] [--relearns 5]
 //!                                            [--words on | off] [--before 1 | 3] [--phrases on | off]
+//!                                            [--dialogues on | off]
 //!
 //! Then open http://127.0.0.1:8037. It listens on this machine only. What it learns is lost when it stops.
 
@@ -125,6 +126,10 @@ fn draw(odds: &Odds, warmth: f32, rng: &mut StdRng) -> u8 {
 
 /// Neighbours each peer asks, when it asks only neighbours: as in experiments 39 to 44.
 const NEIGHBOURS: usize = 3;
+/// In dialogues, the mark that begins each turn, as the plays are cleaned (examples/reading/plays.py), and the
+/// French plays read.
+const TURN: &str = "qq ";
+const PLAYS: &str = "6318,5130";
 
 /// How SPIN is set up: the ways of the experiments, off or on.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -144,6 +149,9 @@ struct Setup {
     /// With words, phrases end after the last signs that tell most of the next word, and the first word of a
     /// phrase is foreseen as first words are (experiment 47).
     phrases: bool,
+    /// It reads French plays whose turns begin with a mark, hears each message as a turn, and answers with a turn
+    /// that ends when it says the mark (experiment 48).
+    dialogues: bool,
 }
 
 impl Setup {
@@ -156,6 +164,7 @@ impl Setup {
             words: asked["words"].as_bool().unwrap_or(self.words),
             before: asked["before"].as_u64().map_or(self.before, |b| b as usize),
             phrases: asked["phrases"].as_bool().unwrap_or(self.phrases),
+            dialogues: asked["dialogues"].as_bool().unwrap_or(self.dialogues),
             dwells: number("dwells", self.dwells),
             // One way to learn a letter twice at a time: asking to dwell turns relearning off, unless asked too.
             relearns: number(
@@ -222,7 +231,7 @@ impl Setup {
         json!({
             "neighbours": self.neighbours, "council": self.council,
             "dwells": bits(self.dwells), "relearns": bits(self.relearns), "words": self.words,
-            "before": self.before, "phrases": self.phrases,
+            "before": self.before, "phrases": self.phrases, "dialogues": self.dialogues,
         })
     }
 }
@@ -345,9 +354,31 @@ impl Spin {
     /// no lock, and a client that reads slowly holds up no one.
     fn voice(&mut self, seed: Option<u64>) -> Voice {
         let seed = seed.unwrap_or_else(|| self.rng.random());
+        let mut copy = self.peers.copy();
+        if self.setup.dialogues {
+            // Its turn begins.
+            for l in letters(TURN) {
+                copy.expects();
+                copy.reads(l);
+            }
+        }
         Voice {
-            copy: self.peers.copy(),
+            copy,
             rng: StdRng::seed_from_u64(seed),
+            turn: self.setup.dialogues,
+        }
+    }
+
+    /// A message heard: in dialogues, a turn, after the mark.
+    fn hear(&mut self, text: &str, learn: bool) -> Value {
+        if self.setup.dialogues {
+            let text = clean(text);
+            if text.trim().is_empty() {
+                return self.read("", learn);
+            }
+            self.read(&format!("{TURN}{}", text.trim()), learn)
+        } else {
+            self.read(text, learn)
         }
     }
 }
@@ -355,6 +386,8 @@ impl Spin {
 struct Voice {
     copy: Box<dyn Reader + Send>,
     rng: StdRng,
+    /// It speaks a turn: it stops when it says the mark, which is not said.
+    turn: bool,
 }
 
 /// Letters drawn from its own odds, on a copy that reads them without learning, then is dropped: speaking teaches
@@ -366,15 +399,49 @@ fn speak(
     mut each: impl FnMut(char, f32, usize) -> bool,
 ) -> String {
     let mut said = String::new();
+    let mark: Vec<char> = TURN.chars().collect();
+    // In a turn, the last letters wait until it is known whether they are the mark.
+    let mut waiting: std::collections::VecDeque<(char, f32, usize)> =
+        std::collections::VecDeque::new();
     for _ in 0..count.min(SAYS) {
         let odds = voice.copy.expects();
         let l = draw(&odds, warmth, &mut voice.rng);
         let reading = voice.copy.speaking();
         voice.copy.reads(l);
-        if !each(letter(l), bits(&odds, l), reading) {
+        if !voice.turn {
+            if !each(letter(l), bits(&odds, l), reading) {
+                return said;
+            }
+            said.push(letter(l));
+            continue;
+        }
+        // A turn begins with a letter: signs and spaces before it are not said.
+        if said.is_empty() && waiting.is_empty() && matches!(letter(l), ' ' | '.' | ',') {
+            continue;
+        }
+        waiting.push_back((letter(l), bits(&odds, l), reading));
+        let before = said.chars().last();
+        let tail: Vec<char> = waiting.iter().map(|w| w.0).collect();
+        if tail.ends_with(&mark) && (tail.len() > mark.len() || before.is_none_or(|c| c == ' ')) {
+            // The mark: its turn ends.
+            for _ in 0..mark.len() {
+                waiting.pop_back();
+            }
             break;
         }
-        said.push(letter(l));
+        while waiting.len() > mark.len() {
+            let (c, b, r) = waiting.pop_front().expect("a letter");
+            if !each(c, b, r) {
+                return said;
+            }
+            said.push(c);
+        }
+    }
+    for (c, b, r) in waiting {
+        if !each(c, b, r) {
+            break;
+        }
+        said.push(c);
     }
     said
 }
@@ -532,7 +599,7 @@ fn completion(spin: &Mutex<Spin>, stream: &mut TcpStream, asked: &Value) {
         .unwrap_or(false);
     let (heard, id, mut voice) = {
         let mut spin = lock(spin);
-        let heard = spin.read(&words, true);
+        let heard = spin.hear(&words, true);
         let id = format!("spin-{}", spin.learned);
         (heard, id, spin.voice(asked["seed"].as_u64()))
     };
@@ -644,7 +711,7 @@ fn serve(spin: &Mutex<Spin>, from: &Start, mut stream: TcpStream) {
         ("POST", "/read") => {
             let text = asked["text"].as_str().unwrap_or("");
             let learn = asked["learn"].as_bool().unwrap_or(true);
-            let value = lock(spin).read(text, learn);
+            let value = lock(spin).hear(text, learn);
             send(&mut stream, &value)
         }
         ("POST", "/speak") => {
@@ -707,10 +774,15 @@ fn start(from: &Start, setup: Setup) -> Result<Spin, String> {
         reader: name,
         books: Vec::new(),
     };
-    for book in from.books.split(',').filter(|b| !b.is_empty()) {
-        let path = format!("{}/{book}.txt", from.folder);
+    let (folder, books, how) = if setup.dialogues {
+        ("target/plays/clean", PLAYS, "plays.py")
+    } else {
+        (from.folder.as_str(), from.books.as_str(), "texts.py")
+    };
+    for book in books.split(',').filter(|b| !b.is_empty()) {
+        let path = format!("{folder}/{book}.txt");
         let text = std::fs::read_to_string(&path)
-            .map_err(|_| format!("{path}: run python3 examples/reading/texts.py {book}"))?;
+            .map_err(|_| format!("{path}: run python3 examples/reading/{how} {book}"))?;
         let text: String = text.chars().take(from.most).collect();
         let began = Instant::now();
         let done = spin.read(&text, true);
@@ -744,6 +816,7 @@ fn main() {
         words: false,
         before: 3,
         phrases: false,
+        dialogues: false,
     };
     let mut relearns = None;
     let mut words = None;
@@ -767,6 +840,13 @@ fn main() {
             "--council" => setup.council = true,
             "--dwells" => setup.dwells = value().parse().expect("bits"),
             "--before" => setup.before = value().parse().expect("1 or 3"),
+            "--dialogues" => {
+                setup.dialogues = match value().as_str() {
+                    "on" => true,
+                    "off" => false,
+                    _ => panic!("on or off"),
+                }
+            }
             "--phrases" => {
                 setup.phrases = match value().as_str() {
                     "on" => true,
@@ -839,6 +919,7 @@ mod tests {
             words: false,
             before: 1,
             phrases: false,
+            dialogues: false,
         };
         let asked = now.from(&json!({"dwells": 0.2}));
         assert_eq!((asked.dwells, asked.relearns), (0.2, 0.0));
@@ -856,6 +937,7 @@ mod tests {
             words: false,
             before: 1,
             phrases: false,
+            dialogues: false,
         };
         let mut allowed = 0;
         for (neighbours, council, dwells, relearns, words) in (0..32).map(|n| {
@@ -875,6 +957,7 @@ mod tests {
                 words,
                 before: if words { 3 } else { 1 },
                 phrases: false,
+                dialogues: false,
             };
             let fits = (!council || neighbours)
                 && (dwells == 0.0 || council)
@@ -927,6 +1010,7 @@ mod tests {
         assert!(
             Setup {
                 phrases: true,
+                dialogues: false,
                 ..off
             }
             .asking("body")
@@ -935,6 +1019,7 @@ mod tests {
         assert!(
             Setup {
                 phrases: true,
+                dialogues: false,
                 words: true,
                 before: 3,
                 ..off
@@ -949,6 +1034,7 @@ mod tests {
                 words: false,
                 before: 1,
                 phrases: false,
+                dialogues: false,
                 ..off
             }
             .asking("counts")
@@ -961,6 +1047,7 @@ mod tests {
                 words: false,
                 before: 1,
                 phrases: false,
+                dialogues: false,
                 ..off
             }
             .asking("body")
@@ -975,6 +1062,7 @@ mod tests {
             words: false,
             before: 1,
             phrases: false,
+            dialogues: false,
         };
         assert_eq!(on.from(&json!({})), on);
         assert_eq!(
@@ -1054,6 +1142,7 @@ mod tests {
                 words: false,
                 before: 1,
                 phrases: false,
+                dialogues: false,
             },
             learned: 0,
             read: 0,
@@ -1133,6 +1222,36 @@ mod tests {
             phrases.as_array().is_some_and(|p| p.contains(&json!("."))),
             "{phrases}"
         );
+    }
+
+    #[test]
+    fn in_dialogues_it_answers_with_a_turn_and_never_says_the_mark() {
+        let mut a = spin();
+        a.setup.dialogues = true;
+        // Turns, each begun by the mark.
+        let turns = [
+            "bonjour.",
+            "oui, bonjour.",
+            "comment vas tu.",
+            "bien, merci.",
+            "et toi.",
+            "très bien.",
+        ];
+        let text: Vec<String> = (0..300)
+            .map(|i| format!("{TURN}{}", turns[i % turns.len()]))
+            .collect();
+        a.read(&text.join(" "), true);
+        let mut ended = 0;
+        for seed in 0..20 {
+            let said = speak(&mut a.voice(Some(seed)), 200, 1.0, |_, _, _| true);
+            assert!(!said.contains("qq"), "{said}");
+            ended += usize::from(said.chars().count() < 200);
+        }
+        // Most answers end as turns do, before 200 letters.
+        assert!(ended >= 15, "{ended}");
+        // A message is heard as a turn.
+        let heard = a.hear("Bonjour !", true);
+        assert!(heard["count"].as_u64().unwrap_or(0) >= 10);
     }
 
     #[test]

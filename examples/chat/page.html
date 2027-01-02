@@ -119,6 +119,13 @@ Speaking teaches it nothing. What it learns here is lost when the server stops, 
           worse. Experiment 47: finding phrases by the last sign of words, it found full stops by itself among other signs (F1 0.64) and foresaw 0.009 bit better,
           but what it said held together less (4.7 points fewer runs of three): off by default. Not with a council yet.</p>
       </div>
+      <div class="way">
+        <span class="k">DIALOGUES · EXP. 48</span>
+        <label><input type="checkbox" id="dialogues">read French plays whose turns are marked, hear each message as a turn, answer with a turn</label>
+        <p>It reads L'Avare and Don Juan, each turn begun by a mark in place of the name of who speaks. Your message is heard as a turn;
+          it answers after the mark, and stops when it says the mark again, as a turn ends. Experiment 48 tests whether it takes turns,
+          and whether its answers depend on the line.</p>
+      </div>
     </div>
     <div class="row">
       <button id="setup">Start again with these ways</button>
@@ -184,6 +191,7 @@ function ways(s) {
   if (s.relearns > 0) w.push("twice when surprised by " + s.relearns + " bits");
   if (s.words) w.push(s.before === 3 ? "words, the three before" : "words, the one before");
   if (s.phrases) w.push("phrases");
+  if (s.dialogues) w.push("dialogues");
   return w.join(", ");
 }
 
@@ -218,6 +226,7 @@ function shown(w) {
   $("words").checked = w.words;
   $(w.before === 3 ? "before3" : "before1").checked = true;
   $("phrases").checked = w.phrases;
+  $("dialogues").checked = w.dialogues;
   $(w.dwells > 0 ? "dwell" : w.relearns > 0 ? "relearn" : "never").checked = true;
   if (w.dwells > 0) $("dwells").value = w.dwells;
   if (w.relearns > 0) $("relearns").value = w.relearns;
@@ -291,7 +300,7 @@ async function post(path, body) {
 $("setup").onclick = async () => {
   const twice = document.querySelector("input[name=twice]:checked").value;
   const asked = {
-    neighbours: $("neighbours").checked, council: $("council").checked, words: $("words").checked, before: +document.querySelector("input[name=before]:checked").value, phrases: $("phrases").checked,
+    neighbours: $("neighbours").checked, council: $("council").checked, words: $("words").checked, before: +document.querySelector("input[name=before]:checked").value, phrases: $("phrases").checked, dialogues: $("dialogues").checked,
     dwells: twice === "dwells" ? (+$("dwells").value || 0.2) : 0, relearns: twice === "relearns" ? (+$("relearns").value || 5) : 0,
   };
   $("setup").disabled = true; busy(true, "reading its books again");
