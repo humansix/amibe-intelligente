@@ -23,7 +23,8 @@ pub struct Attending {
     pub copy: f32,
     /// How much the words attended to may weigh, at most, in the odds of the next letter.
     pub weight: f32,
-    /// The notebook of a line drawn at random among the last ones, rather than the line just before: a control.
+    /// Links learned from a line drawn at random among the last ones, rather than the line just before; the turn
+    /// is still foreseen from the line just before: a control.
     pub random: bool,
 }
 
@@ -60,11 +61,14 @@ struct Said {
 #[derive(Debug, Clone)]
 pub struct Attention {
     p: Attending,
-    /// The code of the turn mark, as a chunk.
+    /// The code of the turn mark, as a chunk, and its letters.
     mark: Code,
+    mark_letters: Vec<u8>,
     /// Words of the turn begun; the words of the line before, with their weights summing to 1.
     turn: Vec<Said>,
     notebook: Vec<(Said, f32)>,
+    /// The line the turn begun is learned as an answer to: the line just before, or one drawn at random.
+    teacher: Vec<(Said, f32)>,
     earlier: VecDeque<Vec<(Said, f32)>>,
     draws: u64,
     /// For each word of a line, the answers after it in which each word came; the lines answered that held it;
@@ -78,12 +82,14 @@ pub struct Attention {
 }
 
 impl Attention {
-    pub fn new(p: Attending, mark: Code) -> Self {
+    pub fn new(p: Attending, mark: Code, mark_letters: &[u8]) -> Self {
         Self {
             p,
             mark,
+            mark_letters: mark_letters.to_vec(),
             turn: Vec::new(),
             notebook: Vec::new(),
+            teacher: Vec::new(),
             earlier: VecDeque::new(),
             draws: 7,
             links: HashMap::new(),
@@ -107,11 +113,11 @@ impl Attention {
             }
             return;
         }
-        if learns && !self.notebook.is_empty() {
+        if learns && !self.teacher.is_empty() {
             self.learn();
         }
         let line = self.kept();
-        self.notebook = if self.p.random && self.earlier.len() >= 2 {
+        self.teacher = if self.p.random && self.earlier.len() >= 2 {
             // A line drawn among the earlier ones, not the one just before.
             let k =
                 (crate::texts::words::drawn(&mut self.draws) * self.earlier.len() as f64) as usize;
@@ -119,6 +125,7 @@ impl Attention {
         } else {
             line.clone()
         };
+        self.notebook = line.clone();
         self.earlier.push_back(line);
         if self.earlier.len() > EARLIER {
             self.earlier.pop_front();
@@ -141,7 +148,7 @@ impl Attention {
         for &a in &answer {
             *self.answers.entry(a).or_insert(0) += 1;
         }
-        for (q, _) in &self.notebook {
+        for (q, _) in &self.teacher {
             if !q.cell {
                 continue;
             }
@@ -243,7 +250,8 @@ impl Attention {
     }
 
     /// The odds of the next letter, moved towards the words attended to that begin with the letters of the word
-    /// begun, if there are any.
+    /// begun, if there are any. The odds of going on with the mark are kept: attention does not make a turn end
+    /// later.
     pub fn moves(&self, odds: Odds, begun: &[u8]) -> Odds {
         let mut next = [0f32; LETTERS];
         let mut m = 0.0;
@@ -257,7 +265,17 @@ impl Attention {
             return odds;
         }
         let share = self.p.weight * m / (m + HALF);
-        std::array::from_fn(|i| (1.0 - share) * odds[i] + share * next[i] / m)
+        let mixed: Odds = std::array::from_fn(|i| (1.0 - share) * odds[i] + share * next[i] / m);
+        // The letter that would go on with the mark keeps its odds; the others share the rest as mixed.
+        if begun.len() < self.mark_letters.len() && self.mark_letters.starts_with(begun) {
+            let x = self.mark_letters[begun.len()] as usize;
+            let rest = 1.0 - mixed[x];
+            if rest > 0.0 {
+                let scale = (1.0 - odds[x]) / rest;
+                return std::array::from_fn(|i| if i == x { odds[x] } else { mixed[i] * scale });
+            }
+        }
+        mixed
     }
 
     /// The words in the notebook, with their weights, the heaviest first.

@@ -169,6 +169,27 @@ fn pairs(conversations: &[Vec<u8>]) -> Vec<(Vec<u8>, Vec<u8>)> {
     all.into_iter().step_by(step).take(LINES).collect()
 }
 
+/// Conversations cut into pieces of about 3,000 letters, at turns, in their order.
+fn pieces(conversations: &[Vec<u8>]) -> Vec<Vec<u8>> {
+    let mark = letters(MARK);
+    let mut out = Vec::new();
+    for c in conversations {
+        let mut begun = 0;
+        let mut i = 0;
+        while i + mark.len() <= c.len() {
+            if i - begun >= 3_000 && c[i..i + mark.len()] == mark[..] && c[i - 1] == SPACE {
+                out.push(c[begun..i - 1].to_vec());
+                begun = i;
+            }
+            i += 1;
+        }
+        if begun < c.len() {
+            out.push(c[begun..].to_vec());
+        }
+    }
+    out
+}
+
 /// Conversations from `from` on, until `most` letters, at most `count` of them, the last one cut at a turn.
 fn taken(pool: &[Vec<u8>], from: usize, count: usize, most: usize) -> Vec<Vec<u8>> {
     let mark = letters(MARK);
@@ -210,11 +231,15 @@ fn run(row: Row, course: &Course, seed: u64) -> Value {
         }
     }
     let mut r = spin(row);
-    let mut scored = Vec::new();
+    let (mut scored, mut marks) = (Vec::new(), Vec::new());
     for (i, &l) in text.iter().enumerate() {
         let b = f64::from(bits(&r.expects(), l));
-        if i >= text.len() / 2 && !mark_letters[i] {
-            scored.push(b);
+        if i >= text.len() / 2 {
+            if mark_letters[i] {
+                marks.push(b);
+            } else {
+                scored.push(b);
+            }
         }
         r.learns(l);
     }
@@ -290,7 +315,7 @@ fn run(row: Row, course: &Course, seed: u64) -> Value {
         );
     }
     json!({
-        "row": row.name, "bits": mean(&scored), "answers": measures, "peers": r.peers().0, "holds": r.holds(),
+        "row": row.name, "bits": mean(&scored), "marks": mean(&marks), "answers": measures, "peers": r.peers().0, "holds": r.holds(),
         "sample": sample, "secs": began.elapsed().as_secs(),
     })
 }
@@ -317,18 +342,24 @@ fn main() {
             let (i, s) = (interview + k * (INTERVIEWS + 1), scene + k * (SCENES + 20));
             let spoken = taken(&interviews, i, INTERVIEWS, SPOKEN);
             let played = taken(&plays, s, SCENES, PLAYED);
-            // Conversations in turn, a scene and an interview.
+            // Pieces of about 3,000 letters, cut at turns, from the pool read least so far: interviews and scenes
+            // evenly, in their order.
+            let (a, b) = (pieces(&played), pieces(&spoken));
+            let (mut x, mut y) = (a.iter().peekable(), b.iter().peekable());
+            let (mut read_a, mut read_b) = (0usize, 0usize);
             let mut text = Vec::new();
-            let (mut a, mut b) = (played.iter(), spoken.iter());
-            loop {
-                let (x, y) = (a.next(), b.next());
-                if x.is_none() && y.is_none() {
-                    break;
-                }
-                for c in [x, y].into_iter().flatten() {
-                    text.extend_from_slice(c);
-                    text.push(SPACE);
-                }
+            while x.peek().is_some() || y.peek().is_some() {
+                let piece = if y.peek().is_none() || (x.peek().is_some() && read_a <= read_b) {
+                    let p = x.next().expect("a piece");
+                    read_a += p.len();
+                    p
+                } else {
+                    let p = y.next().expect("a piece");
+                    read_b += p.len();
+                    p
+                };
+                text.extend_from_slice(piece);
+                text.push(SPACE);
             }
             Course {
                 name: format!("interviews {i} and scenes {s}"),
@@ -374,9 +405,10 @@ fn main() {
             }),
         ),
         row(
-            "attention to a line drawn at random",
+            "links only, learned from lines drawn at random",
             Some(Attending {
                 random: true,
+                copy: 0.0,
                 ..tested
             }),
         ),
@@ -437,10 +469,11 @@ fn main() {
     for (course, rs) in courses.iter().zip(&results) {
         for r in rs {
             let mut line = format!(
-                "{}, {}: bits {:.4}",
+                "{}, {}: bits {:.4}, marks {:.4}",
                 course.name,
                 r["row"].as_str().unwrap_or(""),
-                r["bits"].as_f64().unwrap_or(0.0)
+                r["bits"].as_f64().unwrap_or(0.0),
+                r["marks"].as_f64().unwrap_or(0.0)
             );
             for kind in ["spoken", "played"] {
                 line += &format!(
@@ -473,7 +506,16 @@ fn main() {
             .iter()
             .map(|rs| rs[k]["bits"].as_f64().unwrap_or(0.0))
             .collect();
-        let mut line = format!("{}: bits {:.4}", row.name, mean(&bits));
+        let marks: Vec<f64> = results
+            .iter()
+            .map(|rs| rs[k]["marks"].as_f64().unwrap_or(0.0))
+            .collect();
+        let mut line = format!(
+            "{}: bits {:.4}, marks {:.4}",
+            row.name,
+            mean(&bits),
+            mean(&marks)
+        );
         if k > 0 {
             let d: Vec<f64> = results
                 .iter()
@@ -517,6 +559,21 @@ fn main() {
                 mean(&col(kind, "ended"))
             );
             if k > 0 {
+                let gaps: Vec<f64> = results
+                    .iter()
+                    .map(|rs| {
+                        (f(&rs[k], kind, "own") - f(&rs[k], kind, "other"))
+                            - (f(&rs[0], kind, "own") - f(&rs[0], kind, "other"))
+                    })
+                    .collect();
+                line += &format!(
+                    "\n  {kind}: own line against another, against \"{}\": {:+.4}, sd {:.4}, more negative in {} of {}",
+                    rows[0].name,
+                    mean(&gaps),
+                    sd(&gaps),
+                    gaps.iter().filter(|&&x| x < 0.0).count(),
+                    gaps.len()
+                );
                 let d: Vec<f64> = results
                     .iter()
                     .map(|rs| f(&rs[k], kind, "own") - f(&rs[0], kind, "own"))

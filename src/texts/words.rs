@@ -356,7 +356,7 @@ impl<L: Reader> Words<L> {
             matches!(self.chunking, Chunking::Usual(_) | Chunking::After(_)),
             "attention with chunks cut after signs"
         );
-        self.attention = Some(Attention::new(p, code(mark)));
+        self.attention = Some(Attention::new(p, code(mark), mark));
         self
     }
 
