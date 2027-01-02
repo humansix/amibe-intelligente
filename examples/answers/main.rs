@@ -1,0 +1,576 @@
+//! Experiment 49: with attention by counting, does what SPIN says after a line depend on the line?
+//!
+//!     python3 examples/reading/claire.py   # Claire's parts, once (see that file)
+//!     cargo run --release --example answers -- [practice | rehearsal | official]
+//!
+//! Each course reads French conversations from Claire-Dialogue-French: interviews recorded in Orléans (ESLO) and
+//! scenes of classical theatre, each turn begun by the mark "qq", 150,000 letters of each, taken in turn. SPIN's peers
+//! read them as in the chat: each with a stage of words, counting after the three words before, born new. Rows add
+//! attention to the line before each turn (`src/texts/attention.rs`), or parts of it, or attend to a line drawn at
+//! random. Then, on 40 lines of interviews and 40 of plays it did not read, each with the turn that answers it, SPIN
+//! is given the line and the mark, and its answer is measured against the true one. `THREADS` runs at a time (12),
+//! `ONLY` rows (practice). Writes `target/answers.html` (or `target/answers-practice.html`...).
+
+use std::collections::HashSet;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
+
+use ludri::texts::attention::{ATTENDING, Attending};
+use ludri::texts::peers::{ASKING, Asking, Peers};
+use ludri::texts::reading::{
+    ALPHABET, LETTERS, Odds, READING, Reader, Reads, bits, floored, letters,
+};
+use ludri::texts::words::{Chunking, STACKING, USUALLY, Wording, Words};
+use rand::rngs::StdRng;
+use rand::{RngExt, SeedableRng};
+use serde_json::{Value, json};
+
+/// Letters read of interviews and of plays in each course.
+const SPOKEN: usize = 150_000;
+const PLAYED: usize = 150_000;
+/// Lines answered of each kind, and letters SPIN may say in answer.
+const LINES: usize = 40;
+const ANSWER: usize = 200;
+/// Conversations of interviews read at most in a course, and scenes of plays; the next ones give the lines answered.
+const INTERVIEWS: usize = 4;
+const SCENES: usize = 80;
+/// The turn mark, as the texts are cleaned.
+const MARK: &str = "qq ";
+const SPACE: u8 = 39;
+const APOSTROPHE: u8 = 42;
+
+fn env<T: std::str::FromStr>(name: &str, or: T) -> T {
+    std::env::var(name)
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(or)
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Row {
+    name: &'static str,
+    attending: Option<Attending>,
+}
+
+/// SPIN as the chat makes it in dialogues, attending or not.
+fn spin(row: Row) -> Peers {
+    let stage = Words::new(
+        Wording {
+            further: 2,
+            ..STACKING
+        },
+        Reads::new(READING),
+        Chunking::Usual(USUALLY),
+    );
+    let stage = match row.attending {
+        Some(p) => stage.attending(p, &letters(MARK)),
+        None => stage,
+    };
+    Peers::new(
+        Asking {
+            relearns: 5.0,
+            copies: false,
+            ..ASKING
+        },
+        Box::new(stage),
+    )
+}
+
+fn is_letter(l: u8) -> bool {
+    l < SPACE
+}
+
+/// Words: runs of letters, the apostrophe kept inside; the mark is not a word.
+fn words(text: &[u8]) -> Vec<Vec<u8>> {
+    let mark = letters(MARK.trim());
+    text.split(|&l| !is_letter(l) && l != APOSTROPHE)
+        .filter(|w| w.iter().any(|&l| is_letter(l)) && *w != mark.as_slice())
+        .map(|w| w.to_vec())
+        .collect()
+}
+
+/// The turns of a conversation, each without its mark.
+fn turns(conversation: &[u8]) -> Vec<Vec<u8>> {
+    let mark = letters(MARK);
+    let mut out: Vec<Vec<u8>> = Vec::new();
+    let mut i = 0;
+    let mut begun: Option<usize> = None;
+    while i + mark.len() <= conversation.len() {
+        if conversation[i..i + mark.len()] == mark[..] && (i == 0 || conversation[i - 1] == SPACE) {
+            if let Some(b) = begun {
+                out.push(conversation[b..i].to_vec());
+            }
+            begun = Some(i + mark.len());
+            i += mark.len();
+        } else {
+            i += 1;
+        }
+    }
+    if let Some(b) = begun {
+        out.push(conversation[b..].to_vec());
+    }
+    out.into_iter()
+        .map(|t| {
+            let end = t.iter().rposition(|&l| l != SPACE).map_or(0, |e| e + 1);
+            t[..end].to_vec()
+        })
+        .filter(|t| !t.is_empty())
+        .collect()
+}
+
+fn draw(odds: &Odds, rng: &mut StdRng) -> u8 {
+    let odds = floored(odds);
+    let mut left = rng.random::<f64>() * odds.iter().map(|&p| f64::from(p)).sum::<f64>();
+    for (n, &p) in odds.iter().enumerate() {
+        left -= f64::from(p);
+        if left <= 0.0 {
+            return n as u8;
+        }
+    }
+    LETTERS as u8 - 1
+}
+
+fn spelled(text: &[u8]) -> String {
+    let alphabet: Vec<char> = ALPHABET.chars().collect();
+    text.iter().map(|&l| alphabet[l as usize]).collect()
+}
+
+fn mean(x: &[f64]) -> f64 {
+    x.iter().sum::<f64>() / x.len().max(1) as f64
+}
+
+fn sd(x: &[f64]) -> f64 {
+    let m = mean(x);
+    (x.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / (x.len().max(2) - 1) as f64).sqrt()
+}
+
+/// What a course reads, and the lines it answers: (line, answer) pairs of interviews and of plays.
+struct Course {
+    name: String,
+    text: Vec<u8>,
+    spoken: Vec<(Vec<u8>, Vec<u8>)>,
+    played: Vec<(Vec<u8>, Vec<u8>)>,
+}
+
+/// Pairs of a turn and the turn after it, from these conversations, spread over them.
+fn pairs(conversations: &[Vec<u8>]) -> Vec<(Vec<u8>, Vec<u8>)> {
+    let all: Vec<(Vec<u8>, Vec<u8>)> = conversations
+        .iter()
+        .flat_map(|c| {
+            let t = turns(c);
+            (0..t.len().saturating_sub(1))
+                .map(|k| (t[k].clone(), t[k + 1].clone()))
+                .collect::<Vec<_>>()
+        })
+        .filter(|(line, answer)| !words(line).is_empty() && !words(answer).is_empty())
+        .collect();
+    let step = (all.len() / LINES).max(1);
+    all.into_iter().step_by(step).take(LINES).collect()
+}
+
+/// Conversations from `from` on, until `most` letters, at most `count` of them, the last one cut at a turn.
+fn taken(pool: &[Vec<u8>], from: usize, count: usize, most: usize) -> Vec<Vec<u8>> {
+    let mark = letters(MARK);
+    let mut out = Vec::new();
+    let mut left = most;
+    for c in pool.iter().skip(from).take(count) {
+        if left == 0 {
+            break;
+        }
+        if c.len() <= left {
+            out.push(c.clone());
+            left -= c.len();
+        } else {
+            // Cut before the last mark that fits.
+            let cut = (0..left.saturating_sub(mark.len()))
+                .rev()
+                .find(|&i| c[i..i + mark.len()] == mark[..] && (i == 0 || c[i - 1] == SPACE))
+                .unwrap_or(0);
+            if cut > 0 {
+                out.push(c[..cut].to_vec());
+            }
+            left = 0;
+        }
+    }
+    out
+}
+
+/// One course read by one row, then the lines answered.
+fn run(row: Row, course: &Course, seed: u64) -> Value {
+    let began = std::time::Instant::now();
+    let text = &course.text;
+    let mark = letters(MARK);
+    let mut mark_letters = vec![false; text.len()];
+    for i in 0..text.len().saturating_sub(mark.len()) {
+        if text[i..i + mark.len()] == mark[..] && (i == 0 || text[i - 1] == SPACE) {
+            mark_letters[i..i + mark.len()]
+                .iter_mut()
+                .for_each(|x| *x = true);
+        }
+    }
+    let mut r = spin(row);
+    let mut scored = Vec::new();
+    for (i, &l) in text.iter().enumerate() {
+        let b = f64::from(bits(&r.expects(), l));
+        if i >= text.len() / 2 && !mark_letters[i] {
+            scored.push(b);
+        }
+        r.learns(l);
+    }
+    let mut rng = StdRng::seed_from_u64(seed);
+    let mut measures = serde_json::Map::new();
+    let mut sample = String::new();
+    for (kind, set) in [("spoken", &course.spoken), ("played", &course.played)] {
+        // Bits of each answer after its own line, and after another line.
+        let answer_bits = |line: &[u8], answer: &[u8]| -> f64 {
+            let mut copy = r.copy();
+            for &l in &[mark.clone(), line.to_vec(), vec![SPACE]].concat() {
+                copy.expects();
+                copy.reads(l);
+            }
+            let mut total = 0.0;
+            for (i, &l) in [mark.clone(), answer.to_vec()].concat().iter().enumerate() {
+                let b = f64::from(bits(&copy.expects(), l));
+                if i >= mark.len() {
+                    total += b;
+                }
+                copy.reads(l);
+            }
+            total / answer.len().max(1) as f64
+        };
+        let (mut own, mut other, mut true_share, mut other_share, mut copied, mut ended) = (
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            0usize,
+        );
+        for (k, (line, answer)) in set.iter().enumerate() {
+            let another = &set[(k + set.len() / 2) % set.len()];
+            own.push(answer_bits(line, answer));
+            other.push(answer_bits(&another.0, answer));
+            // What it says after the line and the mark.
+            let mut copy = r.copy();
+            for &l in &[mark.clone(), line.clone(), vec![SPACE], mark.clone()].concat() {
+                copy.expects();
+                copy.reads(l);
+            }
+            let mut said = Vec::with_capacity(ANSWER);
+            for _ in 0..ANSWER {
+                let l = draw(&copy.expects(), &mut rng);
+                copy.reads(l);
+                said.push(l);
+                if said.ends_with(&mark) && said.len() > mark.len() {
+                    said.truncate(said.len() - mark.len());
+                    ended += 1;
+                    break;
+                }
+            }
+            let said_words = words(&said);
+            let share = |other: &[u8]| -> f64 {
+                let them: HashSet<Vec<u8>> = words(other).into_iter().collect();
+                said_words.iter().filter(|w| them.contains(*w)).count() as f64
+                    / said_words.len().max(1) as f64
+            };
+            true_share.push(share(answer));
+            other_share.push(share(&another.1));
+            copied.push(share(line));
+            if k < 3 {
+                sample += &format!("{} -> {} | ", spelled(line).trim(), spelled(&said).trim());
+            }
+        }
+        measures.insert(
+            kind.to_string(),
+            json!({
+                "own": mean(&own), "other": mean(&other), "true": mean(&true_share), "another": mean(&other_share),
+                "copied": mean(&copied), "ended": ended as f64 / set.len().max(1) as f64, "lines": set.len(),
+            }),
+        );
+    }
+    json!({
+        "row": row.name, "bits": mean(&scored), "answers": measures, "peers": r.peers().0, "holds": r.holds(),
+        "sample": sample, "secs": began.elapsed().as_secs(),
+    })
+}
+
+fn main() {
+    let set = std::env::args().nth(1).unwrap_or_else(|| "official".into());
+    // The first interview and the first scene of each set, and the step between courses.
+    let (courses, interview, scene) = match set.as_str() {
+        "practice" => (8, 0, 0),
+        "rehearsal" => (32, 40, 1_000),
+        "official" => (32, 200, 5_000),
+        _ => panic!("practice, rehearsal or official"),
+    };
+    let pool = |part: &str| -> Vec<Vec<u8>> {
+        std::fs::read_to_string(format!("target/data/claire/clean/{part}.txt"))
+            .unwrap_or_else(|_| panic!("run python3 examples/reading/claire.py {part}"))
+            .lines()
+            .map(letters)
+            .collect()
+    };
+    let (interviews, plays) = (pool("ESLO_interview"), pool("TheatreClassique"));
+    let courses: Vec<Course> = (0..courses)
+        .map(|k| {
+            let (i, s) = (interview + k * (INTERVIEWS + 1), scene + k * (SCENES + 20));
+            let spoken = taken(&interviews, i, INTERVIEWS, SPOKEN);
+            let played = taken(&plays, s, SCENES, PLAYED);
+            // Conversations in turn, a scene and an interview.
+            let mut text = Vec::new();
+            let (mut a, mut b) = (played.iter(), spoken.iter());
+            loop {
+                let (x, y) = (a.next(), b.next());
+                if x.is_none() && y.is_none() {
+                    break;
+                }
+                for c in [x, y].into_iter().flatten() {
+                    text.extend_from_slice(c);
+                    text.push(SPACE);
+                }
+            }
+            Course {
+                name: format!("interviews {i} and scenes {s}"),
+                text,
+                spoken: pairs(&interviews[i + INTERVIEWS..i + INTERVIEWS + 1]),
+                played: pairs(&plays[s + SCENES..s + SCENES + 20]),
+            }
+        })
+        .collect();
+    let row = |name: &'static str, attending: Option<Attending>| Row { name, attending };
+    // The settings of the attention, changed on practice.
+    let tested = Attending {
+        top: env("TOP", ATTENDING.top),
+        equal: env("EQUAL", ATTENDING.equal),
+        copy: env("COPY", ATTENDING.copy),
+        weight: env("WEIGHT", ATTENDING.weight),
+        ..ATTENDING
+    };
+    let rows: Vec<Row> = [
+        row("turns marked, no attention", None),
+        row("attention", Some(tested)),
+        row(
+            "links only",
+            Some(Attending {
+                copy: 0.0,
+                ..tested
+            }),
+        ),
+        row(
+            "copy only",
+            Some(Attending {
+                links: false,
+                copy: 1.0,
+                ..tested
+            }),
+        ),
+        row(
+            "all words of the line, equal weights",
+            Some(Attending {
+                equal: true,
+                top: 0,
+                ..tested
+            }),
+        ),
+        row(
+            "attention to a line drawn at random",
+            Some(Attending {
+                random: true,
+                ..tested
+            }),
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    .filter(|(k, r)| {
+        let only: String = env("ONLY", String::new());
+        only.is_empty() || *k == 0 || r.name.contains(&only)
+    })
+    .map(|(_, r)| r)
+    .collect();
+    println!(
+        "experiment 49: {} courses, {SPOKEN} letters of interviews and {PLAYED} of plays each; the last half scored; \
+         {LINES} lines of interviews and {LINES} of plays answered, {ANSWER} letters at most; attention to the {} most \
+         surprising words, copy {}, weight {}",
+        courses.len(),
+        tested.top,
+        tested.copy,
+        tested.weight
+    );
+    let started = std::time::Instant::now();
+    let jobs: Vec<(usize, usize)> = (0..courses.len())
+        .flat_map(|c| (0..rows.len()).map(move |r| (c, r)))
+        .collect();
+    let next = AtomicUsize::new(0);
+    let done: Mutex<Vec<Option<Value>>> = Mutex::new(vec![None; jobs.len()]);
+    thread::scope(|scope| {
+        for _ in 0..env("THREADS", 12).max(1) {
+            scope.spawn(|| {
+                loop {
+                    let k = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(&(c, r)) = jobs.get(k) else { break };
+                    let value = run(rows[r], &courses[c], c as u64 + 1);
+                    done.lock().expect("results")[k] = Some(value);
+                }
+            });
+        }
+    });
+    let mut done = done.into_inner().expect("results").into_iter();
+    let results: Vec<Vec<Value>> = (0..courses.len())
+        .map(|_| {
+            (0..rows.len())
+                .map(|_| done.next().flatten().expect("a run"))
+                .collect()
+        })
+        .collect();
+    let f = |v: &Value, kind: &str, key: &str| v["answers"][kind][key].as_f64().unwrap_or(0.0);
+    for (course, rs) in courses.iter().zip(&results) {
+        for r in rs {
+            let mut line = format!(
+                "{}, {}: bits {:.4}",
+                course.name,
+                r["row"].as_str().unwrap_or(""),
+                r["bits"].as_f64().unwrap_or(0.0)
+            );
+            for kind in ["spoken", "played"] {
+                line += &format!(
+                    "; {kind}: true answer after its line {:.4}, after another {:.4}, words of the answer in the true \
+                     answer {:.3}, in another {:.3}, in the line {:.3}, ended by the mark {:.3}",
+                    f(r, kind, "own"),
+                    f(r, kind, "other"),
+                    f(r, kind, "true"),
+                    f(r, kind, "another"),
+                    f(r, kind, "copied"),
+                    f(r, kind, "ended")
+                );
+            }
+            line += &format!(
+                "; {} peers; holds {}; {} s; {}",
+                r["peers"],
+                r["holds"],
+                r["secs"],
+                r["sample"].as_str().unwrap_or("")
+            );
+            println!("{line}");
+        }
+    }
+    let mut summary = Vec::new();
+    for (k, row) in rows.iter().enumerate() {
+        let col = |kind: &str, key: &str| -> Vec<f64> {
+            results.iter().map(|rs| f(&rs[k], kind, key)).collect()
+        };
+        let bits: Vec<f64> = results
+            .iter()
+            .map(|rs| rs[k]["bits"].as_f64().unwrap_or(0.0))
+            .collect();
+        let mut line = format!("{}: bits {:.4}", row.name, mean(&bits));
+        if k > 0 {
+            let d: Vec<f64> = results
+                .iter()
+                .map(|rs| {
+                    rs[k]["bits"].as_f64().unwrap_or(0.0) - rs[0]["bits"].as_f64().unwrap_or(0.0)
+                })
+                .collect();
+            line += &format!(
+                "\n  bits against \"{}\": {:+.4}, sd {:.4}, better in {} of {}",
+                rows[0].name,
+                mean(&d),
+                sd(&d),
+                d.iter().filter(|&&x| x < 0.0).count(),
+                d.len()
+            );
+        }
+        for kind in ["spoken", "played"] {
+            let helps: Vec<f64> = results
+                .iter()
+                .map(|rs| f(&rs[k], kind, "own") - f(&rs[k], kind, "other"))
+                .collect();
+            let closer: Vec<f64> = results
+                .iter()
+                .map(|rs| f(&rs[k], kind, "true") - f(&rs[k], kind, "another"))
+                .collect();
+            line += &format!(
+                "\n  {kind}: true answer after its line {:.4}, after another {:.4}; own line against another {:+.4}, \
+                 sd {:.4}, fewer in {} of {}; words closer to the true answer {:+.4}, sd {:.4}, in {} of {}; in the \
+                 line {:.3}; ended by the mark {:.3}",
+                mean(&col(kind, "own")),
+                mean(&col(kind, "other")),
+                mean(&helps),
+                sd(&helps),
+                helps.iter().filter(|&&x| x < 0.0).count(),
+                helps.len(),
+                mean(&closer),
+                sd(&closer),
+                closer.iter().filter(|&&x| x > 0.0).count(),
+                closer.len(),
+                mean(&col(kind, "copied")),
+                mean(&col(kind, "ended"))
+            );
+            if k > 0 {
+                let d: Vec<f64> = results
+                    .iter()
+                    .map(|rs| f(&rs[k], kind, "own") - f(&rs[0], kind, "own"))
+                    .collect();
+                line += &format!(
+                    "\n  {kind}: true answer after its line against \"{}\": {:+.4}, sd {:.4}, fewer in {} of {}",
+                    rows[0].name,
+                    mean(&d),
+                    sd(&d),
+                    d.iter().filter(|&&x| x < 0.0).count(),
+                    d.len()
+                );
+            }
+        }
+        let holds: Vec<f64> = results
+            .iter()
+            .map(|rs| rs[k]["holds"].as_f64().unwrap_or(0.0))
+            .collect();
+        let secs: Vec<f64> = results
+            .iter()
+            .map(|rs| rs[k]["secs"].as_f64().unwrap_or(0.0))
+            .collect();
+        line += &format!(
+            "\n  numbers held {:.0}, {:.1} s a course",
+            mean(&holds),
+            mean(&secs)
+        );
+        println!("{line}");
+        summary.push(json!({
+            "row": row.name, "bits": mean(&bits), "spoken": mean(&col("spoken", "own")) - mean(&col("spoken", "other")),
+            "played": mean(&col("played", "own")) - mean(&col("played", "other")), "sample": results[0][k]["sample"],
+        }));
+    }
+    println!("{} s", started.elapsed().as_secs());
+    let path = if set == "official" {
+        "target/answers.html".to_string()
+    } else {
+        format!("target/answers-{set}.html")
+    };
+    let rows_html: String = summary
+        .iter()
+        .map(|s| {
+            format!(
+                "<tr><td>{}</td><td>{:.3}</td><td>{:+.4}</td><td>{:+.4}</td><td class=s>{}</td></tr>",
+                s["row"].as_str().unwrap_or(""),
+                s["bits"].as_f64().unwrap_or(0.0),
+                s["spoken"].as_f64().unwrap_or(0.0),
+                s["played"].as_f64().unwrap_or(0.0),
+                s["sample"].as_str().unwrap_or("").replace(" | ", "<br>")
+            )
+        })
+        .collect();
+    let html = format!(
+        "<!doctype html><meta charset=utf-8><title>Experiment 49: answers</title><style>body{{background:#050607;\
+         color:#d8dcd2;font:12.5px ui-monospace,Menlo,monospace;margin:32px}}h1{{font-size:14px;color:#d4ff3f}}\
+         table{{border-collapse:collapse}}td,th{{border-bottom:1px solid #1c2020;padding:8px 10px;text-align:left;\
+         vertical-align:top}}.s{{max-width:620px;color:#9aa096}}</style><h1>Experiment 49 ({set}): answers</h1><p>{} \
+         courses of French conversations. Bits per letter; bits of the true answer after its own line minus after \
+         another line (below zero: the line helps), for interviews and plays. Samples: lines of interviews, then what \
+         SPIN said, after the first course.</p><table><tr><th>Row</th><th>Bits</th><th>Interviews</th><th>Plays</th>\
+         <th>Lines and answers</th></tr>{rows_html}</table>",
+        courses.len()
+    );
+    std::fs::write(&path, html).expect("the page");
+    println!("{path}");
+}

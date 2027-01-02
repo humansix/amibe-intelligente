@@ -27,9 +27,9 @@ pub struct Attending {
     pub random: bool,
 }
 
-/// Chosen on practice in experiment 49.
+/// Chosen on practice in experiment 49: all the words of the line, weighted by their surprise.
 pub const ATTENDING: Attending = Attending {
-    top: 8,
+    top: 0,
     equal: false,
     links: true,
     copy: 0.5,
