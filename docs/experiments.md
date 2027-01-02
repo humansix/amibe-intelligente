@@ -6277,12 +6277,62 @@ The gap is the bits of the true answer after its own line minus after another li
 
 Prediction 7 is nearly a check. Not predicted, but reported: each course; the gaps in interviews; the marks' bits; the share of words said that are in the line; answers ended by the mark; samples.
 
+### Results
+
+**The run.** The official conversations, 32 courses, 6 rows each, read in 354 s on 18 cores, 12 runs at a time, holding at most 7.9 GB (`/usr/bin/time -l`; `target/answers.html`). The first line printed was "experiment 49: 32 courses, 150000 letters of interviews and 150000 of plays each; the last half scored; 40 lines of interviews and 40 of plays answered, 200 letters at most; attention to all the words of the line, weighted by surprise, copy 0.5, weight 0.3"
+
+**The checks held:** 192 lines, 6 rows for each of the 32 courses. The lines answered are not printed; counted from the conversations held out, 40 of interviews and 40 of theatre in every course. (On the rehearsal, one course had only 37 lines of interviews; this was not seen before the official run.) Every run ended with one peer.
+
+**On the official conversations**, mean over the 32 courses, as printed on the summary lines:
+
+| Row | Bits | against | True answer, interviews | against | Gap, interviews | True answer, theatre | against | Gap, theatre | against |
+|---|---|---|---|---|---|---|---|---|---|
+| turns marked, no attention | 1.902 | | 1.876 | | −0.051 | 2.342 | | −0.000 | |
+| attention | 1.873 | −0.030 (32 of 32) | 1.831 | −0.045 (29 of 32) | −0.070 | 2.284 | −0.058 (32 of 32) | −0.023 | −0.023 (30 of 32) |
+| links only | 1.871 | −0.032 (32 of 32) | 1.854 | −0.021 (24 of 32) | −0.049 | 2.300 | −0.042 (32 of 32) | −0.001 | −0.001 (17 of 32) |
+| copy only | 1.914 | +0.012 (1 of 32) | 1.879 | +0.004 (12 of 32) | −0.069 | 2.317 | −0.026 (26 of 32) | −0.028 | −0.028 (27 of 32) |
+| all words of the line, equal weights | 1.870 | −0.032 (32 of 32) | 1.833 | −0.043 (27 of 32) | −0.065 | 2.281 | −0.062 (32 of 32) | −0.020 | −0.019 (29 of 32) |
+| links only, learned from lines drawn at random | 1.877 | −0.026 (32 of 32) | 1.860 | −0.016 (24 of 32) | −0.043 | 2.312 | −0.030 (32 of 32) | −0.003 | −0.003 (20 of 32) |
+
+**Predictions: all 7 held.**
+
+| # | Prediction | Official | Held |
+|---|---|---|---|
+| 1 | Theatre: at least 0.03 fewer bits for the true answer with attention, fewer in at least 28 of 32; interviews: fewer in at least 20 of 32 | −0.0579, 32 of 32; 29 of 32 | yes |
+| 2 | Theatre: the gap with attention at least 0.01 more negative than without, in at least 24 of 32 | −0.0226, 30 of 32 | yes |
+| 3 | Theatre: links only at least 0.005 fewer bits than links learned from lines drawn at random | 0.0118 fewer | yes |
+| 4 | Theatre: gaps of links only and of links from random lines within 0.005 of the first row's; copy only at least 0.01 more negative | −0.0010, −0.0026; −0.0278 | yes |
+| 5 | Reading: at least 0.015 better with attention, in at least 30 of 32 | −0.0299, 32 of 32 | yes |
+| 6 | Bits of equal weights minus attention's between −0.01 and 0 | −0.0025 | yes |
+| 7 | With attention, words in the true answer minus in another within 0.03 of zero | +0.0012 in interviews, +0.0027 in theatre | yes |
+
+**How much chance moves these numbers**, from the differences course by course on the official conversations (one standard error, over 32 courses; a rough guide): attention against the first row by about 0.0007 bit per letter of reading, 0.0053 for the true answer in theatre and 0.0072 in interviews, 0.0049 for the gap in theatre and 0.0090 in interviews; links only against links from random lines, 0.0013 in theatre.
+
+**What it shows:**
+- **With attention made of counts, the true answer was easier to foresee**: 0.058 bit per letter in theatre (32 of 32 courses) and 0.045 in interviews (29 of 32), against no attention; it read 0.030 better overall (32 of 32).
+- **The answer depended more on its own line**: in theatre the gap went from −0.000 to −0.023, more negative in 30 of 32 courses; in interviews from −0.051 to −0.070, in 22 of 32, with a wider spread (standard error 0.009). For the first time in this notebook, what SPIN foresees after a line depends on that line, in theatre clearly.
+- **Copying made that dependence, the links did not**: links only left the gap where it was (theatre −0.001), yet made answers 0.042 easier in theatre and reading 0.032 better; copy only made the gap about as large as attention did (theatre −0.028) but read 0.012 worse.
+- **Links learned from the true lines helped more than links learned from lines drawn at random**: 0.012 bit per letter in theatre (better in 31 of 32 courses), 0.006 in interviews (23 of 32), 0.006 in reading (32 of 32); links from lines drawn at random still helped (0.030 in theatre). A possible reading, not measured: the links learn mostly what is said in such conversations, and a little what answers what.
+- **Surprise in the weights did not help**: equal weights read 0.0025 better (32 of 32 courses) and foresaw answers in theatre 0.004 better (27 of 32).
+- **What SPIN said was not closer to the true answer**: with attention, its words were 0.1 point more often in the true answer than in another in interviews, 0.3 in theatre. It said more words of the line: 10 % in interviews, against 7 % without attention. After "bien madame pour commencer est ce que vous pourriez me dire comment on fait une omelette chez vous.", it said "vous vous de larousse."; without attention, "une juste de la si comprendre me fais…". It still babbles.
+- **Marks and turns**: attention leaves the odds of the marks as they were; their bits were 1.066 per letter in every row (per course within 0.001). Answers ended by the mark 88 % of the time with attention in interviews and 84 % in theatre, against 87 % and 87 % without.
+- **Cost**: 43.3 million numbers held at the end with attention, against 42.0 million without, 3 % more; a course took 21.6 s against 19.9 s, as a rough guide, 12 at a time. No message is added.
+- **The answer to the question, here: yes, in part.** With attention made of counts, what SPIN foresees after a line depends on the line, and the true answer is easier to foresee, with no gradient and no layer; but that dependence comes from copying the words of the line, the links learn mostly the subject of a conversation, surprise adds nothing as a weight, and what SPIN says is not yet closer to the answer.
+
+### What this does not show
+
+- **Not answers.** What SPIN says does not answer; what changed is how easily it foresees the true answer.
+- **Not attention as in a transformer.** One notebook, the line before, weighed by surprise or equally, with counts; no layers, no learned weights, no attention to its own answer so far.
+- **Not other data.** French interviews and classical theatre only; question-answer sets such as PIAF, downloaded, were not used.
+- **Not why the links learn the subject more than the answer.** A possible cause, not measured: answers share few words with lines other than the words of the subject, and 300,000 letters hold a few thousand pairs.
+- **Not the chat's answers.** The chat's way of dialogues now attends, and reads Claire's interviews and theatre; its answers were not measured.
+
 ### Run it again
 
 ```sh
 hf download OpenLLM-France/Claire-Dialogue-French-0.1 --repo-type dataset --include "FR/ESLO_interview/train.txt" --include "FR/TheatreClassique/train.txt" --local-dir target/data/claire   # an account that accepted its terms
 python3 examples/reading/claire.py ESLO_interview TheatreClassique
-caffeinate -i cargo run --release --example answers -- official   # about 6 minutes, 12 runs at a time, 8.4 GB
+caffeinate -i cargo run --release --example answers -- official   # about 6 minutes (354 s), 12 runs at a time, 8 GB
 cargo run --release --example answers -- rehearsal   # the practice the predictions come from (337 s)
 TOP=8 ONLY="attention" cargo run --release --example answers -- practice   # a setting tried
 ```
