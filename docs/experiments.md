@@ -5752,3 +5752,157 @@ DISCOUNT=0.7 USUAL=0.5 ONLY="over all" cargo run --release --example stacking --
 ```
 
 `USUAL`, `DISCOUNT`, `BORN`, `LONGEST`, `CHANCE`, `SLIDING` and `ONLY` must not be set for the official run: its first line ends "words cut where surprise is usually more than 1 bits higher; born 2, longest 16, discount 0.6; chance 0.18, counts of 5". Memory stays under 3 GB at 12 runs at a time (`THREADS`); every run at once held 41.6 GB and stopped a 48 GB machine.
+
+## 46. Do the two or three words before, within phrases cut by surprise, make what SPIN says hold together, and does it foresee better?
+
+*Predictions written on 2 January 2027, before the official books were read for this experiment. They were revised the same day after a review, still before: the first text is in commit 8da4d48.* The review found:
+- **An error in the learned phrases**: the help was credited to the last word of the phrase so far, which a phrase end clears; so a word that ended phrases was no longer measured, and stayed an end on its first samples, and words after an end were measured without the words before. The help is now measured with the word before only, whatever the phrases, and credited to a word that phrase ends do not clear. The learned phrases now end after fewer words, and change almost nothing.
+- **Prediction 5 could hardly fail**, and said nothing of courses with no phrase end; it now also compares with the share of the reading peer's words that hold a full stop. **Prediction 4's** smaller gain in speech was not tested; it now is. **Prediction 3** now counts as printed.
+- Smaller points: `DEEPER` was not printed nor listed; `ONLY` could drop the row compared against; numbers held left out what the phrases keep; causes stated as facts; a claim about the first try that its output cannot show; and experiments 33 to 37 had read the official books by letters.
+
+What changed, before any official book was read: the learned phrases, the printing (`DEEPER`, each course's share of words holding a full stop), predictions 3 to 5, and the wording. Rows other than phrases learned read the same on the rehearsal books; numbers held changed a little.
+
+### Question
+
+In experiment 45 each peer found its words by its own surprise and counted what follows each word after the word before: 90 % of the words SPIN said were words of its books, and half of the pairs of words it said were found in them, but only 8 % of its runs of three words. This is the second step of stacking, from words towards phrases. If each peer also counts what follows after the two or three words before, does what SPIN says hold together over three words, and does it foresee better? And can it cut its text into phrases by its own surprise, so that the words before are counted only within a phrase, as a full stop would tell?
+
+It does not try to give words or phrases a meaning.
+
+### Setup
+
+- **As in experiment 45** (`examples/stacking`, run with `46` as fourth argument): courses of a French and an English book, 150,000 letters each, in both orders, 32 courses; the last 75,000 letters of each book scored; peers as in the chat, each with a stage of words cut where its surprise usually rises, born new; speech at warmth 1 after each course.
+- **The words before** (`further` in `Wording`): the stage also counts what follows the letters of the word begun after runs of the two or three words before, not only after the word before. A run counts only if each of its words is a cell, and only within a phrase. Each deeper count is mixed over the one before it, as in experiment 38, with a discount of 0.6 (`deeper`), or 0.9 in one row.
+- **Phrases** (`Phrasing`): the runs of words before stop at the end of a phrase; the word before is always known.
+  - **learned** (`Phrasing::Usual`): the stage measures, for each word, how many bits knowing it spared the letters of the next word, against knowing only the letters of that word begun, whatever the phrases; a phrase ends after the words after which this help is on average more than 1 bit lower than after all words, once 20 words were learned after them. It is learned as it reads, from its own surprise;
+  - **told**: after the words that hold a full stop;
+  - **at random**: after a word, with a chance of 0.08, about the share of words followed by a full stop in these books.
+- **Speaking**: as in experiment 45, with one measure more: **three seen**, the share of three words said in a row that follow each other somewhere in the two books.
+
+**Rows**:
+- letters alone, born as copies: the chat before experiment 45;
+- words in each peer, born new: the way of experiment 45, the row each other row is measured against;
+- words in each peer, 2 words before, born new;
+- words in each peer, 3 words before, born new: the way tested;
+- words in each peer, 3 words before, discounted 0.9, born new: runs seen seldom trusted less;
+- words in each peer, 3 words before, phrases learned, born new;
+- words in each peer, 3 words before, phrases told, born new;
+- words in each peer, 3 words before, phrases at random, born new.
+
+**Measures**: bits per letter, real words, pairs seen, three seen and last book, against words in each peer, course by course; the words after which the reading peer's stage ends phrases at the end of each course, how many, how many of them hold a full stop, and the share of all its words that hold one; peers at the end, numbers held, seconds.
+
+**Cost.** Counting after runs of words holds more numbers: on practice, the three words before held about half as many more. No message is added.
+
+| Given | Learned |
+|---|---|
+| Up to three words before counted, within phrases; a discount; 1 bit below the usual help | What follows runs of words; where phrases end |
+
+**Where the numbers come from**, on the practice books (4791, 12993, 2852, 1874; 8 courses; `target/exp46/`):
+- **A first try** (`probe1.txt`, an earlier version of the code): with the discount of 0.6 after runs of words, 2 and 3 words before read 0.011 and 0.015 bit per letter worse than words, but three seen rose from 8.6 % to 21.8 and 24.6 %. Phrases learned from where the next word is usually more surprising, by 2 bits, ended after 53 to 88 words, 0 to 2 of them with a full stop, and three seen fell to 12.8 %; which words they were was not printed.
+- **Discounts after runs of words** (`deeper-*.txt`; the "against" lines of these files compare with the wrong row, the means are right): with 0.8, 0.9 and 0.97, 3 words before read 1.9854, 1.9831 and 1.9838 bits per letter, against 1.9827 for words, with 17.0, 15.3 and 14.3 % three seen.
+- **Phrases learned from the help of the words before** (`help-*.txt`, with the error found in review; their first lines still print the rule of the first try): 0.5, 1 and 2 bits below the usual help ended phrases after 50 to 87 words (3 to 10 with a full stop), 14 to 36 (1 to 6), and 1 word in 4 courses and none in 4; three seen 16.3, 21.2 and 24.4 %. 1 bit was kept.
+- **The present code on the practice books** (`practice.txt`): words 1.9827 bits per letter and 8.6 % three seen; 3 words before 1.9980 and 24.6 %; discounted 0.9 1.9831 and 15.3 %; phrases learned 1.9975 and 24.3 %; phrases told 1.9951 and 21.6 %.
+- **Rehearsal books**: the official books of experiment 45 (800, 4548, 15058, 15057; 139, 903, 113, 146), 32 courses; the predictions are written from them. Their rows letters alone and words read exactly as in experiment 45's official run, 64 of 64 lines.
+- **Official books**: the official books of experiment 33, 5097, 14287, 13456, 12979 (French) and 244, 108, 770, 836 (English), 32 courses. Experiments 33 to 37 read them by letters, with spaces; experiment 38 without spaces, with a stage of words; experiments 39 to 44 in ciphers, by letters; no stage of words has read them with spaces.
+- **Why 32 courses**: on the rehearsal books, the differences course by course against words spread with a standard deviation of 0.0107 bit and 5.2 points of three seen for 3 words before, 0.0113 bit and 3.2 points for discounted 0.9, and 2.9 points of three seen for phrases learned against 3 words before. Over 32 courses a mean moves by about 0.004 bit, 1.8, 0.004, 1.1 and 1.0 points by chance (twice the standard deviation over the root of 32; a rough guide; courses share books).
+
+**On the rehearsal books:**
+
+Mean over the 32 courses of the rehearsal books, from the course lines, rounded; against words in each peer, born new (the way of experiment 45): the mean difference course by course, and the courses where the row did better (fewer bits, more pairs or runs of three seen).
+
+| Row | Bits | against | Real words | Pairs seen | against | Three seen | against | Last book | Numbers held |
+|---|---|---|---|---|---|---|---|---|---|
+| letters alone, born as copies | 2.307 | +0.341 (0 of 32) | 56.5 % | 12.6 % | −36.4 points (0 of 32) | 0.9 % | −7.2 points (0 of 32) | 96.5 % | 23.0 M |
+| words in each peer, born new | 1.966 |  | 90.3 % | 49.0 % |  | 8.1 % |  | 96.9 % | 32.3 M |
+| words in each peer, 2 words before, born new | 1.980 | +0.014 (0 of 32) | 91.1 % | 53.4 % | +4.4 points (30 of 32) | 20.8 % | +12.7 points (32 of 32) | 92.5 % | 41.1 M |
+| words in each peer, 3 words before, born new | 1.984 | +0.018 (0 of 32) | 91.3 % | 55.4 % | +6.4 points (31 of 32) | 25.2 % | +17.1 points (32 of 32) | 93.9 % | 50.5 M |
+| words in each peer, 3 words before, discounted 0.9, born new | 1.968 | +0.003 (16 of 32) | 90.9 % | 51.7 % | +2.7 points (24 of 32) | 15.6 % | +7.5 points (32 of 32) | 93.9 % | 50.5 M |
+| words in each peer, 3 words before, phrases learned, born new | 1.983 | +0.017 (0 of 32) | 91.4 % | 55.5 % | +6.5 points (31 of 32) | 25.1 % | +17.0 points (32 of 32) | 93.9 % | 50.3 M |
+| words in each peer, 3 words before, phrases told, born new | 1.981 | +0.015 (0 of 32) | 91.0 % | 53.8 % | +4.8 points (29 of 32) | 22.0 % | +13.9 points (32 of 32) | 94.2 % | 47.7 M |
+| words in each peer, 3 words before, phrases at random, born new | 1.982 | +0.016 (0 of 32) | 91.0 % | 53.2 % | +4.2 points (28 of 32) | 20.5 % | +12.4 points (32 of 32) | 92.6 % | 46.8 M |
+
+- **Three words before made what SPIN said hold together over three words**: 25.2 % of its runs of three words were found in its books, against 8.1 % for words, more in 32 of 32 courses; pairs seen rose by 6.4 points (31 of 32). Two words before gave 20.8 %.
+- **But it foresaw a little worse**: 0.018 bit per letter worse than words, in 32 of 32 courses; two words before 0.014. Possible causes, not measured: with these books runs of two or three words are seen too seldom, and a run seen once weighs too much with a discount of 0.6.
+- **Trusting runs seen seldom less kept the prediction, with less gain in speech**: discounted 0.9, 3 words before read 0.003 worse than words (better in 16 of 32 courses), with 15.6 % three seen; against 3 words before with a discount of 0.6, 0.015 better and 9.6 points fewer three seen, in 32 of 32.
+- **Phrases learned did not find where sentences end**: the reading peer ended phrases after 0 to 24 words (none in 4 courses); of those words, 2.4 % held a full stop on the mean over the 28 courses with ends (at most 14 %), while 15.7 % of all its words held one. The words most often chosen were "been", "fait", "était", "sont", "pas", "aux", "être", "only": words after which the word before helps little to foresee the next one, not ends of sentences.
+- **Phrases did not help what SPIN said**: against 3 words before with no phrases, phrases learned changed almost nothing (0.0004 bit better, 0.1 point fewer three seen); phrases told gave 3.2 points fewer runs of three seen (fewer in 27 of 32 courses), phrases at random 4.8 fewer (28). These two read 0.003 and 0.001 bit better, in 31 of 32 courses; a possible cause, not measured: they count fewer runs.
+- **The last book's language held a little less**: 93.9 % for 3 words before against 96.9 % for words; in 4 courses of 32 no second peer was born, against 2.
+- **Cost**: 3 words before held 50.5 million numbers at the end, against 32.3 million for words, 56 % more; a course took 8.8 s against 8.1 s, as a rough guide, 12 at a time; the run held at most 5.4 GB (`/usr/bin/time -l`).
+
+### Predictions
+
+**Checks, not predictions:** 256 lines, 8 rows for each of the 32 courses.
+
+**Predictions**, on the 8 official books, 32 courses. A row's difference is the mean over the courses of its value minus that of words in each peer, born new, as printed on its summary lines ("against"), with the courses where it did better; a contrast between two rows is the difference of these means. Shares are in points. A bound counts as within it.
+1. **Three words before make what SPIN says hold together over three words.** Words in each peer, 3 words before: three seen at least 10 points more than words, more in at least 30 of 32 courses.
+2. **And over two.** Pairs seen at least 3 points more, more in at least 26 of 32 courses.
+3. **But it does not foresee better.** Bits at least 0.005 worse than words, better in at most 6 of 32 courses.
+4. **Trusting runs seen seldom less keeps the prediction, with a smaller gain in speech.** Discounted 0.9: bits within 0.01 of words, and three seen at least 4 points more; against 3 words before, at least 0.005 bit better and at least 4 points fewer three seen.
+5. **Phrases learned do not find where sentences end.** In at least 30 of 32 courses, fewer than half of the words after which the reading peer ends phrases hold a full stop, a course with no phrase end counting as such; and over the courses with phrase ends, the mean share of those words that hold a full stop is at most the mean share of all the reading peer's words that hold one (counted on the course lines; if no course has a phrase end, this part holds).
+6. **Phrases do not make what SPIN says hold together better.** Phrases learned and phrases told: three seen each at most 1 point higher than 3 words before with no phrases.
+7. **It costs memory.** 3 words before hold at least 1.3 times as many numbers as words, on the mean (printed on the summary lines).
+
+Prediction 6 is tight for phrases learned: the rehearsal gave 0.1 point fewer three seen against a bound of 1 point more, about two standard errors, so it could fail by chance. Not predicted, but reported: two words before; phrases at random; real words; last book and the courses with no second peer; the words that end phrases; what SPIN said.
+
+### Results
+
+**The run.** The 8 official books, 32 courses of 2 books, 8 rows each, read in 180 s on 18 cores, 12 runs at a time, holding at most 5.4 GB (`/usr/bin/time -l`; the page is `target/stacking-46.html`, whose title and columns were corrected after the run, the books read again: all 310 lines were the same, the seconds aside). The first line printed was "experiment 46: 32 courses of 2 books, 150000 letters each, the last 75000 of each scored; words cut where surprise is usually more than 1 bits higher; born 2, longest 16, discount 0.6; up to 3 words before; phrases end where the word before usually spares the next word more than 1 bits less, or at random with a chance of 0.08; a row discounted 0.9; deeper 0.6"
+
+**The checks held:** 256 lines, 8 rows for each of the 32 courses.
+
+**On the official books.** Mean over the 32 courses, from the course lines, rounded; against words in each peer, born new (the way of experiment 45): the mean difference course by course, and the courses where the row did better (fewer bits, more pairs or runs of three seen).
+
+| Row | Bits | against | Real words | Pairs seen | against | Three seen | against | Last book | Numbers held |
+|---|---|---|---|---|---|---|---|---|---|
+| letters alone, born as copies | 2.292 | +0.333 (0 of 32) | 55.3 % | 12.1 % | −35.8 points (0 of 32) | 0.9 % | −7.4 points (0 of 32) | 96.8 % | 22.8 M |
+| words in each peer, born new | 1.959 |  | 90.1 % | 47.9 % |  | 8.3 % |  | 98.3 % | 32.8 M |
+| words in each peer, 2 words before, born new | 1.969 | +0.011 (0 of 32) | 90.8 % | 52.4 % | +4.6 points (27 of 32) | 20.6 % | +12.4 points (32 of 32) | 98.3 % | 42.5 M |
+| words in each peer, 3 words before, born new | 1.974 | +0.015 (0 of 32) | 91.3 % | 54.5 % | +6.7 points (32 of 32) | 24.4 % | +16.2 points (32 of 32) | 98.1 % | 51.1 M |
+| words in each peer, 3 words before, discounted 0.9, born new | 1.959 | +0.000 (11 of 32) | 90.9 % | 51.6 % | +3.7 points (26 of 32) | 15.3 % | +7.0 points (32 of 32) | 98.4 % | 51.1 M |
+| words in each peer, 3 words before, phrases learned, born new | 1.974 | +0.015 (0 of 32) | 91.2 % | 54.4 % | +6.6 points (31 of 32) | 24.0 % | +15.7 points (32 of 32) | 98.1 % | 51.0 M |
+| words in each peer, 3 words before, phrases told, born new | 1.972 | +0.013 (0 of 32) | 91.2 % | 53.3 % | +5.4 points (31 of 32) | 22.2 % | +14.0 points (32 of 32) | 98.1 % | 48.5 M |
+| words in each peer, 3 words before, phrases at random, born new | 1.971 | +0.013 (0 of 32) | 91.0 % | 52.8 % | +5.0 points (30 of 32) | 20.3 % | +12.1 points (32 of 32) | 98.2 % | 47.9 M |
+
+**Predictions: all 7 held.** Means over the 32 courses, as printed on the summary lines (the table comes from the course lines, rounded, and can differ in the last digit, or by a few courses in the counts, from ties after rounding).
+
+| # | Prediction | Official | Held |
+|---|---|---|---|
+| 1 | 3 words before: three seen at least 10 points more than words, in at least 30 of 32 courses | +16.2 points, 32 of 32 | yes |
+| 2 | Pairs seen at least 3 points more, in at least 26 of 32 | +6.7 points, 32 of 32 | yes |
+| 3 | Bits at least 0.005 worse than words, better in at most 6 of 32 | +0.0151, better in 0 of 32 | yes |
+| 4 | Discounted 0.9: bits within 0.01 of words and three seen at least 4 points more; against 3 words before, at least 0.005 bit better and 4 points fewer three seen | +0.0001 and +7.0 points; 0.0150 better and 9.2 points fewer | yes |
+| 5 | In at least 30 of 32 courses, fewer than half of the words ending phrases hold a full stop; their mean share at most that of all the reading peer's words | 32 of 32; 5.4 % against 14.3 % | yes |
+| 6 | Phrases learned and told: three seen at most 1 point higher than 3 words before | −0.5 and −2.2 points | yes |
+| 7 | 3 words before hold at least 1.3 times as many numbers as words | 51.1 against 32.8 million: 1.56 times | yes |
+
+**How much chance moves these numbers**, from the differences course by course on the official books, as if courses were independent (one standard error, over 32 courses; courses share books, so this is a rough guide): 3 words before against words by about 0.0003 bit per letter, 0.5 point of three seen and 0.6 of pairs seen; discounted 0.9 against words by 0.0001 bit and 0.4 point of three seen; phrases learned against 3 words before by 0.4 point of three seen.
+
+**What it shows:**
+- **Three words before made what SPIN said hold together over three words.** 24.4 % of its runs of three words were found in its books, against 8.3 % with the word before only, more in 32 of 32 courses (by 10.5 points in the worst); pairs seen rose from 47.9 to 54.5 %. Two words before gave 20.6 %.
+- **But it did not foresee better: a little worse.** 3 words before read 0.015 bit per letter worse than the word before only, in 32 of 32 courses; 2 words before 0.011. The gain is in what it says, not in what it foresees. Possible causes, not measured: runs of two or three words are seen too seldom in 150,000 letters, and a run seen once weighs too much with a discount of 0.6.
+- **Trusting runs seen seldom less kept the prediction, with less than half the gain in speech.** Discounted 0.9, 3 words before read as well as the word before only (+0.0001 bit, better in 13 of 32 courses), with 15.3 % three seen: 0.015 bit better than with 0.6, and 9.2 points fewer three seen.
+- **Phrases learned by surprise did not find where sentences end.** The reading peer ended phrases after 1 to 19 words; 5.4 % of them held a full stop on the mean, against 14.3 % of all its words: fewer than by chance. The reading peer is born new on the last book and reads it alone, so the 4 courses ending with the same book give the same list, but one (244 then 5097, where no second peer was born): 9 lists differ. The words most often among each course's first eight were "faire", "même", "fait" and "long", then many tied: words after which the word before helps little, mostly not ends of sentences.
+- **Phrases, learned or told, did not help what SPIN said**, though told and at random they foresaw a little better. Learned, they changed almost nothing against 3 words before (0.5 point fewer three seen, 0.0003 bit better); told after a full stop, 2.2 points fewer three seen (fewer in 24 of 32 courses), 0.002 bit better (in 32 of 32); at random, 4.1 points fewer. Whether a full stop told would help with more text was not tested.
+- **The last book's language held** as with the word before only (98.1 against 98.3 %); in 1 course of 32 no second peer was born in every row with words.
+- **Cost.** 3 words before held 51.1 million numbers at the end, against 32.8 million with the word before only, 56 % more; a course took 8.0 s against 7.8 s, as a rough guide, 12 at a time. No message is added.
+- **What it said**, after the course 5097 then 244: with the word before only, "and that he had shared with the matter, mind when we shall"; with the three words before, "so got over them safe your four", "right with will findly been and the reckless, was himself". It still babbles.
+- **The answer to the question, here: partly.** Counting after the three words before makes what SPIN says hold together over three words, nearly three times as often, but it does not foresee better, a little worse; trusting rare runs less keeps the prediction with less than half the gain. Phrases cut by its own surprise do not find where sentences end, and phrases, learned or told, do not help what SPIN says.
+
+### What this does not show
+
+- **Not sentences, nor meaning.** A run of three words found in the books may be copied from them; nothing was measured beyond three words, nor whether what SPIN says makes sense.
+- **Not more text.** Each peer read 150,000 letters of a book; whether longer runs foresee better with more text was not tested.
+- **Not a better rule for phrases.** Two rules from surprise were tried on practice, and the one kept found ends of sentences less often than chance (5.4 % of the words ending its phrases held a full stop, against 14.3 %); a rule that would find them, from surprise, is still to find.
+- **Not the chat's answers.** The measures are on letters drawn after a book at warmth 1.
+- **Not councils, nor many peers.** One or two peers a course; words are not yet allowed with a council.
+
+### Run it again
+
+```sh
+python3 examples/reading/texts.py   # the books, once
+caffeinate -i cargo run --release --example stacking -- target/texts official 46   # about 3 minutes (180 s), 12 runs at a time
+cargo run --release --example stacking -- target/texts rehearsal 46   # the practice the predictions come from (about 3.5 minutes)
+cargo run --release --example stacking -- target/texts practice 46   # the practice books, 8 courses
+TRUSTED=0.97 PHRASES=0.5 FURTHER=1 ONLY="phrases learned" cargo run --release --example stacking -- target/texts practice 46   # settings tried
+```
+
+`FURTHER`, `TRUSTED`, `DEEPER`, `PHRASES`, `PHRASE_CHANCE`, `USUAL`, `DISCOUNT`, `BORN`, `LONGEST` and `ONLY` must not be set for the official run: its first line ends "up to 3 words before; phrases end where the word before usually spares the next word more than 1 bits less, or at random with a chance of 0.08; a row discounted 0.9; deeper 0.6". The first try and the discounts tried ran earlier versions of the code, or compared with a wrong row, as said above.

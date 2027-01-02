@@ -8,13 +8,14 @@
 //! By default it asks all peers and learns twice the letters that surprised it by 5 bits or more, as experiment 44
 //! found helps a peer alone (with the body reader; `--relearns 0` to learn each letter once). By default too, each
 //! peer has a stage of words, cut where its surprise usually rises, and peers are born new, as in experiment 45
-//! (with the body reader and no council; `--words off` for letters alone).
+//! (with the body reader and no council; `--words off` for letters alone). With words, what follows is counted after
+//! the three words before, as experiment 46 found makes what it says hold together (`--before 1` for the word before).
 //!
 //!     python3 examples/reading/texts.py 4791 1874
 //!     cargo run --release --example chat -- [--port 8037] [--texts target/texts] [--books 4791,1874]
 //!                                            [--letters 150000] [--reader body | counts] [--seed 1]
 //!                                            [--peers all | neighbours] [--council] [--dwells 0.2] [--relearns 5]
-//!                                            [--words on | off]
+//!                                            [--words on | off] [--before 1 | 3]
 //!
 //! Then open http://127.0.0.1:8037. It listens on this machine only. What it learns is lost when it stops.
 
@@ -27,7 +28,7 @@ use ludri::texts::peers::{ASKING, Asking, Peers};
 use ludri::texts::reading::{
     ALPHABET, Counts, LETTERS, Odds, READING, Reader, Reads, bits, floored, letters,
 };
-use ludri::texts::words::{Chunking, STACKING, USUALLY, Words};
+use ludri::texts::words::{Chunking, STACKING, USUALLY, Wording, Words};
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 use serde_json::{Value, json};
@@ -138,6 +139,8 @@ struct Setup {
     relearns: f32,
     /// Each peer has a stage of words, cut where its surprise usually rises, and peers are born new.
     words: bool,
+    /// With words, what follows is counted after this many words before: 1, or 3 (experiment 46).
+    before: usize,
 }
 
 impl Setup {
@@ -148,6 +151,7 @@ impl Setup {
             neighbours: asked["neighbours"].as_bool().unwrap_or(self.neighbours),
             council: asked["council"].as_bool().unwrap_or(self.council),
             words: asked["words"].as_bool().unwrap_or(self.words),
+            before: asked["before"].as_u64().map_or(self.before, |b| b as usize),
             dwells: number("dwells", self.dwells),
             // One way to learn a letter twice at a time: asking to dwell turns relearning off, unless asked too.
             relearns: number(
@@ -183,6 +187,9 @@ impl Setup {
         if self.words && self.council {
             return Err("words and a council, not yet together".into());
         }
+        if self.before != 1 && self.before != 3 {
+            return Err("the word before, or the three words before".into());
+        }
         let base = match reader {
             "body" => ASKING,
             // Counts peers are born from a newborn: see docs/spin.md.
@@ -208,6 +215,7 @@ impl Setup {
         json!({
             "neighbours": self.neighbours, "council": self.council,
             "dwells": bits(self.dwells), "relearns": bits(self.relearns), "words": self.words,
+            "before": self.before,
         })
     }
 }
@@ -659,7 +667,10 @@ fn start(from: &Start, setup: Setup) -> Result<Spin, String> {
     let (reader, name): (Box<dyn Reader + Send>, &'static str) = match from.kind.as_str() {
         "body" if setup.words => (
             Box::new(Words::new(
-                STACKING,
+                Wording {
+                    further: setup.before - 1,
+                    ..STACKING
+                },
                 Reads::new(READING),
                 Chunking::Usual(USUALLY),
             )),
@@ -714,6 +725,7 @@ fn main() {
         dwells: 0.0,
         relearns: 0.0,
         words: false,
+        before: 3,
     };
     let mut relearns = None;
     let mut words = None;
@@ -736,6 +748,7 @@ fn main() {
             }
             "--council" => setup.council = true,
             "--dwells" => setup.dwells = value().parse().expect("bits"),
+            "--before" => setup.before = value().parse().expect("1 or 3"),
             "--words" => {
                 words = Some(match value().as_str() {
                     "on" => true,
@@ -799,6 +812,7 @@ mod tests {
             dwells: 0.0,
             relearns: 5.0,
             words: false,
+            before: 1,
         };
         let asked = now.from(&json!({"dwells": 0.2}));
         assert_eq!((asked.dwells, asked.relearns), (0.2, 0.0));
@@ -814,6 +828,7 @@ mod tests {
             dwells: 0.0,
             relearns: 0.0,
             words: false,
+            before: 1,
         };
         let mut allowed = 0;
         for (neighbours, council, dwells, relearns, words) in (0..32).map(|n| {
@@ -831,6 +846,7 @@ mod tests {
                 dwells,
                 relearns,
                 words,
+                before: if words { 3 } else { 1 },
             };
             let fits = (!council || neighbours)
                 && (dwells == 0.0 || council)
@@ -843,6 +859,22 @@ mod tests {
                     assert_eq!(p.copies, !words);
                     // The peers accept it.
                     let reader: Box<dyn Reader + Send> = if words {
+                        // As the chat builds it, counting after the three words before.
+                        let mut peers = Peers::new(
+                            p,
+                            Box::new(Words::new(
+                                Wording {
+                                    further: setup.before - 1,
+                                    ..STACKING
+                                },
+                                Reads::new(READING),
+                                Chunking::Usual(USUALLY),
+                            )),
+                        );
+                        for &l in &letters(&"le chat dort sur le mur. ".repeat(20)) {
+                            peers.expects();
+                            peers.learns(l);
+                        }
                         Box::new(Words::new(
                             STACKING,
                             Reads::new(READING),
@@ -859,10 +891,15 @@ mod tests {
         }
         assert_eq!(allowed, 11);
         assert!(Setup { words: true, ..off }.asking("counts").is_err());
+        // The word before, or the three words before; a page can ask for either.
+        assert!(Setup { before: 2, ..off }.asking("body").is_err());
+        assert_eq!(off.from(&json!({ "before": 3 })).before, 3);
+        assert_eq!(off.from(&json!({})).before, off.before);
         assert!(
             Setup {
                 relearns: 6.4,
                 words: false,
+                before: 1,
                 ..off
             }
             .asking("counts")
@@ -873,6 +910,7 @@ mod tests {
             Setup {
                 relearns: -1.0,
                 words: false,
+                before: 1,
                 ..off
             }
             .asking("body")
@@ -885,6 +923,7 @@ mod tests {
             dwells: 0.2,
             relearns: 0.0,
             words: false,
+            before: 1,
         };
         assert_eq!(on.from(&json!({})), on);
         assert_eq!(
@@ -962,6 +1001,7 @@ mod tests {
                 dwells: 0.0,
                 relearns: 0.0,
                 words: false,
+                before: 1,
             },
             learned: 0,
             read: 0,

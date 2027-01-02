@@ -106,12 +106,16 @@ Speaking teaches it nothing. What it learns here is lost when the server stops, 
           learning 4.3 times as many letters twice). Experiment 43: within a council, learning twice where the council knew better gave 0.038.</p>
       </div>
       <div class="way">
-        <span class="k">WORDS · EXP. 45</span>
+        <span class="k">WORDS · EXP. 45 AND 46</span>
         <label id="wordsl"><input type="checkbox" id="words">each peer has a stage of words, cut after the signs after which its surprise usually rises; peers are born new</label>
+        <label><input type="radio" name="before" value="1" id="before1">counting after the word before</label>
+        <label><input type="radio" name="before" value="3" id="before3">counting after the three words before (exp. 46)</label>
         <p id="wordsnote">Each peer learns by itself after which signs to cut, counts what follows each word it knows, after the word
-          before, and corrects its odds with it. Experiment 45: the reading peer found the space in 32 of 32 courses, foresaw 0.34 bit per
+          before or the three before, and corrects its odds with it. Experiment 45: the reading peer found the space in 32 of 32 courses, foresaw 0.34 bit per
           letter better than letters alone, and 90 % of the words it said were words of its books, against 57 % (at warmth 1, after a book;
-          its answers here were not measured). Born new, a peer kept its own words, so its own language, in 30 of 32. Not with a council yet.</p>
+          its answers here were not measured). Born new, a peer kept its own words, so its own language, in 30 of 32. Experiment 46: counting after
+          the three words before, 24 % of the runs of three words it said were found in its books, against 8 %, but it foresaw 0.015 bit per letter
+          worse. Not with a council yet.</p>
       </div>
     </div>
     <div class="row">
@@ -176,7 +180,7 @@ function ways(s) {
   if (s.council) w.push("council");
   if (s.dwells > 0) w.push("twice where the council knew " + s.dwells + " bit better");
   if (s.relearns > 0) w.push("twice when surprised by " + s.relearns + " bits");
-  if (s.words) w.push("a stage of words");
+  if (s.words) w.push(s.before === 3 ? "words, the three before" : "words, the one before");
   return w.join(", ");
 }
 
@@ -208,6 +212,7 @@ function shown(w) {
   $(w.neighbours ? "neighbours" : "all").checked = true;
   $("council").checked = w.council;
   $("words").checked = w.words;
+  $(w.before === 3 ? "before3" : "before1").checked = true;
   $(w.dwells > 0 ? "dwell" : w.relearns > 0 ? "relearn" : "never").checked = true;
   if (w.dwells > 0) $("dwells").value = w.dwells;
   if (w.relearns > 0) $("relearns").value = w.relearns;
@@ -278,7 +283,7 @@ async function post(path, body) {
 $("setup").onclick = async () => {
   const twice = document.querySelector("input[name=twice]:checked").value;
   const asked = {
-    neighbours: $("neighbours").checked, council: $("council").checked, words: $("words").checked,
+    neighbours: $("neighbours").checked, council: $("council").checked, words: $("words").checked, before: +document.querySelector("input[name=before]:checked").value,
     dwells: twice === "dwells" ? (+$("dwells").value || 0.2) : 0, relearns: twice === "relearns" ? (+$("relearns").value || 5) : 0,
   };
   $("setup").disabled = true; busy(true, "reading its books again");

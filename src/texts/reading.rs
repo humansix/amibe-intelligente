@@ -110,6 +110,10 @@ pub trait Reader {
     fn cuts_after(&self) -> Vec<u8> {
         Vec::new()
     }
+    /// Words after which it ends a phrase, the most met first, if it has phrases.
+    fn ends_phrases(&self) -> Vec<Vec<u8>> {
+        Vec::new()
+    }
 }
 
 /// A boxed reader reads as the reader inside it.
@@ -173,6 +177,9 @@ impl Reader for Box<dyn Reader + Send> {
     }
     fn cuts_after(&self) -> Vec<u8> {
         (**self).cuts_after()
+    }
+    fn ends_phrases(&self) -> Vec<Vec<u8>> {
+        (**self).ends_phrases()
     }
 }
 
