@@ -47,9 +47,11 @@ OWN_LINE = re.compile(rf"^\s*(?:{NAME}{AFTER}|-\s+[^-]{{2,40}}\s+-)\s*$")
 # On the same line as what is said: after a full stop, a colon or dashes, or after a direction; or a direction in
 # brackets left open onto the next lines.
 SAME_LINE = re.compile(
-    rf"^\s*({NAME})(?:{DIRECTION}+\s*(?:\.|:|--|—)?\s+|\s*(?:\.|:|--|—)\s+|\s*(?=\[[^\]]*$))(\S.*)$"
+    rf"^\s*({NAME})(?:{DIRECTION}+\s*(?:\.|:|--|—)?\s+|\s*(?:\.|:|--|—)\s+|\s*,?\s*(?=[\[(_][^\])_]*$))(\S.*)$"
 )
-HEADING = re.compile(r"^\s*(ACTE|ACT|SCÈNE|SCENE|SC\.)\b", re.I)
+HEADING = re.compile(r"^\s*_?(ACTE|ACT|SCÈNE|SCENE|SC\.)\b", re.I)
+# A line wholly in underscores, inside a turn: a direction.
+UNDERLINED = re.compile(r"^\s*_[^_]*_\W*$")
 # The first act or scene, in capitals or as the play writes it.
 FIRST = re.compile(r"^\s*(ACTE|ACT|SCÈNE|SCENE|Acte|Scène)\b")
 # Plays whose table of contents or preface holds such a heading: the line where the play begins, and which time it
@@ -88,10 +90,18 @@ def turns(text, number):
         first = found[nth - 1]
     else:
         first = next((i for i, line in enumerate(lines) if FIRST.match(line)), 0)
+    # A direction in underscores begun on a line of its own and not closed there runs until a line that closes it.
+    hidden = False
     for line in lines[first:]:
+        if hidden:
+            hidden = "_" not in line
+            continue
         if started and END.match(line):
             break
         if HEADING.match(line):
+            continue
+        if started and (UNDERLINED.match(line) or (line.strip().startswith("_") and line.count("_") == 1)):
+            hidden = not UNDERLINED.match(line)
             continue
         if OWN_LINE.match(line) and line.strip() and not line.strip().islower():
             if started and speech:
@@ -132,7 +142,8 @@ def said(turn):
     text = re.sub(r"[\-—–_]", " ", text)
     text = "".join(c if c in ALPHABET else (" " if c.isspace() else "") for c in text)
     text = re.sub(r" +", " ", text)
-    return re.sub(r"\. ?\.( ?\.)*", ".", text).strip()
+    # A turn begins with a word, not with the sign left by a direction cut.
+    return re.sub(r"\. ?\.( ?\.)*", ".", text).strip().lstrip(".,' ").strip()
 
 
 def clean(text, number):
