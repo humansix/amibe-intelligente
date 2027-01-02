@@ -262,6 +262,8 @@ struct Spin {
     rng: StdRng,
     reader: &'static str,
     books: Vec<String>,
+    /// In dialogues with attention, the words of the last message it attends to, as it would answer it.
+    attended: Vec<String>,
 }
 
 impl Spin {
@@ -290,7 +292,7 @@ impl Spin {
             "known": words.len(),
             "most": words.iter().take(12).map(|(w, _)| spelled(w)).collect::<Vec<_>>(),
             "after": reader.cuts_after().iter().map(|&l| letter(l).to_string()).collect::<Vec<_>>(),
-            "attended": reader.attended().iter().take(8).map(|(w, _)| w.iter().map(|&l| letter(l)).collect::<String>()).collect::<Vec<_>>(),
+            "attended": self.attended,
             "phrases": if self.setup.phrases {
                 reader.ends_phrases().iter().map(|w| w.iter().map(|&l| letter(l)).collect::<String>()).collect::<Vec<_>>()
             } else {
@@ -396,7 +398,20 @@ impl Spin {
             if text.trim().is_empty() {
                 return self.read("", learn);
             }
-            self.read(&format!(" {TURN}{}", text.trim()), learn)
+            let heard = self.read(&format!(" {TURN}{}", text.trim()), learn);
+            // The message enters the notebook when the mark of the answer is read: on a copy, as when it answers.
+            let mut copy = self.peers.copy();
+            for l in letters(&format!(" {TURN}")) {
+                copy.expects();
+                copy.reads(l);
+            }
+            self.attended = copy
+                .attended()
+                .iter()
+                .take(8)
+                .map(|(w, _)| w.iter().map(|&l| letter(l)).collect())
+                .collect();
+            heard
         } else {
             self.read(text, learn)
         }
@@ -833,6 +848,7 @@ fn start(from: &Start, setup: Setup) -> Result<Spin, String> {
         rng: StdRng::seed_from_u64(from.seed),
         reader: name,
         books: Vec::new(),
+        attended: Vec::new(),
     };
     let (folder, books, how) = if setup.dialogues {
         ("target/plays/clean", PLAYS, "plays.py")
@@ -857,14 +873,22 @@ fn start(from: &Start, setup: Setup) -> Result<Spin, String> {
             let path = format!("target/data/claire/clean/{part}.txt");
             let all = std::fs::read_to_string(&path)
                 .map_err(|_| format!("{path}: run python3 examples/reading/claire.py"))?;
-            // Whole conversations, up to the letters it reads of a book.
+            // Whole conversations, up to the letters it reads of a book; a first one longer than that is cut at a turn.
             let mut text = String::new();
+            let mut count = 0;
             for line in all.lines() {
-                if text.chars().count() + line.chars().count() > from.most {
+                let n = line.chars().count();
+                if count + n > from.most {
+                    if count == 0 {
+                        let head: String = line.chars().take(from.most).collect();
+                        let cut = head.rfind(&format!(" {TURN}")).unwrap_or(head.len());
+                        text.push_str(&head[..cut]);
+                    }
                     break;
                 }
                 text.push_str(line);
                 text.push(' ');
+                count += n + 1;
             }
             text
         } else {
@@ -1256,6 +1280,7 @@ mod tests {
             rng: StdRng::seed_from_u64(1),
             reader: "counts",
             books: Vec::new(),
+            attended: Vec::new(),
         }
     }
 
@@ -1328,6 +1353,48 @@ mod tests {
             phrases.as_array().is_some_and(|p| p.contains(&json!("."))),
             "{phrases}"
         );
+    }
+
+    #[test]
+    fn with_attention_the_state_shows_the_words_of_the_message_it_answers() {
+        let mut a = spin();
+        a.setup.words = true;
+        a.setup.dialogues = true;
+        a.setup.attends = true;
+        a.peers = Peers::new(
+            Asking {
+                copies: false,
+                ..ASKING
+            },
+            Box::new(
+                Words::new(
+                    STACKING,
+                    Counts::new(3, 0.8, None, None),
+                    Chunking::After(vec![letters(" ")[0]]),
+                )
+                .attending(ATTENDING, &letters(TURN)),
+            ),
+        );
+        let turns = [
+            "bonjour monsieur.",
+            "bonjour madame.",
+            "comment allez vous.",
+            "très bien merci.",
+        ];
+        let text: Vec<String> = (0..200)
+            .map(|i| format!("{TURN}{}", turns[i % turns.len()]))
+            .collect();
+        a.read(&text.join(" "), true);
+        a.hear("Où est mon argent ?", true);
+        let attended = a.state()["words"]["attended"].clone();
+        let words: Vec<&str> = attended
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|w| w.as_str())
+            .collect();
+        assert!(words.iter().any(|w| w.starts_with("argent")), "{attended}");
+        assert!(words.iter().any(|w| w.starts_with("où")), "{attended}");
     }
 
     #[test]

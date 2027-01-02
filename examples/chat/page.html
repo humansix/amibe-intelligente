@@ -123,8 +123,8 @@ Speaking teaches it nothing. What it learns here is lost when the server stops, 
         <span class="k">DIALOGUES · EXP. 48</span>
         <label><input type="checkbox" id="dialogues">read French plays whose turns are marked, hear each message as a turn, answer with a turn</label>
         <label id="attendsl"><input type="checkbox" id="attends">attend to your line: its words lead to the words that usually answer them, and may be said again (exp. 49)</label>
-        <p>Experiment 49: with attention, the true answer was easier to foresee after its own line, mostly by copying its words; what SPIN says does not answer yet.</p>
-        <p>It reads L'Avare and Don Juan, each turn begun by a mark in place of the name of who speaks. Your message is heard as a turn;
+        <p>Experiment 49: with attention, the true answer was easier to foresee, and more after its own line than after another, through copying its words; what SPIN says does not answer yet.</p>
+        <p>It reads L'Avare and Don Juan, and Claire's interviews and classical theatre when they are cleaned, each turn begun by a mark in place of the name of who speaks. Your message is heard as a turn;
           it answers after the mark, and stops when it says the mark again, as a turn ends. Experiment 48 tests whether it takes turns,
           and whether its answers depend on the line: it took turns (76 % of its answers ended by the mark, 61 % of those after a full stop, against 10 % with marks at random places), but its answers did not depend on the line.</p>
       </div>
@@ -193,7 +193,7 @@ function ways(s) {
   if (s.relearns > 0) w.push("twice when surprised by " + s.relearns + " bits");
   if (s.words) w.push(s.before === 3 ? "words, the three before" : "words, the one before");
   if (s.phrases) w.push("phrases");
-  if (s.dialogues) w.push(s.attends ? "dialogues, attending" : "dialogues");
+  if (s.dialogues) w.push(s.attends && s.words ? "dialogues, attending" : "dialogues");
   return w.join(", ");
 }
 
@@ -252,10 +252,14 @@ function allowed() {
   $("words").disabled = council;
   $("wordsl").classList.toggle("off", council);
   if (!$("words").checked) $("phrases").checked = false;
+  // Attention needs dialogues and words.
+  const attends = $("dialogues").checked && $("words").checked;
+  $("attends").disabled = !attends;
+  $("attendsl").classList.toggle("off", !attends);
   $("phrases").disabled = !$("words").checked;
   $("phrasesl").classList.toggle("off", !$("words").checked);
 }
-for (const id of ["all", "neighbours", "council", "words"]) $(id).onchange = allowed;
+for (const id of ["all", "neighbours", "council", "words", "dialogues"]) $(id).onchange = allowed;
 
 function esc(c) { return c === " " ? "&nbsp;" : c.replace("&", "&amp;").replace("<", "&lt;"); }
 

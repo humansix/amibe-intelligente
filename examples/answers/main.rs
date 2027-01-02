@@ -632,8 +632,8 @@ fn main() {
          table{{border-collapse:collapse}}td,th{{border-bottom:1px solid #1c2020;padding:8px 10px;text-align:left;\
          vertical-align:top}}.s{{max-width:620px;color:#9aa096}}</style><h1>Experiment 49 ({set}): answers</h1><p>{} \
          courses of French conversations. Bits per letter; bits of the true answer after its own line minus after \
-         another line (below zero: the line helps), for interviews and plays. Samples: lines of interviews, then what \
-         SPIN said, after the first course.</p><table><tr><th>Row</th><th>Bits</th><th>Interviews</th><th>Plays</th>\
+         another line (below zero: the line helps), for interviews and plays. Samples: lines, then what SPIN said, \
+         after the first course: 3 of interviews, then 3 of plays.</p><table><tr><th>Row</th><th>Bits</th><th>Interviews</th><th>Plays</th>\
          <th>Lines and answers</th></tr>{rows_html}</table>",
         courses.len()
     );
