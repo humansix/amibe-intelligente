@@ -255,7 +255,46 @@ fn run(turns: Turns, first: &[u8], last: &[u8], seed: u64) -> Value {
     let mut rng = StdRng::seed_from_u64(seed);
     let (mut mark_bits, mut true_share, mut other_share, mut echo) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    // Bits of each answer after its own line, and after another line: does the line help foresee its answer?
+    let (mut after_own, mut after_other) = (Vec::new(), Vec::new());
+    let given = |line: &[u8]| -> Vec<u8> {
+        match turns {
+            Turns::Unmarked | Turns::Random => line[mark.len()..].to_vec(),
+            _ => line.to_vec(),
+        }
+    };
+    let answer_bits = |line: &[u8], answer: &[u8]| -> f64 {
+        let mut copy = r.copy();
+        for &l in &given(line) {
+            copy.expects();
+            copy.reads(l);
+        }
+        let shown: Vec<u8> = match turns {
+            Turns::Unmarked | Turns::Random => answer.to_vec(),
+            _ => [mark.clone(), answer.to_vec()].concat(),
+        };
+        let skip = shown.len() - answer.len();
+        let mut total = 0.0;
+        for (i, &l) in shown.iter().enumerate() {
+            let b = f64::from(bits(&copy.expects(), l));
+            if i >= skip {
+                total += b;
+            }
+            copy.reads(l);
+        }
+        total / answer.len().max(1) as f64
+    };
+    for (k, (line, answer)) in lines.iter().enumerate() {
+        let other = &lines[(k + lines.len() / 2) % lines.len()].0;
+        after_own.push(answer_bits(line, answer));
+        after_other.push(answer_bits(other, answer));
+    }
     let mut sample = String::new();
+    // Answers that ended by saying the mark, as a turn ends, and their lengths against the true answers'.
+    let (mut ended, mut said_lengths, mut true_lengths) = (0usize, Vec::new(), Vec::new());
+    // Of those, the ones that ended after a full stop, as turns do.
+    let mut after_stop = 0usize;
+    let stop = letters(".")[0];
     for (k, (line, answer)) in lines.iter().enumerate() {
         let mut copy = r.copy();
         let said_line: Vec<u8> = match turns {
@@ -282,10 +321,15 @@ fn run(turns: Turns, first: &[u8], last: &[u8], seed: u64) -> Value {
             said.push(l);
             if said.ends_with(&mark) && said.len() > mark.len() {
                 said.truncate(said.len() - mark.len());
+                ended += 1;
+                let last = said.iter().rev().find(|&&l| l != SPACE);
+                after_stop += usize::from(last == Some(&stop));
                 break;
             }
         }
         let said_words = words(&said);
+        said_lengths.push(said.len() as f64);
+        true_lengths.push(answer.len() as f64);
         let share = |other: &[u8]| -> f64 {
             let them: HashSet<Vec<u8>> = words(other).into_iter().collect();
             said_words.iter().filter(|w| them.contains(*w)).count() as f64
@@ -308,6 +352,10 @@ fn run(turns: Turns, first: &[u8], last: &[u8], seed: u64) -> Value {
         "marks": if at_marks.is_empty() { Value::Null } else { json!(mean(&at_marks)) },
         "answered": lines.len(), "mark bits": if mark_bits.is_empty() { Value::Null } else { json!(mean(&mark_bits)) },
         "true": mean(&true_share), "other": mean(&other_share), "echo": mean(&echo),
+        "after own": mean(&after_own), "after other": mean(&after_other),
+        "ended": ended as f64 / lines.len().max(1) as f64, "said length": mean(&said_lengths),
+        "after stop": after_stop as f64 / ended.max(1) as f64,
+        "true length": mean(&true_lengths),
         "peers": r.peers().0, "holds": r.holds(), "sample": sample, "secs": began.elapsed().as_secs(),
     })
 }
@@ -388,7 +436,9 @@ fn main() {
         for r in rs {
             println!(
                 "{name}, {}: bits {:.4}, turn starts {:.4}{}; answered {} lines{}: words of the answer in the true \
-                 answer {:.3}, in another {:.3}, in the line {:.3}; {} peers; holds {}; {} s; {}",
+                 answer {:.3}, in another {:.3}, in the line {:.3}; bits of the true answer after its line {:.4}, after \
+                 another {:.4}; answers ended by the mark {:.3}, after a full stop {:.3}, {:.0} letters long against \
+                 {:.0}; {} peers; holds {}; {} s; {}",
                 r["row"].as_str().unwrap_or(""),
                 f(r, "bits").unwrap_or(0.0),
                 f(r, "starts").unwrap_or(0.0),
@@ -400,6 +450,12 @@ fn main() {
                 f(r, "true").unwrap_or(0.0),
                 f(r, "other").unwrap_or(0.0),
                 f(r, "echo").unwrap_or(0.0),
+                f(r, "after own").unwrap_or(0.0),
+                f(r, "after other").unwrap_or(0.0),
+                f(r, "ended").unwrap_or(0.0),
+                f(r, "after stop").unwrap_or(0.0),
+                f(r, "said length").unwrap_or(0.0),
+                f(r, "true length").unwrap_or(0.0),
                 r["peers"],
                 r["holds"],
                 r["secs"],
@@ -425,6 +481,13 @@ fn main() {
             mean(&of("other")),
             mean(&of("echo"))
         );
+        line += &format!(
+            ", answers ended by the mark {:.3}, after a full stop {:.3}, {:.0} letters long against {:.0}",
+            mean(&of("ended")),
+            mean(&of("after stop")),
+            mean(&of("said length")),
+            mean(&of("true length"))
+        );
         if !of("mark bits").is_empty() {
             line += &format!(
                 ", the mark after a line {:.3} bits, marks {:.4}",
@@ -438,6 +501,19 @@ fn main() {
             sd(&related),
             related.iter().filter(|&&x| x > 0.0).count(),
             related.len()
+        );
+        let helps: Vec<f64> = results
+            .iter()
+            .map(|rs| {
+                f(&rs[k], "after own").unwrap_or(0.0) - f(&rs[k], "after other").unwrap_or(0.0)
+            })
+            .collect();
+        line += &format!(
+            "\n  bits of the true answer after its own line, against after another: {:+.4}, sd {:.4}, fewer in {} of {}",
+            mean(&helps),
+            sd(&helps),
+            helps.iter().filter(|&&x| x < 0.0).count(),
+            helps.len()
         );
         if k != base {
             for key in ["bits", "starts"] {
