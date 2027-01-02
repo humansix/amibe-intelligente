@@ -142,6 +142,8 @@ pub enum Phrasing {
     Signs(f32),
     /// After the chunks that hold one of these signs: told.
     After(Vec<u8>),
+    /// After the chunks that are exactly these letters, as a mark of turns: told.
+    Word(Vec<u8>),
     /// After a chunk, with this chance: a control.
     Random(f64, u64),
 }
@@ -419,6 +421,7 @@ impl<L: Reader> Words<L> {
                 .met
                 .get(&chunk)
                 .is_some_and(|(_, spelled)| spelled.iter().any(|l| signs.contains(l))),
+            Phrasing::Word(word) => letters == word.as_slice(),
             Phrasing::Whole | Phrasing::Random(..) => false,
         }
     }
