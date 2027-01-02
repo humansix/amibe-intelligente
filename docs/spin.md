@@ -357,8 +357,8 @@ flowchart LR
 ```
 
 On 8 books, 32 courses of a French and an English book, 150,000 letters each:
-- **The reading peer found the full stop by itself** in 30 of 32 courses (F1 0.64 against full stops, 0.08 at random), with some other last signs.
-- **Knowing where a phrase begins, it foresaw 0.009 bit per letter better**, in 32 of 32 courses: 63 % of what a full stop told gives. Phrases at random read worse.
+- **The reading peer found the full stop by itself** in 30 of 32 courses (F1 0.64 against full stops, 0.08 at random), among other last signs.
+- **With these phrases and their starts known, it foresaw 0.009 bit per letter better** (the starts alone 0.004), in 32 of 32 courses: 63 % of what a full stop told gives. Phrases at random read worse. The rule ends about 1.6 times as many phrases as there are full stops; part of the gain may come from cutting runs of words more often.
 - **What it said held together less** (4.7 points fewer runs of three seen): the chat keeps it off by default.
 
 Details: [experiment 47](experiments.md#47-can-spin-find-where-sentences-end-by-its-own-surprise-and-does-knowing-where-a-phrase-begins-help-it-foresee).
@@ -369,7 +369,7 @@ Details: [experiment 47](experiments.md#47-can-spin-find-where-sentences-end-by-
 - Peers that learn from each other in a way that adds to learning again: in experiment 41, what the neighbour asked expected added nothing that could be seen beyond learning the same letters again.
 - More kinds of text, more peers, and peers that find skills, not only languages. Experiment 39 reached 64 peers in one program. Neighbours scored by how much they helped did not make peers ask fewer (experiment 40); peers that learn when their surprise is a false alarm, and so compare less often, are still to try.
 - Peers that act in a world, not only read.
-- Words that peers share, and words with a meaning: in experiments 45 and 46 each peer finds its words and counts what follows runs of up to three words, but nothing beyond three words was measured; in experiment 47 phrases found by last sign end mostly after full stops and help foresee, not speak. Further on: sentences into themes, dialogues (a question, then its answer), and words with a council.
+- Words that peers share, and words with a meaning: in experiments 45 and 46 each peer finds its words and counts what follows runs of up to three words, but nothing beyond three words was measured; in experiment 47 phrases found by last sign end about half the time after full stops and help foresee, not speak. Further on: sentences into themes, dialogues (a question, then its answer), and words with a council.
 - Peers that learn from what they foresaw together beyond their own surprise: in experiment 43, learning twice the letters where the council knew better helped the reading peer, but learning twice its most surprising letters did about as well; in experiment 44 that helped a peer alone too, though the letter after did as well and every letter twice did better. Whether learning once with a larger step would do as well is still to try.
 - The test the project aims at: learn one language and theme, then another, without slowing down and without forgetting the first.
 - Peers that sleep in files on several machines, woken cold, and many of them working together: the 1,000 sleeping peers of experiment 36 were made only to be counted.

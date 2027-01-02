@@ -274,7 +274,11 @@ impl Spin {
             "known": words.len(),
             "most": words.iter().take(12).map(|(w, _)| spelled(w)).collect::<Vec<_>>(),
             "after": reader.cuts_after().iter().map(|&l| letter(l).to_string()).collect::<Vec<_>>(),
-            "phrases": reader.ends_phrases().iter().map(|w| w.iter().map(|&l| letter(l)).collect::<String>()).collect::<Vec<_>>(),
+            "phrases": if self.setup.phrases {
+                reader.ends_phrases().iter().map(|w| w.iter().map(|&l| letter(l)).collect::<String>()).collect::<Vec<_>>()
+            } else {
+                Vec::new()
+            },
         })
     }
 
@@ -1095,6 +1099,40 @@ mod tests {
         );
         // Letters alone show no words.
         assert!(spin().state()["words"].is_null());
+        // With phrases, the state shows the last signs after which they end, once learned.
+        let mut b = spin();
+        b.setup.words = true;
+        b.setup.phrases = true;
+        b.peers = Peers::new(
+            Asking {
+                copies: false,
+                ..ASKING
+            },
+            Box::new(
+                Words::new(
+                    STACKING,
+                    Counts::new(3, 0.8, None, None),
+                    Chunking::Usual(USUALLY),
+                )
+                .phrased(Phrasing::Signs(TELLS))
+                .starting(),
+            ),
+        );
+        let text: Vec<String> = (0..600)
+            .map(|_| {
+                let first = if rng.random::<bool>() { "il" } else { "elle" };
+                let rest: Vec<&str> = (0..4)
+                    .map(|_| vocabulary[rng.random_range(0..vocabulary.len())])
+                    .collect();
+                format!("{first} {}.", rest.join(" "))
+            })
+            .collect();
+        b.read(&text.join(" "), true);
+        let phrases = &b.state()["words"]["phrases"];
+        assert!(
+            phrases.as_array().is_some_and(|p| p.contains(&json!("."))),
+            "{phrases}"
+        );
     }
 
     #[test]

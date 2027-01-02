@@ -116,7 +116,7 @@ Speaking teaches it nothing. What it learns here is lost when the server stops, 
           letter better than letters alone, and 90 % of the words it said were words of its books, against 57 % (at warmth 1, after a book;
           its answers here were not measured). Born new, a peer kept its own words, so its own language, in 30 of 32. Experiment 46: counting after
           the three words before, 24 % of the runs of three words it said were found in its books, against 8 %, but it foresaw 0.015 bit per letter
-          worse. Experiment 47: finding phrases by the last sign of words, it found full stops by itself (F1 0.64) and foresaw 0.009 bit better,
+          worse. Experiment 47: finding phrases by the last sign of words, it found full stops by itself among other signs (F1 0.64) and foresaw 0.009 bit better,
           but what it said held together less (4.7 points fewer runs of three): off by default. Not with a council yet.</p>
       </div>
     </div>
@@ -204,7 +204,7 @@ function state(s) {
   if (s.words) cells.push(
     ["words known", s.words.known.toLocaleString("en")],
     ["cuts after", s.words.after.length ? s.words.after.map(c => c === " " ? "space" : c).join(" ") : "not yet"],
-    ...(s.setup.phrases ? [["phrases end after", s.words.phrases.length ? s.words.phrases.join(" ") : "not yet"]] : []),
+    ...(s.setup.phrases ? [["phrases end after", s.words.phrases.length ? s.words.phrases.map(c => c === " " ? "space" : c).join(" ") : "not yet"]] : []),
     ["words met most", s.words.most.map(w => w.trim()).filter(w => w).slice(0, 8).join(" · ") || "none yet"]);
   $("state").innerHTML = cells.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("");
   $("legend").innerHTML = `<span>surprise 0<span class="heat"></span>${KNOWS_NOTHING.toFixed(2)} bits (knows nothing)</span>` +
