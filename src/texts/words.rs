@@ -135,6 +135,11 @@ pub enum Phrasing {
     /// own surprise, and measured whatever the phrases. Only with chunks cut after signs (`Usual` or `After`),
     /// whose end is known as soon as their last letter is read.
     Usual(f32),
+    /// A phrase ends after the chunks whose last sign, before the sign they were cut after, tells most of what
+    /// comes next: the bits that knowing only this last sign usually spares the letters of the next chunk, against
+    /// knowing only the letters of that chunk begun, are higher, by more than this many bits, than for all last
+    /// signs, once 20 chunks ended with it. Learned as it reads, from its own surprise, whatever the phrases.
+    Signs(f32),
     /// After the chunks that hold one of these signs: told.
     After(Vec<u8>),
     /// After a chunk, with this chance: a control.
@@ -143,6 +148,23 @@ pub enum Phrasing {
 
 /// Times a chunk is met before the surprise after it can end a phrase.
 const MET_PHRASE: u32 = 20;
+
+/// The code of the start of a phrase, as a context: it meets no chunk (top bit 0) and no run of cells (length 15).
+const START: Code = (1 << 127) | (15 << 120);
+
+/// The code of what follows the chunks of this last sign, as a context: it meets no chunk and no run (length 14).
+fn sign_context(sign: u8) -> Code {
+    (1 << 127) | (14 << 120) | Code::from(sign)
+}
+
+/// The last sign of a chunk before the sign it was cut after.
+fn final_sign(chunk: &[u8]) -> u8 {
+    if chunk.len() >= 2 {
+        chunk[chunk.len() - 2]
+    } else {
+        chunk[0]
+    }
+}
 
 /// One code for a run of cells, the last one last: it never meets the code of a chunk, whose top bit is 0.
 fn joined(cells: &[Code]) -> Code {
@@ -197,6 +219,10 @@ pub const STACKING: Wording = Wording {
 /// chosen with [`STACKING`].
 pub const USUALLY: f32 = 1.0;
 
+/// Bits by which a last sign must usually tell more of the next chunk than all last signs to end phrases
+/// ([`Phrasing::Signs`]), chosen on practice books in experiment 47.
+pub const TELLS: f32 = 0.6;
+
 /// The end of a chunk, after the letters.
 const END: usize = LETTERS;
 const SYMBOLS: usize = LETTERS + 1;
@@ -245,6 +271,16 @@ pub struct Words<L = Box<dyn Reader + Send>> {
     /// Then the state of the draws of random phrases.
     helped: Option<(Odds, Odds)>,
     last_chunk: Code,
+    /// The last sign of the chunk before, and the bits it spared the next chunk, summed by last sign, with the
+    /// times; chunks that ended with each last sign, and phrases that ended after them, as it learned.
+    last_final: Option<u8>,
+    sign_help: [(f64, u32); LETTERS],
+    finals: [(u64, u64); LETTERS],
+    /// A chunk that begins a phrase is also counted after the start of a phrase; the chunk begun begins one.
+    /// What follows the last sign of the chunk before is counted, and used to foresee.
+    signed: bool,
+    starts: bool,
+    at_start: bool,
     begun_help: f64,
     following: HashMap<Code, (f64, u32)>,
     all_following: (f64, u64),
@@ -288,6 +324,12 @@ impl<L: Reader> Words<L> {
             past: Vec::new(),
             helped: None,
             last_chunk: 0,
+            last_final: None,
+            sign_help: [(0.0, 0); LETTERS],
+            finals: [(0, 0); LETTERS],
+            signed: false,
+            starts: false,
+            at_start: false,
             begun_help: 0.0,
             following: HashMap::new(),
             all_following: (0.0, 0),
@@ -301,7 +343,7 @@ impl<L: Reader> Words<L> {
 
     /// The same, gathering its chunks into phrases this way.
     pub fn phrased(mut self, phrasing: Phrasing) -> Self {
-        if let Phrasing::Usual(_) = phrasing {
+        if let Phrasing::Usual(_) | Phrasing::Signs(_) = phrasing {
             assert!(
                 matches!(self.chunking, Chunking::Usual(_) | Chunking::After(_)),
                 "phrases learned from the surprise after chunks cut after signs"
@@ -314,14 +356,37 @@ impl<L: Reader> Words<L> {
         self
     }
 
-    /// Cells after which it ends a phrase, the most met first.
+    /// The same, counting what follows the last sign of the chunk before, and using it to foresee.
+    pub fn signing(mut self) -> Self {
+        self.signed = true;
+        self
+    }
+
+    /// The same, counting a chunk that begins a phrase after the start of a phrase too.
+    pub fn starting(mut self) -> Self {
+        self.starts = true;
+        self
+    }
+
+    /// Chunks that ended with each last sign, and phrases that ended after them, as it learned.
+    pub fn finals(&self) -> [(u64, u64); LETTERS] {
+        self.finals
+    }
+
+    /// Cells after which it ends a phrase, the most met first; with `Signs`, the last signs after which it does.
     pub fn phrase_ends(&self) -> Vec<Vec<u8>> {
+        if let Phrasing::Signs(_) = self.phrasing {
+            return (0..LETTERS as u8)
+                .filter(|&l| self.ends_phrase_after(0, &[l, l]))
+                .map(|l| vec![l])
+                .collect();
+        }
         let mut ends: Vec<(u32, &Vec<u8>, Code)> = self
             .met
             .iter()
             .filter(|(_, (n, _))| *n >= self.p.born)
             .map(|(&id, (n, spelled))| (*n, spelled, id))
-            .filter(|&(_, _, id)| self.ends_phrase_after(id))
+            .filter(|&(_, spelled, id)| self.ends_phrase_after(id, spelled))
             .collect();
         ends.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(b.1)));
         ends.into_iter()
@@ -329,9 +394,20 @@ impl<L: Reader> Words<L> {
             .collect()
     }
 
-    /// Whether a phrase ends after this chunk, as it knows now; random phrases are drawn where chunks end.
-    fn ends_phrase_after(&self, chunk: Code) -> bool {
+    /// Whether a phrase ends after this chunk, of this code and these letters, as it knows now; random phrases are
+    /// drawn where chunks end.
+    fn ends_phrase_after(&self, chunk: Code, letters: &[u8]) -> bool {
         match &self.phrasing {
+            Phrasing::Signs(rise) => {
+                if letters.is_empty() {
+                    return false;
+                }
+                let (sum, times) = self.sign_help[final_sign(letters) as usize];
+                times >= MET_PHRASE
+                    && self.all_following.1 > 0
+                    && sum / f64::from(times)
+                        > self.all_following.0 / self.all_following.1 as f64 + f64::from(*rise)
+            }
             Phrasing::Usual(rise) => {
                 let (sum, times) = self.following.get(&chunk).copied().unwrap_or((0.0, 0));
                 times >= MET_PHRASE
@@ -470,38 +546,53 @@ impl<L: Reader> Words<L> {
             if self.p.before { self.cell(before) } else { 0 },
             code(begun),
         );
-        let next = if cell == 0 {
-            self.mixed(&[(0, letters)], base)
-        } else if self.p.further == 0 || !runs {
-            self.mixed(&[(0, letters), (cell, letters)], base)
-        } else {
-            let mut contexts = vec![(0, letters), (cell, letters)];
-            contexts.extend(
-                self.heads(&self.past)
-                    .into_iter()
-                    .map(|head| (head, letters)),
-            );
-            self.mixed(&contexts, base)
-        };
+        // From the least to the most told: the letters of the chunk begun; what follows the last sign of the chunk
+        // before; the start of a phrase; the chunk before; runs of the chunks before it.
+        let mut contexts = vec![(0, letters)];
+        if runs
+            && self.signed
+            && let Some(sign) = self.last_final
+        {
+            contexts.push((sign_context(sign), letters));
+        }
+        if runs && self.starts && self.at_start {
+            contexts.push((START, letters));
+        }
+        if cell != 0 {
+            contexts.push((cell, letters));
+            if runs && self.p.further > 0 {
+                contexts.extend(
+                    self.heads(&self.past)
+                        .into_iter()
+                        .map(|head| (head, letters)),
+                );
+            }
+        }
+        let next = self.mixed(&contexts, base);
         let mut odds: Odds = std::array::from_fn(|i| next[i]);
         if next[END] > 0.0 {
             // The chunk may end here: then comes the first letter of the next, after this one.
             let cell = if self.p.before { self.cell(begun) } else { 0 };
-            let first = if cell == 0 {
-                self.mixed(&[(0, 0)], base)
-            } else if self.p.further == 0 || !runs {
-                self.mixed(&[(0, 0), (cell, 0)], base)
-            } else {
+            let id = code(begun);
+            let ends =
+                runs && (self.starts || self.p.further > 0) && self.ends_phrase_after(id, begun);
+            let mut contexts = vec![(0, 0)];
+            if runs && self.signed && !begun.is_empty() {
+                contexts.push((sign_context(final_sign(begun)), 0));
+            }
+            if runs && self.starts && ends {
+                contexts.push((START, 0));
+            }
+            if cell != 0 {
+                contexts.push((cell, 0));
                 // Random phrase ends are drawn only where chunks end: here the runs go on.
-                let mut contexts = vec![(0, 0), (cell, 0)];
-                let id = code(begun);
-                if !self.ends_phrase_after(id) {
+                if runs && self.p.further > 0 && !ends {
                     let mut past = self.past.clone();
                     past.push(id);
                     contexts.extend(self.heads(&past).into_iter().map(|head| (head, 0)));
                 }
-                self.mixed(&contexts, base)
-            };
+            }
+            let first = self.mixed(&contexts, base);
             let all: f32 = first[..LETTERS].iter().sum();
             for (i, odds) in odds.iter_mut().enumerate() {
                 *odds += next[END] * first[i] / all;
@@ -512,10 +603,18 @@ impl<L: Reader> Words<L> {
 
     /// Odds of the next letter knowing only the letters of the chunk begun, not the chunks before.
     fn alone(&self, begun: &[u8], base: [f32; SYMBOLS]) -> Odds {
+        self.alone_with(begun, base, None)
+    }
+
+    /// The same, knowing also the last sign of the chunk before, if given.
+    fn alone_with(&self, begun: &[u8], base: [f32; SYMBOLS], sign: Option<u8>) -> Odds {
         if begun.len() > self.p.longest {
             return std::array::from_fn(|i| base[i]);
         }
-        let next = self.mixed(&[(0, code(begun))], base);
+        let next = match sign {
+            Some(sign) => self.mixed(&[(0, code(begun)), (sign_context(sign), code(begun))], base),
+            None => self.mixed(&[(0, code(begun))], base),
+        };
         let mut odds: Odds = std::array::from_fn(|i| next[i]);
         if next[END] > 0.0 {
             let first = self.mixed(&[(0, 0)], base);
@@ -560,11 +659,21 @@ impl<L: Reader> Words<L> {
                 for &head in &heads {
                     self.seen.entry((head, letters)).or_insert([0; SYMBOLS])[next] += 1;
                 }
+                if self.starts && self.at_start {
+                    self.seen.entry((START, letters)).or_insert([0; SYMBOLS])[next] += 1;
+                }
+                if (self.signed || matches!(self.phrasing, Phrasing::Signs(_)))
+                    && let Some(sign) = self.last_final
+                {
+                    self.seen
+                        .entry((sign_context(sign), letters))
+                        .or_insert([0; SYMBOLS])[next] += 1;
+                }
             }
             self.met.entry(code(&chunk)).or_insert((0, chunk.clone())).0 += 1;
         }
         if !matches!(self.phrasing, Phrasing::Whole) || self.p.further > 0 {
-            // The surprise of this chunk, after the one before it.
+            // What the chunk before spared this one, by the chunk before, or by its last sign.
             let last = self.last_chunk;
             if learns && matches!(self.phrasing, Phrasing::Usual(_)) && last != 0 {
                 let following = self.following.entry(last).or_insert((0.0, 0));
@@ -573,6 +682,17 @@ impl<L: Reader> Words<L> {
                 self.all_following.0 += self.begun_help;
                 self.all_following.1 += 1;
             }
+            if learns
+                && matches!(self.phrasing, Phrasing::Signs(_))
+                && let Some(sign) = self.last_final
+            {
+                let help = &mut self.sign_help[sign as usize];
+                help.0 += self.begun_help;
+                help.1 += 1;
+                self.all_following.0 += self.begun_help;
+                self.all_following.1 += 1;
+            }
+            self.last_final = Some(final_sign(&chunk));
             let id = if chunk.len() <= self.p.longest {
                 code(&chunk)
             } else {
@@ -585,11 +705,17 @@ impl<L: Reader> Words<L> {
             }
             let ends = match self.phrasing {
                 Phrasing::Random(chance, _) => drawn(&mut self.phrase_draws) < chance,
-                _ => self.ends_phrase_after(id),
+                _ => self.ends_phrase_after(id, &chunk),
             };
+            if learns {
+                let finals = &mut self.finals[final_sign(&chunk) as usize];
+                finals.0 += 1;
+                finals.1 += u64::from(ends);
+            }
             if ends {
                 self.past.clear();
             }
+            self.at_start = ends;
         }
         self.begun_help = 0.0;
         // Only the chunk that ended is kept, before the one begun.
@@ -718,12 +844,17 @@ impl<L: Reader + Send + 'static> Reader for Words<L> {
         };
         let all: f32 = odds.iter().sum();
         let odds = odds.map(|odds| odds / all);
-        if matches!(self.phrasing, Phrasing::Usual(_))
+        if matches!(self.phrasing, Phrasing::Usual(_) | Phrasing::Signs(_))
             && !matches!(self.chunking, Chunking::Sliding(_))
         {
-            // What the word before spares, whatever the phrases: runs cut by phrases would measure their own cuts.
+            // What the word before spares, or only its last sign, whatever the phrases: runs cut by phrases would
+            // measure their own cuts.
             let (before, begun) = self.text.split_at(self.start);
-            let with = self.after_runs(before, begun, base, false);
+            let with = if let Phrasing::Signs(_) = self.phrasing {
+                self.alone_with(begun, base, self.last_final)
+            } else {
+                self.after_runs(before, begun, base, false)
+            };
             let alone = self.alone(begun, base);
             let (a, b): (f32, f32) = (with.iter().sum(), alone.iter().sum());
             self.helped = Some((with.map(|odds| odds / a), alone.map(|odds| odds / b)));
@@ -779,6 +910,12 @@ impl<L: Reader + Send + 'static> Reader for Words<L> {
             past: self.past.clone(),
             helped: self.helped,
             last_chunk: self.last_chunk,
+            last_final: self.last_final,
+            sign_help: self.sign_help,
+            finals: self.finals,
+            signed: self.signed,
+            starts: self.starts,
+            at_start: self.at_start,
             begun_help: self.begun_help,
             following: self.following.clone(),
             all_following: self.all_following,
@@ -816,6 +953,10 @@ impl<L: Reader + Send + 'static> Reader for Words<L> {
 
     fn ends_phrases(&self) -> Vec<Vec<u8>> {
         self.phrase_ends()
+    }
+
+    fn phrase_counts(&self) -> Vec<(u64, u64)> {
+        self.finals.to_vec()
     }
 
     fn work(&self) -> usize {
@@ -1185,6 +1326,70 @@ mod tests {
         assert!(learned.all_following.1 > 1_000);
         let mut copy = learned.copy();
         let mut same = learned;
+        assert_eq!(
+            copy.expects().map(f32::to_bits),
+            same.expects().map(f32::to_bits)
+        );
+    }
+
+    #[test]
+    fn it_learns_after_which_last_sign_phrases_end_and_knows_how_they_begin() {
+        use crate::texts::reading::Counts;
+        // Sentences of words drawn at random, each begun by "il" or "elle" and ended by a full stop: that a word
+        // ends with a full stop tells much of the next one, that it ends with a letter does not.
+        let middle = [
+            "le", "chat", "dort", "sur", "mur", "chien", "court", "dans", "pré", "petit",
+        ];
+        let mut state = 9u64;
+        let mut text = String::new();
+        for _ in 0..600 {
+            text += if drawn(&mut state) < 0.5 {
+                "il"
+            } else {
+                "elle"
+            };
+            for _ in 0..3 + (drawn(&mut state) * 4.0) as usize {
+                text += " ";
+                text += middle[(drawn(&mut state) * middle.len() as f64) as usize];
+            }
+            text += ". ";
+        }
+        let text = letters(&text);
+        let stop = letters(".")[0];
+        let space = letters(" ")[0];
+        let read = |starts: bool| -> (f32, Words<Counts>) {
+            let p = Wording {
+                further: 2,
+                ..STACKING
+            };
+            let words = Words::new(
+                p,
+                Counts::new(1, 0.8, None, None),
+                Chunking::After(vec![space]),
+            )
+            .phrased(Phrasing::Signs(USUALLY));
+            let mut words = if starts { words.starting() } else { words };
+            let mut late = 0.0;
+            for (i, &l) in text.iter().enumerate() {
+                let odds = words.expects();
+                if i > text.len() / 2 {
+                    late += bits(&odds, l);
+                }
+                words.learns(l);
+            }
+            (late, words)
+        };
+        let (with, words) = read(true);
+        // The full stop, and only it, ends phrases; and phrases end after the words that end with it.
+        assert_eq!(words.phrase_ends(), vec![vec![stop]]);
+        let (stops, ends) = words.finals()[stop as usize];
+        assert!(stops > 500 && ends > stops * 9 / 10, "{stops} {ends}");
+        // Knowing where a phrase begins foresees better.
+        let (without, _) = read(false);
+        assert!(with < without, "{with} {without}");
+        // A copy knows the same.
+        let mut copy = words.copy();
+        let mut same = words;
         assert_eq!(
             copy.expects().map(f32::to_bits),
             same.expects().map(f32::to_bits)

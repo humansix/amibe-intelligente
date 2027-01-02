@@ -5906,3 +5906,153 @@ TRUSTED=0.97 PHRASES=0.5 FURTHER=1 ONLY="phrases learned" cargo run --release --
 ```
 
 `FURTHER`, `TRUSTED`, `DEEPER`, `PHRASES`, `PHRASE_CHANCE`, `USUAL`, `DISCOUNT`, `BORN`, `LONGEST` and `ONLY` must not be set for the official run: its first line ends "up to 3 words before; phrases end where the word before usually spares the next word more than 1 bits less, or at random with a chance of 0.08; a row discounted 0.9; deeper 0.6". The first try and the discounts tried ran earlier versions of the code, or compared with a wrong row, as said above.
+
+## 47. Can SPIN find where sentences end by its own surprise, and does knowing where a phrase begins help it foresee?
+
+*Predictions written on 2 January 2027, before the official books were read for this experiment. They were revised the same day after a review, still before: the first text is in commit 8e4c187.* The review found:
+- **Last signs cut at eight**: each course printed only the first eight last signs of phrase ends, in the order of the alphabet, where the full stop comes late; it was hidden in some courses. All are printed now: the reading peer ended phrases after a full stop in 26 courses of 32, not 22.
+- **Births carry much of the spread**: in 2 courses phrase starts let a second peer be born where the first row had none, and those courses moved by 0.04 to 0.06 bit. The bullets now give the gain without them.
+- **F1 depends on the last book**: the reading peer at the end is born new on the last book, so the 4 courses ending with the same book give nearly the same F1: 8 values, not 32. Prediction 1 now also counts the last books.
+- **Predictions 3 and 4 were too easy, 5 claimed too much** (a context for every last sign after every word is not the same as a last sign that ends phrases), 7 and 5 did not count as printed, and the history of the books was misstated; smaller points on the meaning of a last sign, the check, and costs.
+
+What changed, before any official book was read: the printing of last signs, predictions 1, 3, 4, 5 and 7, the check, and the wording. The rows read the same on the rehearsal books, line for line, last signs aside.
+
+### Question
+
+In experiment 46, phrases cut by each peer's own surprise did not find where sentences end: the rule judged each word apart, and a word followed by a full stop ("mur.", "room.") is nearly always rare, so it was never measured enough; and the word before helps little after many words that end no sentence. This tries a rule that judges words by their last sign instead, and a reason for SPIN to find phrases: once a phrase ends, the next word may be foreseen after the start of a phrase, as the first words of sentences are. Can SPIN find where sentences end this way, with nothing told, and does knowing where a phrase begins help it foresee?
+
+### Setup
+
+- **As in experiment 46** (`examples/stacking`, run with `47` as fourth argument): courses of a French and an English book, 150,000 letters each, in both orders, 32 courses; peers as in the chat, each with a stage of words cut where its surprise usually rises, counting after the three words before (the chat's way after experiment 46), born new; speech at warmth 1.
+- **Phrases learned by last sign** (`Phrasing::Signs`): the last sign of a chunk is its letter before the sign it was cut after: when chunks are cut after the space alone, as here in most courses, the last letter of a word ("." for "room. ", "e" for "the "); a chunk of a lone space has the space. The books turn ";", ":", "!" and "?" into full stops, so a full stop here ends a sentence, or an abbreviation ("mr."). For each last sign, the stage measures how many bits knowing only that the word before ended with this sign spares the letters of the next word, against knowing only the letters of that word begun; it counts what follows words of each last sign to measure it. A phrase ends after the words whose last sign spares the next word on average more than 0.6 bit more than all last signs, once 20 words ended with it. It is learned as it reads, from its own surprise, whatever the phrases, and it is never told which sign is a full stop.
+- **Phrase starts known** (`starting`): a word that begins a phrase is also counted after the start of a phrase, one context for all phrases, between the letters of the word begun and the word before; so the first word of a phrase is foreseen as first words usually are. As in experiment 46, the runs of words before stop at the end of a phrase, and the word before is always known.
+- **Phrase ends against full stops**: as it learns, the reading peer's stage counts, for each last sign, the chunks that ended with it and the phrases that ended after them. Precision is the share of phrase ends after a chunk ending with a full stop; recall, the share of such chunks after which a phrase ended; with their F1, for the stage of the peer reading at the end, over what it learned. That peer is mostly born new on the last book, so F1 mostly measures the last book: the 4 courses ending with the same book give nearly the same F1.
+
+**Rows**, all words in each peer, 3 words before, born new:
+- with no phrases: the chat's way, the row each other row is measured against;
+- phrases learned by last sign, phrase starts known: the way tested;
+- phrases learned by last sign: phrase starts not known;
+- phrases told, phrase starts known: after a full stop, told;
+- phrases told: as in experiment 46;
+- phrases learned, phrase starts known: experiment 46's rule, by word;
+- phrases at random, phrase starts known: after a word, with a chance of 0.08;
+- what follows each last sign counted: no phrases, but what follows the last sign of the word before is counted and used to foresee after every word, between the letters of the word begun and the word before: does a context for every last sign help as much?
+
+**Measures**: bits per letter, real words, pairs and three seen, last book, against the first row, course by course; precision, recall and F1 of phrase ends against full stops, by course and by last book; all the last signs after which the reading peer ends phrases; peers at the end, numbers held, seconds.
+
+**Cost.** A stage with phrases by last sign also counts what follows each last sign, and after the start of a phrase: on practice it held 0.4 % more numbers. No message is added.
+
+| Given | Learned |
+|---|---|
+| Phrases end after some last signs; a context for phrase starts; 0.6 bit above the usual | After which last signs phrases end; what follows them; how phrases begin |
+
+**Where the numbers come from**, on the practice books (4791, 12993, 2852, 1874; 8 courses; `target/exp47/`):
+- **Phrase starts help when phrases are told** (`probe1.txt`): with phrases after a full stop, told, knowing the start of a phrase read 0.0141 bit per letter better than no phrases, in 8 of 8 courses, against 0.0028 without it.
+- **A first rule by last sign** (`signs-*.txt`, an earlier version of the code): phrases ended after the last signs after which the word before usually helps least, as in experiment 46 but by last sign. At 1 bit below the usual no sign ended a phrase (`probe1.txt`); at 0.5, 0.25 and 0.1 bit it found full stops with an F1 of 0.29, 0.32 and 0.29, together with rare last letters like "k", "m" or "c", and read 0.006, 0.0065 and 0.003 better. Words of rare last letters are rare, and the word before helps little after rare words.
+- **The rule kept, by what the last sign tells** (`tells-*.txt`): at 0.25, 0.5, 0.6, 0.75 and 1 bit above the usual, F1 0.59, 0.65, 0.65, 0.26 and 0.00, and 0.0070, 0.0107, 0.0122, 0.0040 and 0.0008 bit better. 0.6 was kept.
+- **The present code on the practice books** (`practice.txt`): the way tested read 0.0122 better than no phrases, F1 0.65 (precision 0.57, recall 0.83); phrases told with starts 0.0141; what follows each last sign counted 0.0395 worse.
+- **Rehearsal books**: the official books of experiment 32 (800, 4548, 15058, 15057; 139, 903, 113, 146), which were experiment 45's official books and experiment 46's rehearsal books; 32 courses; the predictions are written from them.
+- **Official books**: 799, 5126, 15059, 12783 (French) and 2097, 3289, 479, 778 (English), 32 courses: the rehearsal books of experiment 32, which experiments 32 and 33 read by letters, four of them in ciphers in the practice of experiments 39 to 44, and all of them as experiment 45's rehearsal books, whose predictions were written from them, by stages of words with the word before only. No stage with runs of words or with phrases has read them; their numbers for experiment 45's rows are published.
+- **Why 32 courses**: on the rehearsal books, the differences course by course against the first row spread with a standard deviation of 0.0116 bit for the way tested, 0.0138 bit between it and phrases by last sign without starts, 0.0029 bit between it and phrases told with starts, and 0.0132 bit for what follows each last sign counted; most of the first, second and fourth comes from the few courses where a second peer is born in one row and not the other (without them, 0.0054, 0.0046 and 0.0037). Over 32 courses a mean moves by about 0.004, 0.005, 0.001 and 0.005 bit by chance (twice the standard deviation over the root of 32; a rough guide; courses share books). F1 has 8 last books, not 32 courses: with a standard deviation of 0.29 between last books, its mean moves by about 0.2.
+
+**On the rehearsal books:**
+
+Mean over the 32 courses of the rehearsal books, from the course lines, rounded (the prose uses the summary lines where it counts courses over all 32, and the course lines for counts over fewer courses and for F1 by last book); against words in each peer, 3 words before, born new (the chat's way after experiment 46): the mean difference course by course, and the courses where the row did better (fewer bits, more runs of three seen). Phrase ends against full stops: of the phrases the reading peer ended as it learned, the share after a word ending with a full stop (precision), the share of such words after which it ended one (recall), and their F1, mean of the courses.
+
+| Row | Bits | against | Precision | Recall | F1 | Three seen | against | Last book | Numbers held |
+|---|---|---|---|---|---|---|---|---|---|
+| words in each peer, 3 words before, born new | 1.984 |  | 0.0 % | 0.0 % | 0.00 | 25.2 % |  | 93.9 % | 50.5 M |
+| phrases learned by last sign, phrase starts known | 1.973 | −0.011 (31 of 32) | 50.1 % | 67.3 % | 0.56 | 22.1 % | −3.1 points (8 of 32) | 97.0 % | 52.3 M |
+| phrases learned by last sign | 1.979 | −0.004 (31 of 32) | 47.6 % | 66.3 % | 0.54 | 21.2 % | −4.0 points (4 of 32) | 93.9 % | 51.2 M |
+| phrases told, phrase starts known | 1.967 | −0.017 (32 of 32) | 99.6 % | 99.9 % | 1.00 | 23.9 % | −1.3 points (12 of 32) | 97.0 % | 48.5 M |
+| phrases told | 1.981 | −0.003 (31 of 32) | 99.7 % | 99.9 % | 1.00 | 22.0 % | −3.2 points (5 of 32) | 94.2 % | 47.7 M |
+| phrases learned, phrase starts known | 1.983 | −0.000 (18 of 32) | 10.8 % | 0.2 % | 0.00 | 24.8 % | −0.4 points (15 of 32) | 93.9 % | 50.4 M |
+| phrases at random, phrase starts known | 1.983 | −0.000 (2 of 32) | 8.1 % | 8.4 % | 0.08 | 20.2 % | −5.0 points (1 of 32) | 96.8 % | 48.2 M |
+| what follows each last sign counted | 2.018 | +0.034 (1 of 32) | 0.0 % | 0.0 % | 0.00 | 29.1 % | +3.9 points (26 of 32) | 100.0 % | 56.1 M |
+
+- **The rule by last sign found where sentences end, though not always**: an F1 of 0.56 on the mean (precision 0.50, recall 0.67), against 0.08 for phrases at random and 0.004 for experiment 46's rule. The reading peer ended phrases after a full stop in 26 of 32 courses. By last book, F1 was 0.84 (146), 0.81 (15058), 0.68 (4548), 0.66 (113 and 139), 0.61 (903), 0.22 (800) and 0.01 (15057): at least 0.4 for 6 of 8 last books. Other last signs chosen often: "u" (18 courses), "i" (17), "f", "y" and "h" (12), "q" and "a" (9); a comma in 4.
+- **Knowing where a phrase begins helped it foresee**: 0.011 bit per letter better than no phrases, in 31 of 32 courses. Part of it came with births: in 2 courses (800 then 139, 903 then 4548) a second peer was born with phrase starts known and not without, and those courses read 0.042 and 0.058 better; over the other 30 courses, 0.008 better, in 29 of 30. Without phrase starts known, phrases by last sign read 0.004 better than no phrases; phrase starts added 0.0042 over the 28 courses with the same peers, in 20 of 28. With a full stop told, phrase starts gave 0.017 better, in 32 of 32: the learned rule got 64 % of it.
+- **Where phrases end matters**: phrases at random with phrase starts known read 0.0023 worse than no phrases in each of the 30 courses with the same peers.
+- **A context for every last sign did not help**: counting what follows the last sign of every word and foreseeing with it, with no phrases, read 0.034 worse than no phrases (worse in 31 of 32 courses), though it said more runs of three seen (+3.9 points). A possible cause, not measured: one more context under the word before dilutes the letters of the word begun and the peer's own odds. It shows that such a context after every word hurts, not that a last sign tells nothing.
+- **Phrases did not help what SPIN said**: phrases by last sign with starts gave 3.1 points fewer runs of three seen (fewer in 23 of 32 courses), phrases told with starts 1.3 fewer.
+- **The last book held better with phrase starts**: 97.0 % against 93.9 %; with phrase starts known, in 2 courses of 32 no second peer was born, against 4. Why was not measured.
+- **Cost**: the way tested held 52.3 million numbers at the end, against 50.5 million with no phrases, 4 % more, partly from the 2 more second peers; a course took 7.4 s against 7.3 s, as a rough guide, 12 at a time; the run held at most 7.1 GB (`/usr/bin/time -l`).
+
+### Predictions
+
+**Checks, not predictions:** 256 lines, 8 rows for each of the 32 courses. Both rows of phrases told find full stops with an F1 of at least 0.99 in every course.
+
+**Predictions**, on the 8 official books, 32 courses. A row's difference is the mean over the courses of its value minus that of the first row (words in each peer, 3 words before, born new), as printed on its summary lines ("against"), with the courses where it did better; a contrast between two rows is the difference of these means. F1 is the mean printed on a row's summary lines. A bound counts as within it.
+1. **SPIN finds where sentences end by its own surprise, often.** Phrases learned by last sign, phrase starts known: F1 against full stops at least 0.35, at least 0.25 above phrases at random, and at least 0.4 for at least 5 of the 8 last books (the mean of the 4 courses ending with each, from the course lines).
+2. **Knowing where a phrase begins helps it foresee.** The same row: bits at least 0.004 better than no phrases, better in at least 24 of 32 courses.
+3. **It gets at least half of what a full stop told gets.** Its difference in bits is at least half that of phrases told, phrase starts known.
+4. **The phrase starts add to the gain.** At least 0.001 bit better than phrases learned by last sign without phrase starts, better in at least 20 of 32 courses (from the course lines, a tie counting as not better). The rehearsal gave 23, so this may fail by chance.
+5. **A context for every last sign does not help.** What follows each last sign counted: at least 0.01 bit worse than no phrases, better in at most 6 of 32 courses.
+6. **Experiment 46's rule still does not find them.** Phrases learned, phrase starts known: F1 under 0.1.
+7. **Phrases do not make what SPIN says hold together better.** Phrases learned by last sign, phrase starts known: three seen at most 1 point higher than no phrases (0.01 as printed).
+
+Not predicted, but reported: each course's F1 and last signs; real words and pairs seen; last book and second peers; phrases at random; what SPIN said.
+
+### Results
+
+**The run.** The 8 official books, 32 courses of 2 books, 8 rows each, read in 187 s on 18 cores, 12 runs at a time, holding at most 7.7 GB (`/usr/bin/time -l`; `target/stacking-47.html`). The first line printed ended "phrases end after the last signs that alone usually spare the next word more than 0.6 bits more than all last signs, or after the words after which the word before spares it 1 bits less, or at random with a chance of 0.08"
+
+**The checks:** 256 lines, 8 rows for each of the 32 courses. **The check on phrases told failed in 4 courses**: both rows of phrases told found full stops with an F1 of 0.869 in the 4 courses ending with book 778, at least 0.990 in the 28 others. Book 778 puts its dialogue in single quotes, kept as apostrophes: in "hello.' " the last sign is the apostrophe, not the full stop. Phrases told end after any word that holds a full stop, but the measure counts only words whose last sign is one, so it took these ends for mistakes (precision 0.77). The measure, not the rule told, missed those full stops; the same measure also undercounts the rule learned on this book, by an amount not measured.
+
+**On the official books.** Mean over the 32 courses, from the course lines, rounded (the prose uses the summary lines, or the course lines where the summary has no such number; counts can differ from ties after rounding); against words in each peer, 3 words before, born new (the chat's way after experiment 46): the mean difference course by course, and the courses where the row did better (fewer bits, more runs of three seen). Phrase ends against full stops: of the phrases the reading peer ended as it learned, the share after a word ending with a full stop (precision), the share of such words after which it ended one (recall), and their F1, mean of the courses.
+
+| Row | Bits | against | Precision | Recall | F1 | Three seen | against | Last book | Numbers held |
+|---|---|---|---|---|---|---|---|---|---|
+| words in each peer, 3 words before, born new | 1.959 |  | 0.0 % | 0.0 % | 0.00 | 25.7 % |  | 96.2 % | 50.8 M |
+| phrases learned by last sign, phrase starts known | 1.950 | −0.009 (32 of 32) | 54.2 % | 84.3 % | 0.64 | 21.0 % | −4.6 points (3 of 32) | 96.4 % | 50.7 M |
+| phrases learned by last sign | 1.954 | −0.005 (32 of 32) | 54.2 % | 84.5 % | 0.64 | 21.3 % | −4.3 points (3 of 32) | 96.4 % | 50.4 M |
+| phrases told, phrase starts known | 1.944 | −0.015 (32 of 32) | 96.6 % | 99.9 % | 0.98 | 24.6 % | −1.0 points (10 of 32) | 96.3 % | 48.1 M |
+| phrases told | 1.956 | −0.003 (32 of 32) | 96.6 % | 99.9 % | 0.98 | 23.8 % | −1.9 points (12 of 32) | 96.3 % | 48.0 M |
+| phrases learned, phrase starts known | 1.959 | +0.000 (4 of 32) | 8.3 % | 0.3 % | 0.01 | 25.1 % | −0.5 points (12 of 32) | 96.4 % | 50.7 M |
+| phrases at random, phrase starts known | 1.962 | +0.003 (0 of 32) | 8.1 % | 8.2 % | 0.08 | 21.2 % | −4.4 points (3 of 32) | 96.5 % | 48.0 M |
+| what follows each last sign counted | 1.993 | +0.033 (1 of 32) | 0.0 % | 0.0 % | 0.00 | 30.2 % | +4.5 points (29 of 32) | 100.0 % | 55.8 M |
+
+**Predictions: all 7 held.** Means over the 32 courses, as printed on the summary lines, or from the course lines where said.
+
+| # | Prediction | Official | Held |
+|---|---|---|---|
+| 1 | Phrases learned by last sign, starts known: F1 at least 0.35, at least 0.25 above phrases at random, at least 0.4 for at least 5 of 8 last books | 0.639; 0.081 at random; 8 of 8 last books | yes |
+| 2 | Bits at least 0.004 better than no phrases, better in at least 24 of 32 | −0.0093, 32 of 32 | yes |
+| 3 | At least half the difference of phrases told, starts known | 0.0093 against 0.0148: 63 % | yes |
+| 4 | At least 0.001 better than phrases by last sign without starts, better in at least 20 of 32 | 0.0040, 24 of 32 | yes |
+| 5 | What follows each last sign counted: at least 0.01 worse than no phrases, better in at most 6 of 32 | +0.0334, better in 1 of 32 | yes |
+| 6 | Phrases learned by word, starts known: F1 under 0.1 | 0.006 | yes |
+| 7 | Phrases by last sign, starts known: three seen at most 1 point higher than no phrases | −4.7 points | yes |
+
+**How much chance moves these numbers**, from the differences course by course on the official books (one standard error, over 32 courses; a rough guide): the way tested against no phrases by about 0.0009 bit per letter and 0.6 point of three seen; against no phrase starts by 0.0010; against phrases told with starts by 0.0007; what follows each last sign counted by 0.0017. On these books births did not differ between the rows with phrases and the first row: the same 2 courses ended with one peer in each; what follows each last sign counted had no course with one peer, and its one course better than the first row was one of those 2 (without them, it read 0.036 worse, in 30 of 30).
+
+**What it shows:**
+- **SPIN found where sentences end by its own surprise, among other places.** Judging words by their last sign, the reading peer ended phrases after a full stop in 30 of 32 courses (in the 2 others, with one peer, it had learned to at times: recall 0.73 and 0.83), with an F1 of 0.64 on the mean (precision 0.54, recall 0.84), from 0.42 to 0.82 by course, and at least 0.46 for each of the 8 last books; it was never told which sign is a full stop. Phrases at random gave 0.08, and experiment 46's rule, by word, 0.006. It also ended phrases after other last signs: "a" and "u" (18 courses), "i" (17), "l" and "y" (14), a comma (12), an apostrophe (8: full stops before a quote in the courses ending with book 778, "l'" before a space in those ending with 5126). It ended about 1.6 times as many phrases as there were full stops.
+- **Phrases by last sign helped it foresee, and knowing where they begin more.** With phrase starts known, it read 0.0093 bit per letter better than no phrases, in 32 of 32 courses; without them, phrases by last sign read 0.0053 better: the starts added 0.0040, in 24 of 32 courses. With a full stop told, phrases and their starts gave 0.0148 better, the starts adding 0.012: the learned rule got 63 % of the whole, and its starts a third of what starts add when the full stop is told.
+- **Where phrases end matters**, at least against phrases at random, which end far fewer (with a chance of 0.08): with phrase starts known they read 0.0028 worse than no phrases, in 32 of 32 courses.
+- **A context for every last sign did not help**: counting what follows the last sign of every word and foreseeing with it read 0.033 worse than no phrases (better in 1 of 32 courses), though it said 4.5 points more runs of three seen. A possible cause, not measured: one more context under the word before dilutes the letters of the word begun and the peer's own odds.
+- **Phrases did not help what SPIN said.** Phrases by last sign with starts gave 4.7 points fewer runs of three seen (fewer in 29 of 32 courses); phrases told with starts 1.0 fewer.
+- **Cost.** The way tested held 50.7 million numbers at the end, against 50.8 million with no phrases; a course took 8.1 s against 7.9 s, as a rough guide, 12 at a time. No message is added.
+- **The answer to the question, here: yes.** Judging words by what their last sign alone tells of the next word, SPIN finds where sentences end, among other places, with an F1 of 0.64 and nothing told in the run; with these phrases and their starts known it foresees 0.009 bit per letter better (the starts alone 0.004), 63 % of what a full stop told gives. What it says holds together less for it.
+
+### What this does not show
+
+- **Not sentences with a meaning.** The phrases end after full stops, and after some other last signs; nothing says what a sentence means, nor that what SPIN says is better for it.
+- **Not texts without full stops.** The rule finds a last sign that tells much of the next word; a text with no such sign, or speech, would have none to find.
+- **Not that the full stop measure is complete.** Full stops before a quote were counted as other last signs, in book 778 at least.
+- **Not that the gain comes only from where phrases end.** The learned rule ended about 1.6 times as many phrases as there are full stops, so it cut runs of words before more often; without phrase starts, it read better than phrases told after a full stop (0.0053 against 0.0027), and in experiment 46 runs of three words cost 0.015. Part of the gain may come from cutting runs more often; this was not measured apart.
+- **Not that nothing was told in choosing the rule.** Its setting of 0.6 bit was chosen on the practice books partly by its F1 against full stops; in the official run nothing was told.
+- **Not why some last letters end phrases**, nor why the rule works less well on some books.
+- **Not the chat's answers, nor councils or many peers.** One or two peers a course; words are not yet allowed with a council.
+
+### Run it again
+
+```sh
+python3 examples/reading/texts.py   # the books, once
+caffeinate -i cargo run --release --example stacking -- target/texts official 47   # about 3 minutes (187 s), 12 runs at a time
+cargo run --release --example stacking -- target/texts rehearsal 47   # the practice the predictions come from (about 3 minutes)
+cargo run --release --example stacking -- target/texts practice 47   # the practice books, 8 courses
+SIGNS=0.5 ONLY="last sign, phrase starts" cargo run --release --example stacking -- target/texts practice 47   # a setting tried (also 0.25, 0.75, 1)
+```
+
+`SIGNS`, `PHRASES`, `PHRASE_CHANCE`, `FURTHER`, `DEEPER`, `USUAL`, `DISCOUNT`, `BORN`, `LONGEST` and `ONLY` must not be set for the official run: its first line ends "phrases end after the last signs that alone usually spare the next word more than 0.6 bits more than all last signs, or after the words after which the word before spares it 1 bits less, or at random with a chance of 0.08". The first rule by last sign ran an earlier version of the code.
