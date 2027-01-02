@@ -114,6 +114,10 @@ pub trait Reader {
     fn ends_phrases(&self) -> Vec<Vec<u8>> {
         Vec::new()
     }
+    /// For each last sign of its words, the words that ended with it and the phrases that ended after them.
+    fn phrase_counts(&self) -> Vec<(u64, u64)> {
+        Vec::new()
+    }
 }
 
 /// A boxed reader reads as the reader inside it.
@@ -180,6 +184,9 @@ impl Reader for Box<dyn Reader + Send> {
     }
     fn ends_phrases(&self) -> Vec<Vec<u8>> {
         (**self).ends_phrases()
+    }
+    fn phrase_counts(&self) -> Vec<(u64, u64)> {
+        (**self).phrase_counts()
     }
 }
 
