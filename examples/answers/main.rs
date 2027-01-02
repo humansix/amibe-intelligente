@@ -389,12 +389,21 @@ fn main() {
     })
     .map(|(_, r)| r)
     .collect();
+    let kept = if tested.top == 0 {
+        "all the words of the line".to_string()
+    } else {
+        format!("the {} most surprising words of the line", tested.top)
+    };
     println!(
         "experiment 49: {} courses, {SPOKEN} letters of interviews and {PLAYED} of plays each; the last half scored; \
-         {LINES} lines of interviews and {LINES} of plays answered, {ANSWER} letters at most; attention to the {} most \
-         surprising words, copy {}, weight {}",
+         {LINES} lines of interviews and {LINES} of plays answered, {ANSWER} letters at most; attention to {kept}, \
+         weighted {}, copy {}, weight {}",
         courses.len(),
-        tested.top,
+        if tested.equal {
+            "equally"
+        } else {
+            "by surprise"
+        },
         tested.copy,
         tested.weight
     );

@@ -360,9 +360,11 @@ mod tests {
         let notebook = copy.attended();
         let all: f32 = notebook.iter().map(|(_, w)| w).sum();
         assert!(
-            (all - 1.0).abs() < 1e-4 && notebook.len() <= ATTENDING.top,
+            (all - 1.0).abs() < 1e-4 && !notebook.is_empty(),
             "{notebook:?}"
         );
+        // All the words of the line: "où", "habite", "ton", "frère".
+        assert_eq!(notebook.len(), 4, "{notebook:?}");
         // A copy foresees the same.
         let mut a = with.copy();
         let mut b = with.copy();

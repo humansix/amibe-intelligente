@@ -16,7 +16,7 @@
 //!                                            [--letters 150000] [--reader body | counts] [--seed 1]
 //!                                            [--peers all | neighbours] [--council] [--dwells 0.2] [--relearns 5]
 //!                                            [--words on | off] [--before 1 | 3] [--phrases on | off]
-//!                                            [--dialogues on | off]
+//!                                            [--dialogues on | off] [--attention on | off]
 //!
 //! Then open http://127.0.0.1:8037. It listens on this machine only. What it learns is lost when it stops.
 
@@ -25,6 +25,7 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use ludri::texts::attention::ATTENDING;
 use ludri::texts::peers::{ASKING, Asking, Peers};
 use ludri::texts::reading::{
     ALPHABET, Counts, LETTERS, Odds, READING, Reader, Reads, bits, floored, letters,
@@ -130,6 +131,8 @@ const NEIGHBOURS: usize = 3;
 /// French plays read.
 const TURN: &str = "qq ";
 const PLAYS: &str = "6318,5130";
+/// In dialogues, the parts of Claire-Dialogue-French read too, if they were cleaned.
+const CLAIRE: [&str; 2] = ["ESLO_interview", "TheatreClassique"];
 
 /// How SPIN is set up: the ways of the experiments, off or on.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -152,6 +155,9 @@ struct Setup {
     /// It reads French plays whose turns begin with a mark, hears each message as a turn, and answers with a turn
     /// that ends when it says the mark (experiment 48).
     dialogues: bool,
+    /// In dialogues, it attends to the line before its turn: the words of the line lead to the words that usually
+    /// answer them, and may be said again (experiment 49).
+    attends: bool,
 }
 
 impl Setup {
@@ -165,6 +171,7 @@ impl Setup {
             before: asked["before"].as_u64().map_or(self.before, |b| b as usize),
             phrases: asked["phrases"].as_bool().unwrap_or(self.phrases),
             dialogues: asked["dialogues"].as_bool().unwrap_or(self.dialogues),
+            attends: asked["attends"].as_bool().unwrap_or(self.attends),
             dwells: number("dwells", self.dwells),
             // One way to learn a letter twice at a time: asking to dwell turns relearning off, unless asked too.
             relearns: number(
@@ -231,7 +238,7 @@ impl Setup {
         json!({
             "neighbours": self.neighbours, "council": self.council,
             "dwells": bits(self.dwells), "relearns": bits(self.relearns), "words": self.words,
-            "before": self.before, "phrases": self.phrases, "dialogues": self.dialogues,
+            "before": self.before, "phrases": self.phrases, "dialogues": self.dialogues, "attends": self.attends,
         })
     }
 }
@@ -283,6 +290,7 @@ impl Spin {
             "known": words.len(),
             "most": words.iter().take(12).map(|(w, _)| spelled(w)).collect::<Vec<_>>(),
             "after": reader.cuts_after().iter().map(|&l| letter(l).to_string()).collect::<Vec<_>>(),
+            "attended": reader.attended().iter().take(8).map(|(w, _)| w.iter().map(|&l| letter(l)).collect::<String>()).collect::<Vec<_>>(),
             "phrases": if self.setup.phrases {
                 reader.ends_phrases().iter().map(|w| w.iter().map(|&l| letter(l)).collect::<String>()).collect::<Vec<_>>()
             } else {
@@ -805,6 +813,11 @@ fn start(from: &Start, setup: Setup) -> Result<Spin, String> {
             } else {
                 stage
             };
+            let stage = if setup.dialogues && setup.attends {
+                stage.attending(ATTENDING, &letters(TURN))
+            } else {
+                stage
+            };
             (Box::new(stage), "body")
         }
         "body" => (Box::new(Reads::new(READING)), "body"),
@@ -826,10 +839,39 @@ fn start(from: &Start, setup: Setup) -> Result<Spin, String> {
     } else {
         (from.folder.as_str(), from.books.as_str(), "texts.py")
     };
-    for book in books.split(',').filter(|b| !b.is_empty()) {
-        let path = format!("{folder}/{book}.txt");
-        let text = std::fs::read_to_string(&path)
-            .map_err(|_| format!("{path}: run python3 examples/reading/{how} {book}"))?;
+    let mut books: Vec<String> = books
+        .split(',')
+        .filter(|b| !b.is_empty())
+        .map(String::from)
+        .collect();
+    if setup.dialogues {
+        // Conversations of Claire, if they were cleaned (examples/reading/claire.py): interviews and theatre.
+        for part in CLAIRE {
+            if std::path::Path::new(&format!("target/data/claire/clean/{part}.txt")).exists() {
+                books.push(format!("claire/{part}"));
+            }
+        }
+    }
+    for book in &books {
+        let text = if let Some(part) = book.strip_prefix("claire/") {
+            let path = format!("target/data/claire/clean/{part}.txt");
+            let all = std::fs::read_to_string(&path)
+                .map_err(|_| format!("{path}: run python3 examples/reading/claire.py"))?;
+            // Whole conversations, up to the letters it reads of a book.
+            let mut text = String::new();
+            for line in all.lines() {
+                if text.chars().count() + line.chars().count() > from.most {
+                    break;
+                }
+                text.push_str(line);
+                text.push(' ');
+            }
+            text
+        } else {
+            let path = format!("{folder}/{book}.txt");
+            std::fs::read_to_string(&path)
+                .map_err(|_| format!("{path}: run python3 examples/reading/{how} {book}"))?
+        };
         let text: String = text.chars().take(from.most).collect();
         let began = Instant::now();
         let done = spin.read(&text, true);
@@ -841,7 +883,7 @@ fn start(from: &Start, setup: Setup) -> Result<Spin, String> {
             done["state"]["peers"],
             setup
         );
-        spin.books.push(book.to_string());
+        spin.books.push(book.clone());
     }
     Ok(spin)
 }
@@ -864,6 +906,7 @@ fn main() {
         before: 3,
         phrases: false,
         dialogues: false,
+        attends: true,
     };
     let mut relearns = None;
     let mut words = None;
@@ -887,6 +930,13 @@ fn main() {
             "--council" => setup.council = true,
             "--dwells" => setup.dwells = value().parse().expect("bits"),
             "--before" => setup.before = value().parse().expect("1 or 3"),
+            "--attention" => {
+                setup.attends = match value().as_str() {
+                    "on" => true,
+                    "off" => false,
+                    _ => panic!("on or off"),
+                }
+            }
             "--dialogues" => {
                 setup.dialogues = match value().as_str() {
                     "on" => true,
@@ -967,6 +1017,7 @@ mod tests {
             before: 1,
             phrases: false,
             dialogues: false,
+            attends: true,
         };
         let asked = now.from(&json!({"dwells": 0.2}));
         assert_eq!((asked.dwells, asked.relearns), (0.2, 0.0));
@@ -985,6 +1036,7 @@ mod tests {
             before: 1,
             phrases: false,
             dialogues: false,
+            attends: true,
         };
         let mut allowed = 0;
         for (neighbours, council, dwells, relearns, words) in (0..32).map(|n| {
@@ -1005,6 +1057,7 @@ mod tests {
                 before: if words { 3 } else { 1 },
                 phrases: false,
                 dialogues: false,
+                attends: true,
             };
             let fits = (!council || neighbours)
                 && (dwells == 0.0 || council)
@@ -1058,6 +1111,7 @@ mod tests {
             Setup {
                 phrases: true,
                 dialogues: false,
+                attends: true,
                 ..off
             }
             .asking("body")
@@ -1067,6 +1121,7 @@ mod tests {
             Setup {
                 phrases: true,
                 dialogues: false,
+                attends: true,
                 words: true,
                 before: 3,
                 ..off
@@ -1082,6 +1137,7 @@ mod tests {
                 before: 1,
                 phrases: false,
                 dialogues: false,
+                attends: true,
                 ..off
             }
             .asking("counts")
@@ -1095,6 +1151,7 @@ mod tests {
                 before: 1,
                 phrases: false,
                 dialogues: false,
+                attends: true,
                 ..off
             }
             .asking("body")
@@ -1110,6 +1167,7 @@ mod tests {
             before: 1,
             phrases: false,
             dialogues: false,
+            attends: true,
         };
         assert_eq!(on.from(&json!({})), on);
         assert_eq!(
@@ -1190,6 +1248,7 @@ mod tests {
                 before: 1,
                 phrases: false,
                 dialogues: false,
+                attends: true,
             },
             learned: 0,
             read: 0,
