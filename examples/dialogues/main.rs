@@ -3,7 +3,7 @@
 //!     python3 examples/reading/plays.py   # the plays, once
 //!     cargo run --release --example dialogues -- [practice | rehearsal | official]
 //!
-//! Each course is two plays, a French one and an English one, or the other way round, 50,000 letters each. Each turn
+//! Each course is two plays, a French one and an English one, or the other way round, 45,000 letters each. Each turn
 //! of a play begins with the turn mark "qq", in place of the name of the character who speaks. SPIN's peers read them
 //! as in the chat: each with a stage of words, counting after the three words before, born new. Rows read the plays
 //! with the marks, without them, with marks at random places, or with each turn a phrase whose start is known. Then,
@@ -26,8 +26,8 @@ use rand::{RngExt, SeedableRng};
 use serde_json::{Value, json};
 
 /// Letters read of each play, and the first ones of each, not scored.
-const MOST: usize = 50_000;
-const WARM: usize = 25_000;
+const MOST: usize = 45_000;
+const WARM: usize = 22_500;
 /// Letters at the start of a turn whose bits are measured apart.
 const START: usize = 20;
 /// Lines of the last play, not read, given to SPIN to answer; letters it may say in answer.
@@ -210,7 +210,9 @@ fn run(turns: Turns, first: &[u8], last: &[u8], seed: u64) -> Value {
         .copied()
         .chain(starts_b.iter().map(|&s| s + a.len()))
         .collect();
-    let scored = |i: usize| (WARM..MOST).contains(&i) || (a.len() + WARM..text.len()).contains(&i);
+    // The last half of each play as the row shows it: without marks, a play is shorter.
+    let scored =
+        |i: usize| (WARM..a.len()).contains(&i) || (a.len() + WARM..text.len()).contains(&i);
     // Letters at the start of true turns, and the letters of marks, in the scored letters.
     let mut start_letters = vec![false; text.len()];
     for &s in &starts {
@@ -225,7 +227,8 @@ fn run(turns: Turns, first: &[u8], last: &[u8], seed: u64) -> Value {
             .for_each(|x| *x = true);
     }
     let mut r = spin(turns);
-    let (mut all, mut at_starts, mut at_marks) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut all, mut words_only, mut at_starts, mut at_marks) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for (i, &l) in text.iter().enumerate() {
         let b = f64::from(bits(&r.expects(), l));
         if scored(i) {
@@ -235,6 +238,9 @@ fn run(turns: Turns, first: &[u8], last: &[u8], seed: u64) -> Value {
             }
             if mark_letters[i] {
                 at_marks.push(b);
+            } else {
+                // The letters of the plays, the same in every row.
+                words_only.push(b);
             }
         }
         r.learns(l);
@@ -348,7 +354,7 @@ fn run(turns: Turns, first: &[u8], last: &[u8], seed: u64) -> Value {
         }
     }
     json!({
-        "row": turns.name(), "bits": mean(&all), "starts": mean(&at_starts),
+        "row": turns.name(), "bits": mean(&words_only), "with marks": mean(&all), "starts": mean(&at_starts),
         "marks": if at_marks.is_empty() { Value::Null } else { json!(mean(&at_marks)) },
         "answered": lines.len(), "mark bits": if mark_bits.is_empty() { Value::Null } else { json!(mean(&mark_bits)) },
         "true": mean(&true_share), "other": mean(&other_share), "echo": mean(&echo),
@@ -366,7 +372,11 @@ fn main() {
     // French plays, then English plays.
     let (french, english): (Vec<&str>, Vec<&str>) = match set.as_str() {
         "practice" => (vec!["6318", "5130"], vec!["844", "3618"]),
-        "rehearsal" => (vec!["34841", "1256"], vec!["885", "3490"]),
+        // The 8 plays that are not official, 32 courses; the practice courses are among them.
+        "rehearsal" => (
+            vec!["6318", "5130", "34841", "1256"],
+            vec!["844", "3618", "885", "3490"],
+        ),
         "official" => (
             vec!["20577", "36826", "20246", "20498"],
             vec!["3825", "1240", "24761", "383"],

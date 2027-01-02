@@ -39,14 +39,31 @@ ALPHABET = "abcdefghijklmnopqrstuvwxyzéèêàâçùûîôëïœ .,'"
 UPPER = "A-ZÀÂÇÉÈÊËÎÏÔÙÛÜŒ"
 # A name: words in capitals, maybe after a title in small letters (Sheridan's "Mrs. MALAPROP", "Sir ANTHONY").
 NAME = rf"(?:(?:Mr|Mrs|Miss|Sir|Lady|Lord|Dr|Capt)\.?\s+)?[{UPPER}][{UPPER}'’\-\.]+(?:\s+[{UPPER}][{UPPER}'’\-\.]*)*"
-# A direction right after the name, then a full stop, a colon or two dashes.
-AFTER = r"(?:\s*[\[(][^\])]*[\])])?\s*(?:\.|:|--|—)?"
+# Directions right after the name: in brackets, parentheses or underscores, maybe after a comma.
+DIRECTION = r"(?:\s*,?\s*(?:\[[^\]]*\]|\([^)]*\)|_[^_]*_))"
+# Then a full stop, a colon or two dashes.
+AFTER = rf"{DIRECTION}*\s*(?:\.|:|--|—)?"
 OWN_LINE = re.compile(rf"^\s*(?:{NAME}{AFTER}|-\s+[^-]{{2,40}}\s+-)\s*$")
-# On the same line as what is said: after a full stop, a colon or dashes, or after a direction.
-SAME_LINE = re.compile(rf"^\s*({NAME})(?:\s*[\[(][^\])]*[\])]\s*(?:\.|:|--|—)?|\s*(?:\.|:|--|—))\s+(\S.*)$")
+# On the same line as what is said: after a full stop, a colon or dashes, or after a direction; or a direction in
+# brackets left open onto the next lines.
+SAME_LINE = re.compile(
+    rf"^\s*({NAME})(?:{DIRECTION}+\s*(?:\.|:|--|—)?\s+|\s*(?:\.|:|--|—)\s+|\s*(?=\[[^\]]*$))(\S.*)$"
+)
 HEADING = re.compile(r"^\s*(ACTE|ACT|SCÈNE|SCENE|SC\.)\b", re.I)
+# The first act or scene, in capitals or as the play writes it.
+FIRST = re.compile(r"^\s*(ACTE|ACT|SCÈNE|SCENE|Acte|Scène)\b")
+# Plays whose table of contents or preface holds such a heading: the line where the play begins, and which time it
+# is met.
+STARTS = {
+    "20577": ("ACTE PREMIER.", 1),
+    "844": ("SCENE", 1),
+    "885": ("SCENE", 1),
+    "3618": ("ACT I", 2),
+    "1240": ("ACT I.", 2),
+    "24761": ("ACT I", 1),
+}
 # The end of the play: notes and appendices after it are cut.
-END = re.compile(r"^\s*(FIN|THE END|END OF THE PLAY|NOTES)\b\.?\s*$")
+END = re.compile(r"^\s*(FIN|THE END|END OF THE PLAY|NOTES)\b[.:]?\s*$")
 
 
 def body(text):
@@ -56,12 +73,22 @@ def body(text):
     return text[start.end() : end.start()]
 
 
-def turns(text):
+def turns(text, number):
     """The play as turns: a mark, then what the character says, directions cut."""
     out = []
     speech = []
     started = False
-    for line in body(text).split("\n"):
+    lines = body(text).split("\n")
+    # The play begins at its first act or scene: prefaces, notes, lists of characters and tables of contents before
+    # are cut. Where a table of contents or a preface holds such a heading, the line where the play begins is told.
+    told = STARTS.get(number)
+    if told:
+        text_line, nth = told
+        found = [i for i, line in enumerate(lines) if line.strip() == text_line]
+        first = found[nth - 1]
+    else:
+        first = next((i for i, line in enumerate(lines) if FIRST.match(line)), 0)
+    for line in lines[first:]:
         if started and END.match(line):
             break
         if HEADING.match(line):
@@ -85,8 +112,11 @@ def turns(text):
         out.append(" ".join(speech))
     kept = []
     for turn in out:
-        # Directions in brackets, parentheses or underscores.
-        turn = re.sub(r"\[[^\]]*\]|\([^)]*\)|_[^_]*_", " ", turn)
+        # Directions in brackets or parentheses, and in underscores at the start of a turn; words in underscores
+        # elsewhere are said, in italics.
+        turn = re.sub(r"\[[^\]]*\]|\([^)]*\)", " ", turn)
+        turn = re.sub(r"^\s*(?:_[^_]*_\W*)+", " ", turn)
+        turn = turn.replace("_", "")
         turn = re.sub(r"\s+", " ", turn).strip()
         if turn:
             kept.append(turn)
@@ -105,8 +135,8 @@ def said(turn):
     return re.sub(r"\. ?\.( ?\.)*", ".", text).strip()
 
 
-def clean(text):
-    lines = [MARK + " " + s for s in (said(t) for t in turns(text)) if s]
+def clean(text, number):
+    lines = [MARK + " " + s for s in (said(t) for t in turns(text, number)) if s]
     return " ".join(lines), len(lines)
 
 
@@ -120,7 +150,7 @@ def main():
             with urllib.request.urlopen(url) as response:
                 open(raw, "wb").write(response.read())
         text = open(raw, encoding="utf-8").read()
-        play, count = clean(text)
+        play, count = clean(text, number)
         assert all(c in ALPHABET for c in play)
         with open(f"target/plays/clean/{number}.txt", "w", encoding="utf-8") as f:
             f.write(play)

@@ -356,8 +356,8 @@ impl Spin {
         let seed = seed.unwrap_or_else(|| self.rng.random());
         let mut copy = self.peers.copy();
         if self.setup.dialogues {
-            // Its turn begins.
-            for l in letters(TURN) {
+            // Its turn begins, after a space, as turns do in the plays.
+            for l in letters(&format!(" {TURN}")) {
                 copy.expects();
                 copy.reads(l);
             }
