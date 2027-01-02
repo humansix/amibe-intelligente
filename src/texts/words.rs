@@ -135,9 +135,10 @@ pub enum Phrasing {
     /// own surprise, and measured whatever the phrases. Only with chunks cut after signs (`Usual` or `After`),
     /// whose end is known as soon as their last letter is read.
     Usual(f32),
-    /// The same, but for the last sign of a chunk before the sign it was cut after, rather than for each chunk: a
-    /// phrase ends after the chunks whose last sign is one after which the chunk before usually helps least, by
-    /// more than this many bits, once 20 chunks ended with it. Chunks of the same last sign are measured together.
+    /// A phrase ends after the chunks whose last sign, before the sign they were cut after, tells most of what
+    /// comes next: the bits that knowing only this last sign usually spares the letters of the next chunk, against
+    /// knowing only the letters of that chunk begun, are higher, by more than this many bits, than for all last
+    /// signs, once 20 chunks ended with it. Learned as it reads, from its own surprise, whatever the phrases.
     Signs(f32),
     /// After the chunks that hold one of these signs: told.
     After(Vec<u8>),
@@ -150,6 +151,11 @@ const MET_PHRASE: u32 = 20;
 
 /// The code of the start of a phrase, as a context: it meets no chunk (top bit 0) and no run of cells (length 15).
 const START: Code = (1 << 127) | (15 << 120);
+
+/// The code of what follows the chunks of this last sign, as a context: it meets no chunk and no run (length 14).
+fn sign_context(sign: u8) -> Code {
+    (1 << 127) | (14 << 120) | Code::from(sign)
+}
 
 /// The last sign of a chunk before the sign it was cut after.
 fn final_sign(chunk: &[u8]) -> u8 {
@@ -267,6 +273,8 @@ pub struct Words<L = Box<dyn Reader + Send>> {
     sign_help: [(f64, u32); LETTERS],
     finals: [(u64, u64); LETTERS],
     /// A chunk that begins a phrase is also counted after the start of a phrase; the chunk begun begins one.
+    /// What follows the last sign of the chunk before is counted, and used to foresee.
+    signed: bool,
     starts: bool,
     at_start: bool,
     begun_help: f64,
@@ -315,6 +323,7 @@ impl<L: Reader> Words<L> {
             last_final: None,
             sign_help: [(0.0, 0); LETTERS],
             finals: [(0, 0); LETTERS],
+            signed: false,
             starts: false,
             at_start: false,
             begun_help: 0.0,
@@ -340,6 +349,12 @@ impl<L: Reader> Words<L> {
             self.phrase_draws = seed;
         }
         self.phrasing = phrasing;
+        self
+    }
+
+    /// The same, counting what follows the last sign of the chunk before, and using it to foresee.
+    pub fn signing(mut self) -> Self {
+        self.signed = true;
         self
     }
 
@@ -387,7 +402,7 @@ impl<L: Reader> Words<L> {
                 times >= MET_PHRASE
                     && self.all_following.1 > 0
                     && sum / f64::from(times)
-                        < self.all_following.0 / self.all_following.1 as f64 - f64::from(*rise)
+                        > self.all_following.0 / self.all_following.1 as f64 + f64::from(*rise)
             }
             Phrasing::Usual(rise) => {
                 let (sum, times) = self.following.get(&chunk).copied().unwrap_or((0.0, 0));
@@ -527,58 +542,53 @@ impl<L: Reader> Words<L> {
             if self.p.before { self.cell(before) } else { 0 },
             code(begun),
         );
-        let next = if self.starts && self.at_start && runs {
-            let mut contexts = vec![(0, letters), (START, letters)];
-            if cell != 0 {
-                contexts.push((cell, letters));
-                if self.p.further > 0 {
-                    contexts.extend(
-                        self.heads(&self.past)
-                            .into_iter()
-                            .map(|head| (head, letters)),
-                    );
-                }
+        // From the least to the most told: the letters of the chunk begun; what follows the last sign of the chunk
+        // before; the start of a phrase; the chunk before; runs of the chunks before it.
+        let mut contexts = vec![(0, letters)];
+        if runs
+            && self.signed
+            && let Some(sign) = self.last_final
+        {
+            contexts.push((sign_context(sign), letters));
+        }
+        if runs && self.starts && self.at_start {
+            contexts.push((START, letters));
+        }
+        if cell != 0 {
+            contexts.push((cell, letters));
+            if runs && self.p.further > 0 {
+                contexts.extend(
+                    self.heads(&self.past)
+                        .into_iter()
+                        .map(|head| (head, letters)),
+                );
             }
-            self.mixed(&contexts, base)
-        } else if cell == 0 {
-            self.mixed(&[(0, letters)], base)
-        } else if self.p.further == 0 || !runs {
-            self.mixed(&[(0, letters), (cell, letters)], base)
-        } else {
-            let mut contexts = vec![(0, letters), (cell, letters)];
-            contexts.extend(
-                self.heads(&self.past)
-                    .into_iter()
-                    .map(|head| (head, letters)),
-            );
-            self.mixed(&contexts, base)
-        };
+        }
+        let next = self.mixed(&contexts, base);
         let mut odds: Odds = std::array::from_fn(|i| next[i]);
         if next[END] > 0.0 {
             // The chunk may end here: then comes the first letter of the next, after this one.
             let cell = if self.p.before { self.cell(begun) } else { 0 };
-            let first = if self.starts && runs && self.ends_phrase_after(code(begun), begun) {
-                // The next chunk would begin a phrase: the runs stop, the start of a phrase is known.
-                let mut contexts = vec![(0, 0), (START, 0)];
-                if cell != 0 {
-                    contexts.push((cell, 0));
-                }
-                self.mixed(&contexts, base)
-            } else if cell == 0 {
-                self.mixed(&[(0, 0)], base)
-            } else if self.p.further == 0 || !runs {
-                self.mixed(&[(0, 0), (cell, 0)], base)
-            } else {
+            let id = code(begun);
+            let ends =
+                runs && (self.starts || self.p.further > 0) && self.ends_phrase_after(id, begun);
+            let mut contexts = vec![(0, 0)];
+            if runs && self.signed && !begun.is_empty() {
+                contexts.push((sign_context(final_sign(begun)), 0));
+            }
+            if runs && self.starts && ends {
+                contexts.push((START, 0));
+            }
+            if cell != 0 {
+                contexts.push((cell, 0));
                 // Random phrase ends are drawn only where chunks end: here the runs go on.
-                let mut contexts = vec![(0, 0), (cell, 0)];
-                let id = code(begun);
-                if !self.ends_phrase_after(id, begun) {
+                if runs && self.p.further > 0 && !ends {
                     let mut past = self.past.clone();
                     past.push(id);
                     contexts.extend(self.heads(&past).into_iter().map(|head| (head, 0)));
                 }
-                self.mixed(&contexts, base)
-            };
+            }
+            let first = self.mixed(&contexts, base);
             let all: f32 = first[..LETTERS].iter().sum();
             for (i, odds) in odds.iter_mut().enumerate() {
                 *odds += next[END] * first[i] / all;
@@ -589,10 +599,18 @@ impl<L: Reader> Words<L> {
 
     /// Odds of the next letter knowing only the letters of the chunk begun, not the chunks before.
     fn alone(&self, begun: &[u8], base: [f32; SYMBOLS]) -> Odds {
+        self.alone_with(begun, base, None)
+    }
+
+    /// The same, knowing also the last sign of the chunk before, if given.
+    fn alone_with(&self, begun: &[u8], base: [f32; SYMBOLS], sign: Option<u8>) -> Odds {
         if begun.len() > self.p.longest {
             return std::array::from_fn(|i| base[i]);
         }
-        let next = self.mixed(&[(0, code(begun))], base);
+        let next = match sign {
+            Some(sign) => self.mixed(&[(0, code(begun)), (sign_context(sign), code(begun))], base),
+            None => self.mixed(&[(0, code(begun))], base),
+        };
         let mut odds: Odds = std::array::from_fn(|i| next[i]);
         if next[END] > 0.0 {
             let first = self.mixed(&[(0, 0)], base);
@@ -639,6 +657,13 @@ impl<L: Reader> Words<L> {
                 }
                 if self.starts && self.at_start {
                     self.seen.entry((START, letters)).or_insert([0; SYMBOLS])[next] += 1;
+                }
+                if (self.signed || matches!(self.phrasing, Phrasing::Signs(_)))
+                    && let Some(sign) = self.last_final
+                {
+                    self.seen
+                        .entry((sign_context(sign), letters))
+                        .or_insert([0; SYMBOLS])[next] += 1;
                 }
             }
             self.met.entry(code(&chunk)).or_insert((0, chunk.clone())).0 += 1;
@@ -818,9 +843,14 @@ impl<L: Reader + Send + 'static> Reader for Words<L> {
         if matches!(self.phrasing, Phrasing::Usual(_) | Phrasing::Signs(_))
             && !matches!(self.chunking, Chunking::Sliding(_))
         {
-            // What the word before spares, whatever the phrases: runs cut by phrases would measure their own cuts.
+            // What the word before spares, or only its last sign, whatever the phrases: runs cut by phrases would
+            // measure their own cuts.
             let (before, begun) = self.text.split_at(self.start);
-            let with = self.after_runs(before, begun, base, false);
+            let with = if let Phrasing::Signs(_) = self.phrasing {
+                self.alone_with(begun, base, self.last_final)
+            } else {
+                self.after_runs(before, begun, base, false)
+            };
             let alone = self.alone(begun, base);
             let (a, b): (f32, f32) = (with.iter().sum(), alone.iter().sum());
             self.helped = Some((with.map(|odds| odds / a), alone.map(|odds| odds / b)));
@@ -879,6 +909,7 @@ impl<L: Reader + Send + 'static> Reader for Words<L> {
             last_final: self.last_final,
             sign_help: self.sign_help,
             finals: self.finals,
+            signed: self.signed,
             starts: self.starts,
             at_start: self.at_start,
             begun_help: self.begun_help,
