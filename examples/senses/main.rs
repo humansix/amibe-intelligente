@@ -34,6 +34,8 @@ const SPOKEN: usize = 200_000;
 const PLAYED: usize = 400_000;
 /// Lines answered of each kind, and letters SPIN may say in answer.
 const LINES: usize = 40;
+/// A course's answers of a kind count in the summary only with at least this many lines.
+const FEWEST: usize = 20;
 const ANSWER: usize = 200;
 /// Conversations of interviews read at most in a course, and scenes of plays; the next ones give the lines answered.
 const INTERVIEWS: usize = 5;
@@ -98,12 +100,12 @@ const KINDS: [&[&str]; 9] = [
         "décembre",
     ],
     &[
-        "père", "mère", "frère", "sœur", "fils", "fille", "oncle", "tante", "mari", "femme",
+        "père", "mère", "frère", "soeur", "fils", "fille", "oncle", "tante", "mari", "femme",
         "cousin", "cousine", "enfant", "enfants", "parents",
     ],
     &[
-        "tête", "main", "mains", "bras", "jambe", "jambes", "pied", "pieds", "yeux", "œil",
-        "bouche", "nez", "cœur", "dos",
+        "tête", "main", "mains", "bras", "jambe", "jambes", "pied", "pieds", "yeux", "oeil",
+        "bouche", "nez", "coeur", "dos",
     ],
     &[
         "je", "tu", "il", "elle", "nous", "vous", "ils", "elles", "on",
@@ -130,9 +132,22 @@ const KINDS: [&[&str]; 9] = [
     ],
 ];
 
-/// The share of each word's 5 nearest words of its own kind, over the words of the lists placed, and what drawing
-/// them at random would give; the words of the lists placed, and all the words placed.
-fn sense(placed: &[(Vec<u8>, Vec<Vec<u8>>)]) -> (f64, f64, usize, usize) {
+/// What the nearest words tell of the sense found.
+struct Sense {
+    /// The share of each listed word's 5 nearest words of its own kind, on the mean, and what drawing them at random
+    /// among the placed words would give.
+    found: f64,
+    chance: f64,
+    /// Chunks of listed words placed ("est " and "est, " count apart, and as the same kind), the words they spell,
+    /// and all the chunks placed.
+    listed: usize,
+    words: usize,
+    placed: usize,
+    /// The share found for each kind, if one of its words is placed.
+    kinds: Vec<Option<f64>>,
+}
+
+fn sense(placed: &[(Vec<u8>, Vec<Vec<u8>>)]) -> Sense {
     let trimmed = |w: &[u8]| -> String {
         let end = w
             .iter()
@@ -146,24 +161,53 @@ fn sense(placed: &[(Vec<u8>, Vec<Vec<u8>>)]) -> (f64, f64, usize, usize) {
     for k in kinds.iter().flatten() {
         counts[*k] += 1;
     }
-    let (mut found, mut chance, mut words) = (0.0, 0.0, 0usize);
-    for ((_, near), kind) in placed.iter().zip(&kinds) {
+    let (mut found, mut chance, mut listed) = (0.0, 0.0, 0usize);
+    let mut by_kind = [(0.0, 0usize); KINDS.len()];
+    let mut spelled_words = HashSet::new();
+    for ((w, near), kind) in placed.iter().zip(&kinds) {
         let Some(k) = kind else { continue };
         let near: Vec<&Vec<u8>> = near.iter().take(5).collect();
         if near.is_empty() {
             continue;
         }
-        words += 1;
-        found += near
+        listed += 1;
+        spelled_words.insert(trimmed(w));
+        let share = near
             .iter()
             .filter(|v| kind_of(&trimmed(v)) == Some(*k))
             .count() as f64
             / near.len() as f64;
+        found += share;
+        by_kind[*k].0 += share;
+        by_kind[*k].1 += 1;
         chance += (counts[*k] - 1) as f64 / (placed.len().max(2) - 1) as f64;
     }
-    let n = words.max(1) as f64;
-    (found / n, chance / n, words, placed.len())
+    let n = listed.max(1) as f64;
+    Sense {
+        found: found / n,
+        chance: chance / n,
+        listed,
+        words: spelled_words.len(),
+        placed: placed.len(),
+        kinds: by_kind
+            .iter()
+            .map(|&(f, n)| (n > 0).then(|| f / n as f64))
+            .collect(),
+    }
 }
+
+/// Short names of the kinds, in the order of `KINDS`.
+const KIND_NAMES: [&str; 9] = [
+    "numbers",
+    "days",
+    "months",
+    "family",
+    "body",
+    "pronouns",
+    "determiners",
+    "être and avoir",
+    "places",
+];
 
 /// SPIN as the chat makes it in dialogues, attending or not.
 fn spin(row: Row) -> Peers {
@@ -265,6 +309,9 @@ fn sd(x: &[f64]) -> f64 {
 struct Course {
     name: String,
     text: Vec<u8>,
+    /// Letters of spoken conversations read, and their share of the scored half.
+    spoken_read: usize,
+    spoken_scored: f64,
     spoken: Vec<(Vec<u8>, Vec<u8>)>,
     played: Vec<(Vec<u8>, Vec<u8>)>,
 }
@@ -361,7 +408,8 @@ fn run(row: Row, course: &Course, seed: u64) -> Value {
     }
     // The sense found, on the lists of words of a kind, and the nearest words of a few of them.
     let placed_words = r.neighbours();
-    let (found, chance, listed, placed) = sense(&placed_words);
+    let sense = sense(&placed_words);
+    let (placings, changed) = r.placing();
     let mut examples = String::new();
     for w in ["lundi", "trois", "père", "paris", "main", "je", "était"] {
         let key = letters(&format!("{w} "));
@@ -446,8 +494,9 @@ fn run(row: Row, course: &Course, seed: u64) -> Value {
         );
     }
     json!({
-        "row": row.name, "bits": mean(&scored), "marks": mean(&marks), "sense": found, "chance": chance,
-        "listed": listed, "placed": placed, "examples": examples, "answers": measures, "peers": r.peers().0, "holds": r.holds(),
+        "row": row.name, "bits": mean(&scored), "marks": mean(&marks), "sense": sense.found, "chance": sense.chance,
+        "listed": sense.listed, "words": sense.words, "placed": sense.placed, "kinds": sense.kinds, "placings": placings,
+        "changed": changed, "examples": examples, "answers": measures, "peers": r.peers().0, "holds": r.holds(),
         "sample": sample, "secs": began.elapsed().as_secs(),
     })
 }
@@ -458,9 +507,11 @@ fn main() {
     // Spoken conversations are those of ESLO, then TCOF, then CFPP; the official ones were read by no experiment.
     let (courses, interview, scene) = match set.as_str() {
         "practice" => (8, 0, 0),
+        // Conversations of TCOF that the official set does not read, to practise on them.
+        "practice-tcof" => (8, 552, 0),
         "rehearsal" => (32, 48, 1_280),
         "official" => (32, 360, 10_000),
-        _ => panic!("practice, rehearsal or official"),
+        _ => panic!("practice, practice-tcof, rehearsal or official"),
     };
     let pool = |part: &str| -> Vec<Vec<u8>> {
         std::fs::read_to_string(format!("target/data/claire/clean/{part}.txt"))
@@ -479,14 +530,22 @@ fn main() {
             let (i, s) = (interview + k * (INTERVIEWS + 1), scene + k * (SCENES + 20));
             let spoken = taken(&interviews, i, INTERVIEWS, SPOKEN);
             let played = taken(&plays, s, SCENES, PLAYED);
-            // Pieces of about 3,000 letters, cut at turns, from the pool read least so far: interviews and scenes
-            // evenly, in their order.
+            // Pieces of about 3,000 letters, cut at turns, from the pool of which the least share was read so far:
+            // spoken conversations and scenes spread over the whole course, however much there is of each, in their
+            // order.
             let (a, b) = (pieces(&played), pieces(&spoken));
+            let (all_a, all_b) = (
+                a.iter().map(Vec::len).sum::<usize>().max(1),
+                b.iter().map(Vec::len).sum::<usize>().max(1),
+            );
             let (mut x, mut y) = (a.iter().peekable(), b.iter().peekable());
             let (mut read_a, mut read_b) = (0usize, 0usize);
             let mut text = Vec::new();
+            let mut spans = Vec::new();
             while x.peek().is_some() || y.peek().is_some() {
-                let piece = if y.peek().is_none() || (x.peek().is_some() && read_a <= read_b) {
+                let from_plays =
+                    y.peek().is_none() || (x.peek().is_some() && read_a * all_b <= read_b * all_a);
+                let piece = if from_plays {
                     let p = x.next().expect("a piece");
                     read_a += p.len();
                     p
@@ -495,12 +554,22 @@ fn main() {
                     read_b += p.len();
                     p
                 };
+                spans.push((text.len(), text.len() + piece.len(), !from_plays));
                 text.extend_from_slice(piece);
                 text.push(SPACE);
             }
+            let half = text.len() / 2;
+            let spoken_scored = spans
+                .iter()
+                .filter(|s| s.2)
+                .map(|&(b, e, _)| e.saturating_sub(b.max(half)))
+                .sum::<usize>() as f64
+                / (text.len() - half).max(1) as f64;
             Course {
                 name: format!("conversations {i} and scenes {s}"),
                 text,
+                spoken_read: read_b,
+                spoken_scored,
                 spoken: pairs(&interviews[i + INTERVIEWS..i + INTERVIEWS + 1]),
                 played: pairs(&plays[s + SCENES..s + SCENES + 20]),
             }
@@ -554,18 +623,48 @@ fn main() {
     .map(|(_, r)| r)
     .collect();
     println!(
-        "experiment 50: {} courses, {SPOKEN} letters of spoken conversations and {PLAYED} of plays each; the last half \
-         scored; {LINES} lines of each answered, {ANSWER} letters at most; attention as in experiment 49; words placed \
-         once met {} times, the {} most met, over the {} most met, {} nearest, families at {}, every {} words, links \
-         shared {}",
+        "experiment 50: {} courses, at most {SPOKEN} letters of spoken conversations and {PLAYED} of plays each, spread \
+         over the course; the last half scored; at most {LINES} lines of each answered, {ANSWER} letters at most, a \
+         course's answers counted with at least {FEWEST} lines; attention as in experiment 49; words placed once met {} \
+         times, the {} most met, over the {} most met, {} nearest, families at {} for words met fewer than {} times (0: \
+         all), every {} words, links shared {}",
         courses.len(),
         tested.met,
         tested.words,
         tested.features,
         tested.near,
         tested.family,
+        tested.rare,
         tested.every,
         tested.links
+    );
+    for c in &courses {
+        println!(
+            "{}: {} letters of spoken conversations, {} in all; spoken share of the scored half {:.3}; lines answered: \
+             spoken {}, played {}",
+            c.name,
+            c.spoken_read,
+            c.text.len(),
+            c.spoken_scored,
+            c.spoken.len(),
+            c.played.len()
+        );
+    }
+    let shares: Vec<f64> = courses.iter().map(|c| c.spoken_scored).collect();
+    println!(
+        "spoken letters read {:.0} on the mean, fewest {}; spoken share of the scored half {:.3}, lowest {:.3}; \
+         courses with at least {FEWEST} spoken lines: {} of {}",
+        mean(
+            &courses
+                .iter()
+                .map(|c| c.spoken_read as f64)
+                .collect::<Vec<_>>()
+        ),
+        courses.iter().map(|c| c.spoken_read).min().unwrap_or(0),
+        mean(&shares),
+        shares.iter().copied().fold(f64::INFINITY, f64::min),
+        courses.iter().filter(|c| c.spoken.len() >= FEWEST).count(),
+        courses.len()
     );
     let started = std::time::Instant::now();
     let jobs: Vec<(usize, usize)> = (0..courses.len())
@@ -597,7 +696,8 @@ fn main() {
     for (course, rs) in courses.iter().zip(&results) {
         for r in rs {
             let mut line = format!(
-                "{}, {}: bits {:.4}, marks {:.4}; sense {:.3}, by chance {:.3}, of {} listed words among {} placed",
+                "{}, {}: bits {:.4}, marks {:.4}; sense {:.4}, by chance {:.4}, of {} listed words among {} placed; {} \
+                 words listed; placed {} times, families changed {:.3}",
                 course.name,
                 r["row"].as_str().unwrap_or(""),
                 r["bits"].as_f64().unwrap_or(0.0),
@@ -605,7 +705,10 @@ fn main() {
                 r["sense"].as_f64().unwrap_or(0.0),
                 r["chance"].as_f64().unwrap_or(0.0),
                 r["listed"],
-                r["placed"]
+                r["placed"],
+                r["words"],
+                r["placings"],
+                r["changed"].as_f64().unwrap_or(0.0)
             );
             if let Some(e) = r["examples"].as_str().filter(|e| !e.is_empty()) {
                 line += &format!("; nearest words: {e}");
@@ -652,7 +755,7 @@ fn main() {
                 .collect()
         };
         let mut line = format!(
-            "{}: bits {:.4}, marks {:.4}; sense {:.3}, by chance {:.3}, {:.0} listed words placed of {:.0}",
+            "{}: bits {:.4}, marks {:.4}; sense {:.4}, by chance {:.4}, {:.0} listed words placed of {:.0}",
             row.name,
             mean(&bits),
             mean(&marks),
@@ -661,6 +764,26 @@ fn main() {
             mean(&of("listed")),
             mean(&of("placed"))
         );
+        if mean(&of("placed")) > 0.0 {
+            let kinds: Vec<String> = KIND_NAMES
+                .iter()
+                .enumerate()
+                .map(|(j, name)| {
+                    let v: Vec<f64> = results
+                        .iter()
+                        .filter_map(|rs| rs[k]["kinds"][j].as_f64())
+                        .collect();
+                    format!("{name} {:.3} ({})", mean(&v), v.len())
+                })
+                .collect();
+            line += &format!(
+                "\n  sense by kind (courses): {}\n  {:.1} words listed, placed {:.1} times, families changed {:.3}",
+                kinds.join(", "),
+                mean(&of("words")),
+                mean(&of("placings")),
+                mean(&of("changed"))
+            );
+        }
         if k > 0 {
             let d: Vec<f64> = results
                 .iter()
@@ -678,6 +801,14 @@ fn main() {
             );
         }
         for kind in ["spoken", "played"] {
+            // Only the courses with enough lines of this kind.
+            let results: Vec<&Vec<Value>> = results
+                .iter()
+                .filter(|rs| rs[0]["answers"][kind]["lines"].as_u64().unwrap_or(0) >= FEWEST as u64)
+                .collect();
+            let col = |kind: &str, key: &str| -> Vec<f64> {
+                results.iter().map(|rs| f(&rs[k], kind, key)).collect()
+            };
             let helps: Vec<f64> = results
                 .iter()
                 .map(|rs| f(&rs[k], kind, "own") - f(&rs[k], kind, "other"))
@@ -777,8 +908,8 @@ fn main() {
          table{{border-collapse:collapse}}td,th{{border-bottom:1px solid #1c2020;padding:8px 10px;text-align:left;\
          vertical-align:top}}.s{{max-width:620px;color:#9aa096}}</style><h1>Experiment 50 ({set}): senses</h1><p>{} \
          courses of French conversations. Bits per letter; bits of the true answer after its own line minus after \
-         another line (below zero: the line helps), for interviews and plays. Samples: lines, then what SPIN said, \
-         after the first course: 3 of interviews, then 3 of plays.</p><table><tr><th>Row</th><th>Bits</th><th>Interviews</th><th>Plays</th>\
+         another line (below zero: the line helps), for spoken conversations and plays. Samples: lines, then what \
+         SPIN said, after the first course: 3 spoken, then 3 of plays.</p><table><tr><th>Row</th><th>Bits</th><th>Spoken</th><th>Plays</th>\
          <th>Lines and answers</th></tr>{rows_html}</table>",
         courses.len()
     );

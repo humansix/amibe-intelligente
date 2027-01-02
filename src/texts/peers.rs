@@ -1856,6 +1856,11 @@ impl Reader for Peers {
     fn neighbours(&self) -> Vec<(Vec<u8>, Vec<Vec<u8>>)> {
         self.peers[self.now].reader.neighbours()
     }
+
+    /// How the reading peer placed its words.
+    fn placing(&self) -> (u32, f64) {
+        self.peers[self.now].reader.placing()
+    }
 }
 
 #[cfg(test)]

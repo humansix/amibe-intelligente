@@ -1080,6 +1080,12 @@ impl<L: Reader + Send + 'static> Reader for Words<L> {
             .collect()
     }
 
+    fn placing(&self) -> (u32, f64) {
+        self.senses
+            .as_ref()
+            .map_or((0, 0.0), |s| (s.placings(), s.changed()))
+    }
+
     fn phrase_counts(&self) -> Vec<(u64, u64)> {
         self.finals.to_vec()
     }

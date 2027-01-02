@@ -62,6 +62,8 @@ pub struct Senses {
     family: HashMap<Code, Code>,
     draws: u64,
     placings: u32,
+    /// Over the placings after the first, the share of words placed both times whose family changed.
+    changed: f64,
 }
 
 impl Senses {
@@ -76,6 +78,7 @@ impl Senses {
             family: HashMap::new(),
             draws: 11,
             placings: 0,
+            changed: 0.0,
         }
     }
 
@@ -101,7 +104,8 @@ impl Senses {
                 self.since = 0;
             }
         }
-        self.last = code;
+        // A chunk read without learning is no neighbour of the next one learned.
+        self.last = if learns { code } else { 0 };
     }
 
     /// Places the most met words: each near those whose neighbours look like its own.
@@ -202,11 +206,12 @@ impl Senses {
             let mut list: Vec<(Code, f32)> =
                 found.into_iter().map(|(j, s)| (words[j], s)).collect();
             if self.p.random && words.len() > 1 {
-                // The same nearness, to words drawn at random.
+                // The same nearness, to other words drawn at random.
                 for e in list.iter_mut() {
-                    let k =
-                        (crate::texts::words::drawn(&mut self.draws) * words.len() as f64) as usize;
-                    e.0 = words[k.min(words.len() - 1)];
+                    let k = (crate::texts::words::drawn(&mut self.draws) * (words.len() - 1) as f64)
+                        as usize;
+                    let k = k.min(words.len() - 2);
+                    e.0 = words[if k >= i { k + 1 } else { k }];
                 }
             }
             near.insert(words[i], list);
@@ -225,8 +230,21 @@ impl Senses {
                 .unwrap_or(w);
             family.insert(w, head);
         }
+        let both: Vec<(&Code, &Code)> = family
+            .iter()
+            .filter(|(w, _)| self.family.contains_key(w))
+            .collect();
+        if !both.is_empty() {
+            let moved = both.iter().filter(|(w, h)| self.family[w] != **h).count();
+            self.changed += moved as f64 / both.len() as f64;
+        }
         self.near = near;
         self.family = family;
+    }
+
+    /// The share of words placed at two placings in a row whose family changed, on the mean.
+    pub fn changed(&self) -> f64 {
+        self.changed / self.placings.saturating_sub(1).max(1) as f64
     }
 
     /// The nearest words of a word, the nearest first, if it is placed.

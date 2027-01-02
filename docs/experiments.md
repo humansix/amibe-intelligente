@@ -6342,7 +6342,16 @@ TOP=8 ONLY="attention" cargo run --release --example answers -- practice   # a s
 
 ## 50. Does a sense of words by their neighbours, made of counts, help SPIN foresee and answer?
 
-*Predictions written on 2 January 2027, before the official conversations were read for this experiment.*
+*Predictions written on 2 January 2027, before the official conversations were read for this experiment. They were revised the same day after a review, still before: the first text is in commit ded389b.* The review found:
+- **The official courses would have scored almost no spoken text**: their spoken conversations are mostly TCOF conversations, much shorter than the ESLO interviews, so a course read about half as much of them. Pieces were taken from the pool read least in letters, so spoken text ran out early, and in most official courses the scored half would have held none. Pieces are now taken from the pool of which the least share was read, so both are spread over the whole course, however much there is of each.
+- **Some held-out conversations give fewer than 40 lines**, and nothing said it. Lines are now printed for each course, and a course's answers of a kind count in the summary only with at least 20 lines.
+- **Three words of the lists could never be found**: "sœur", "œil" and "cœur", written "soeur", "oeil" and "coeur" in the cleaned parts. They are now spelled so.
+- **The sense found came mostly from determiners and numbers**: it is now printed for each kind of words.
+- **The gap between own line and another line shrank with nearest words** in theatre, in 27 of 32 courses; the first text said only that it "did not grow". It is now a prediction.
+- **Families change from one placing to the next**, so a family's counts keep what its former words learned: now measured and printed.
+- Smaller points: a word's nearest words drawn at random could be the word itself (now never); a chunk read without learning counted as the neighbour of the next one learned (now not); the header now prints every setting; a prediction held by construction is now a check; sense values are printed with 4 decimals; a rule for births is set; the cost of placing was overstated; the credits were checked against Claire's card.
+
+All the numbers below come from the code as revised.
 
 ### Question
 
@@ -6352,75 +6361,79 @@ It does not try to ground words in anything but other words.
 
 ### Setup
 
-- **Conversations** (`examples/reading/claire.py`): parts of Claire-Dialogue-French (OpenLLM-France, CC BY-NC-SA 4.0), cleaned as in experiment 49: spoken conversations (ESLO interviews, then TCOF and CFPP conversations, in that order) and scenes of classical theatre. Claire credits its sources: ESLO (Laboratoire Ligérien de Linguistique, Orléans, CNRS), TCOF (ATILF, Nancy), CFPP (Sorbonne Nouvelle) and Théâtre Classique (Paul Fièvre). Nothing from Claire is in the repository.
-- **Courses** (`examples/senses`): at most 200,000 letters of spoken conversations (at most 5) and 400,000 of theatre (at most 140 scenes), read in pieces of about 3,000 letters from whichever was read least so far, as in experiment 49; the last half scored on letters that are not marks. Each course takes the next conversations and scenes (6 and 160 apart); the next conversation and the next 20 scenes give 40 lines of each to answer, as in experiment 49.
+- **Conversations** (`examples/reading/claire.py`): parts of Claire-Dialogue-French (OpenLLM-France; Hunter et al., 2023, "The Claire French Dialogue Dataset", arXiv 2311.16840), cleaned as in experiment 49: spoken conversations (ESLO interviews, then TCOF conversations, then CFPP2000 conversations, in that order) and scenes of classical theatre. Claire credits its sources: ESLO (Laboratoire Ligérien de Linguistique, Orléans; CC BY-NC-SA 4.0), TCOF (ATILF, Nancy; CC BY-NC-SA 2.0), CFPP2000 (CLESTHIA, Sorbonne Nouvelle; CC BY-NC-SA 3.0) and Théâtre Classique (Paul Fièvre, through FreDraCor; CC BY-NC-SA 4.0). Nothing from Claire is in the repository.
+- **Courses** (`examples/senses`): at most 200,000 letters of spoken conversations (at most 5) and 400,000 of theatre (at most 140 scenes), read in pieces of about 3,000 letters, cut at turns, each from the pool of which the least share was read so far, so that both are spread over the whole course; the last half scored on letters that are not marks. Each course takes the next conversations and scenes (6 and 160 apart); the next conversation and the next 20 scenes give at most 40 lines of each to answer, as in experiment 49. A course's answers of a kind count in the summary only if it had at least 20 lines of that kind.
 - **Peers**: as in the chat's way of dialogues, with attention as in experiment 49 (`ATTENDING`) in every row.
-- **The sense of words** (`src/texts/senses.rs`, `Words::sensing`): as it learns, the stage counts, for each word, the word just before it and the word just after it. Every 20,000 words learned it places its words: the 3,000 most met that were met at least 5 times each get counts over the 1,000 most met words, on the left and on the right, weighted by how much more often the two meet than by chance (positive pointwise mutual information); its 10 nearest words are those whose weighted counts have the highest cosine with its own. A word joins the family of the nearest more met word whose cosine is at least 0.3, families named after their most met word.
+- **The sense of words** (`src/texts/senses.rs`, `Words::sensing`): as it learns, the stage counts, for each word, the word just before it and the word just after it. Every 20,000 words learned it places its words: the 3,000 most met that were met at least 5 times each get counts over the 1,000 most met words, on the left and on the right, weighted by how much more often the two meet than by chance (positive pointwise mutual information); its 10 nearest words are those whose weighted counts have the highest cosine with its own. A word joins the family of the nearest more met word whose cosine is at least 0.3, families named after their most met word. Families change from one placing to the next, and what was counted after a family stays with the family named when it was counted.
 - **Families of the word before**: what follows is also counted after the family of the word before, and foreseen with it, between the letters of the word begun and the word before, when the word before is in the family of another word (a word alone in its family would be counted twice).
 - **Nearest words in attention's links**: each word of the line also lends its weight, times its cosine, times 0.5, to its nearest words, whose links to answer words are then used too.
-- **Sense found**: lists of French words of a kind, given only to measure: numbers (deux to mille, 19), days (7), months (12), family (15), body (14), subject pronouns (9), determiners (21), forms of être and avoir (15), places (10). For each word of the lists that is placed, the share of its 5 nearest words that are of its own kind; against what drawing them at random among the placed words would give.
+- **Sense found**: lists of French words of a kind, given only to measure: numbers (deux to mille, 19), days (7), months (12), family (15), body (14), subject pronouns (9), determiners (21), forms of être and avoir (15), places (10). For each chunk of a listed word that is placed, the share of its 5 nearest words that are of its own kind; against what drawing them at random among the placed chunks would give ("by chance"). Chunks, not words: "est " and "est, " count apart, and as the same kind.
 
 **Rows**, all with attention as in experiment 49:
 - attention, no senses: the row the others are measured against;
 - families of the word before;
 - nearest words in attention's links;
 - families and nearest words: the way tested;
-- families and nearest words, drawn at random: the nearest words of each word drawn among the placed words, with the same cosines, and families made from them.
+- families and nearest words, drawn at random: the nearest words of each word drawn among the other placed words, with the same cosines, and families made from them.
 
-**Measures**: the sense found and by chance; bits per letter of the reading; bits of the true answer after its own line, and the gap after another line, in spoken conversations and theatre, against the first row, as in experiment 49; numbers held.
+**Measures**: the sense found and by chance, for all kinds and for each; how often words were placed and how many changed family; bits per letter of the reading; bits of the true answer after its own line, and the gap after another line, in spoken conversations and theatre, against the first row, as in experiment 49; numbers held.
 
-**Cost.** Counting neighbours and families: about 8 million numbers more held, against about 74 million; placing the words takes about a second each time.
+**Cost.** Counting neighbours and families: about 8 million numbers more held, against about 74 million. Nearest words make attention look up links for up to eleven times as many words: each word of the line and its 10 nearest.
 
 | Given | Learned |
 |---|---|
 | Counting the word before and after; cosine over weighted counts; 3,000 words, 1,000 features, 10 nearest, families at 0.3, every 20,000 words; the share 0.5 | Which words are near which; their families; what follows a family |
 
 **Where the numbers come from** (`target/exp50/`):
-- **A first try** (`probe1.txt`; practice: conversations 0 to 47, scenes 0 to 1,279; 8 courses): the sense found was 0.368 of nearest words of their kind, against 0.009 by chance. But families used for every word before read 0.025 bit per letter worse than attention alone; nearest words in the links 0.003 better.
-- **Families tried** (`rare-*.txt`, `fam-*.txt`, `own-*.txt`): used only for words before met fewer than 20 or 100 times, 0.002 and 0.006 worse; tighter families (cosine 0.7) for every word, 0.035 worse: a word alone in its family was counted twice. Not using the family of a word alone in it: 0.0003 better for every word, 0.001 worse for those met fewer than 20 times. The first was kept.
-- **Links tried** (`links-*.txt`): a share of 1.0 or 2.0 instead of 0.5, or 5 nearest words instead of 10, read within 0.001 of 0.5's 0.003 better. 0.5 was kept.
-- **Practice** (`practice.txt`, the present code, 8 courses).
-- **Rehearsal** (`pred.txt`; conversations 48 to 239, scenes 1,280 to 6,399; 32 courses): the predictions are written from them. Its spoken conversations are ESLO interviews, some of them read in experiment 49.
-- **Official**: conversations 360 to 551 (ESLO interviews 360 to 391, then TCOF conversations), scenes 10,000 to 15,119; 32 courses. No experiment has read them. Unlike the rehearsal, most of their spoken conversations are spontaneous conversations (TCOF), not interviews.
-- **Why these bounds**: on the rehearsal, the differences course by course spread with a standard deviation of 0.0009 bit per letter for families and nearest words against the first row, 0.0015 against nearest words drawn at random, 0.0011 for families alone; 0.0056 and 0.0076 for the true answer in theatre and in spoken conversations; the sense found went from 0.330 to 0.420. Over 32 courses a mean moves by about 0.0003, 0.0005, 0.0004, 0.002 and 0.003 by chance (twice the standard deviation over the root of 32; a rough guide).
+- **A first try** (`probe1.txt`; practice: conversations 0 to 47, scenes 0 to 1,279; 8 courses; the first code, before the review): the sense found was 0.368 of nearest words of their kind, against 0.009 by chance. But families used for every word before read 0.025 bit per letter worse than attention alone; nearest words in the links 0.003 better.
+- **Families tried** (`rare-*.txt`, `fam-*.txt`, `own-*.txt`; the first code): used only for words before met fewer than 20 or 100 times, 0.002 and 0.006 worse; at a cosine of 0.5 for words met fewer than 20 times, 0.002 worse; tighter families (cosine 0.7) for every word, 0.035 worse: a word alone in its family was counted twice. Not using the family of a word alone in it: 0.0003 better for every word, 0.0001 worse at a cosine of 0.5, 0.001 worse for those met fewer than 20 times. The first was kept.
+- **Links tried** (`links-*.txt`; the first code): a share of 1.0 or 2.0 instead of 0.5, and 5 nearest words instead of 10 with a share of 1.0, read within 0.001 of 0.5's 0.003 better. 0.5 and 10 were kept.
+- **Practice** (`practice.txt`, 8 courses) and **practice on TCOF** (`practice-tcof.txt`: conversations 552 to 599, all TCOF, which the official set does not read; scenes 0 to 1,279; 8 courses), the code as revised. On TCOF a course read 84,115 letters of spoken conversations on the mean, against 189,632 in practice, 18 % of the scored half against 33 %; 7 of 8 courses had at least 20 spoken lines. The sense found was 0.328 against 0.011 by chance; families and nearest words read 0.0029 better than attention alone (8 of 8), drawn at random 0.0014 worse; the gap in theatre grew less negative by 0.0017 (more negative in 3 of 8).
+- **Rehearsal** (`pred.txt`; conversations 48 to 239, scenes 1,280 to 6,399; 32 courses): the predictions are written from it. Experiment 49 read or held out all of these conversations (ESLO interviews) and most of these scenes.
+- **Official**: conversations 360 to 551 (ESLO interviews 360 to 391, then TCOF conversations), scenes 10,000 to 15,119; 32 courses. No experiment has read them. Unlike the rehearsal, most of their spoken conversations are spontaneous conversations (TCOF): shorter, so less spoken text is read, and with almost no full stops.
+- **Why these bounds**: on the rehearsal, the differences course by course spread with a standard deviation of 0.0009 bit per letter for families and nearest words against the first row, 0.0015 against nearest words drawn at random, 0.0010 for families alone; 0.0052 and 0.0067 for the true answer in theatre and in spoken conversations, 0.0032 for the gap in theatre; the sense found went from 0.312 to 0.405. Over 32 courses a mean moves by about 0.0003, 0.0005, 0.0004, 0.002, 0.002 and 0.001 by chance (twice the standard deviation over the root of 32; a rough guide).
 
-**On the rehearsal**, mean over the 32 courses, as printed on the summary lines:
+**On the rehearsal**, mean over the 32 courses, as printed on the summary lines (spoken: over the 32 courses, each with at least 20 lines; 31 had 40 and one 35):
 
-| Row | Sense found (by chance) | Bits | against | True answer, spoken | against | True answer, theatre | against | Numbers held |
-|---|---|---|---|---|---|---|---|---|
-| attention, no senses | — | 1.901 | | 1.732 | | 2.011 | | 73.6 M |
-| families of the word before | 0.368 (0.009) | 1.900 | −0.0004 (19 of 32) | 1.732 | −0.0004 (15 of 32) | 2.013 | +0.0015 (13 of 32) | 81.4 M |
-| nearest words in attention's links | 0.368 (0.009) | 1.898 | −0.0032 (32 of 32) | 1.732 | −0.0008 (16 of 32) | 2.008 | −0.0029 (27 of 32) | 74.3 M |
-| families and nearest words | 0.368 (0.009) | 1.897 | −0.0040 (32 of 32) | 1.731 | −0.0016 (20 of 32) | 2.009 | −0.0018 (19 of 32) | 81.4 M |
-| families and nearest words, drawn at random | 0.009 (0.009) | 1.902 | +0.0015 (4 of 32) | 1.736 | +0.0036 (10 of 32) | 2.014 | +0.0026 (6 of 32) | 81.7 M |
+| Row | Sense found (by chance) | Bits | against | True answer, spoken | against | True answer, theatre | against | Gap in theatre, against | Numbers held |
+|---|---|---|---|---|---|---|---|---|---|
+| attention, no senses | — | 1.8464 | | 1.730 | | 2.016 | | (−0.0160) | 73.5 M |
+| families of the word before | 0.3536 (0.0097) | 1.8458 | −0.0006 (19 of 32) | 1.730 | −0.0003 (15 of 32) | 2.018 | +0.0020 (13 of 32) | +0.0002 (17 of 32) | 81.3 M |
+| nearest words in attention's links | 0.3536 (0.0097) | 1.8433 | −0.0031 (32 of 32) | 1.729 | −0.0013 (18 of 32) | 2.013 | −0.0027 (27 of 32) | +0.0017 (5 of 32) | 74.2 M |
+| families and nearest words | 0.3536 (0.0097) | 1.8423 | −0.0041 (32 of 32) | 1.728 | −0.0019 (20 of 32) | 2.014 | −0.0012 (19 of 32) | +0.0020 (5 of 32) | 81.3 M |
+| families and nearest words, drawn at random | 0.0082 (0.0097) | 1.8477 | +0.0013 (6 of 32) | 1.734 | +0.0042 (11 of 32) | 2.018 | +0.0023 (8 of 32) | +0.0014 (8 of 32) | 81.7 M |
 
-- **SPIN found a sense of words by itself**: of the 5 nearest words of each listed word placed (111 on the mean, among 1,734 placed), 36.8 % were of its kind, against 0.9 % by chance, from 33 % to 42 % by course. After one course, the nearest words of "trois" were "quelques, deux, cent, quatre, mille"; of "était", "est, sera, s'est, t'aime, serait"; of "je", "ne, tu, j'y, j'en, il"; of "père", "zèle, époux, mari, coeur, amant"; of "paris", met seldom, "vivre., l'horreur, nationale, hm, cetera". Drawn at random, 0.9 %.
-- **Using it helped foresee only a little**: families and nearest words read 0.004 bit per letter better than attention alone, in 32 of 32 courses; nearest words in the links gave most of it (0.003); families alone 0.0004 (better in 19 of 32). Nearest words drawn at random read 0.0015 worse, and 0.0056 worse than the true ones (32 of 32).
-- **Answers barely moved**: the true answer in theatre was 0.003 easier with nearest words in the links (27 of 32), 0.002 with both; in spoken conversations, 0.002 or less. The gap between own line and another line did not grow (theatre +0.002).
-- **Cost**: families added about 8 million numbers held; a course took 30 s with both, 24 s with attention alone, as a rough guide, 8 at a time; the run held at most 9.4 GB (`/usr/bin/time -l`) and took 557 s.
+In brackets: the courses where the row did better (fewer bits), or, for the gap, where it was more negative than attention's.
+
+- **SPIN found a sense of words by itself**: of the 5 nearest words of each listed chunk placed (118 on the mean, spelling 88.7 words, among 1,773 placed), 35.4 % were of its kind, against 1.0 % by chance, from 31 % to 41 % by course. Most of it came from determiners (0.743 of their nearest words were determiners) and numbers (0.712); then pronouns 0.226, family 0.189, être and avoir 0.180, body 0.093, places 0.070, days 0.050 (26 courses placed one), months 0.013 (20 courses): words met seldom are placed seldom, and placed poorly. After one course, the nearest words of "trois" were "quelques, deux, cent, quatre, mille"; of "était", "est, sera, s'est, serait, t'aime,"; of "je", "ne, tu, j'y, j'en, te"; of "père", "zèle, époux, coeur, amant, coeur."; of "paris", met seldom, "l'école, vivre., l'horreur, nationale, hm". Drawn at random, 0.8 %.
+- **Families changed a lot**: words were placed 4.8 times in a course on the mean, and of the words placed at two placings in a row, 40 % changed family; with nearest words drawn at random, 57 %.
+- **Using the sense helped foresee only a little**: families and nearest words read 0.004 bit per letter better than attention alone, in 32 of 32 courses; nearest words in the links gave most of it (0.003); families alone 0.0006 (better in 19 of 32). Nearest words drawn at random read 0.0013 worse, and 0.0054 worse than the true ones (32 of 32).
+- **Answers barely moved, and lost some of what was specific to their line**: the true answer in theatre was 0.003 easier with nearest words in the links (27 of 32), 0.001 with both; in spoken conversations, 0.002 or less. But the gap between own line and another line in theatre shrank: from −0.0160 by 0.0020 with both, more negative in only 5 of 32 courses; spoken, by 0.0029 (10 of 32). Lending a word's links to its nearest words makes the answer foreseen after a line a little less the answer to that line.
+- **Cost**: families added about 8 million numbers held; a course took 24 s with attention alone, 25 s with families, 31 s with nearest words in the links, 8 at a time, as a rough guide; the run held at most 9.5 GB (`/usr/bin/time -l`) and took 577 s.
 
 ### Predictions
 
-**Checks, not predictions:** 160 lines, 5 rows for each of the 32 courses.
+**Checks, not predictions:** 160 lines, 5 rows for each of the 32 courses; no second peer born in any course and row (if one is, it is reported, and predictions 2 to 6 are judged with and without that course); drawn at random, the sense found is at most twice its "by chance" value (it holds by construction).
 
-**Predictions**, on the official conversations, 32 courses. A row's difference is the mean over the courses of its value minus that of attention, no senses, as printed on its summary lines ("against"), with the courses where it did better; a contrast between two rows is the difference of these means. A bound counts as within it.
-1. **SPIN finds a sense of words by itself.** Families and nearest words: a sense found of at least 0.2, and at least 10 times what drawing at random gives.
-2. **Drawn at random, the nearest words keep no sense.** Families and nearest words, drawn at random: a sense found at most twice what drawing at random gives.
-3. **The senses help foresee a little.** Families and nearest words: at least 0.001 bit per letter better than attention alone, better in at least 26 of 32 courses.
-4. **Nearest words drawn at random do not.** Families and nearest words, drawn at random: not better than attention alone (a difference of at least −0.0005), and at least 0.002 worse than families and nearest words.
-5. **Families alone change little.** Families of the word before: within 0.002 bit per letter of attention alone.
-6. **Answers barely move.** Families and nearest words: the true answer, in spoken conversations and in theatre, within 0.01 of attention alone; the gap in theatre within 0.01 of attention's.
+**Predictions**, on the official conversations, 32 courses. A row's difference is the mean over the courses of its value minus that of attention, no senses, as printed on its summary lines ("against"), with the courses where it did better; spoken answers are over the courses with at least 20 spoken lines, as printed. A contrast between two rows is the difference of these means. A bound counts as within it.
+1. **SPIN finds a sense of words by itself.** Families and nearest words: a sense found of at least 0.2, and at least 10 times its "by chance" value.
+2. **The senses help foresee a little.** Families and nearest words: at least 0.001 bit per letter better than attention alone, better in at least 26 of 32 courses.
+3. **Nearest words drawn at random do not.** Families and nearest words, drawn at random: not better than attention alone (a difference of at least −0.0005), and at least 0.002 worse than families and nearest words.
+4. **Families alone change little.** Families of the word before: within 0.002 bit per letter of attention alone.
+5. **Answers barely move.** Families and nearest words: the true answer, in spoken conversations and in theatre, within 0.01 of attention alone; the gap in theatre within 0.01 of attention's.
+6. **Nearest words make the answer less specific to its line in theatre.** Families and nearest words: the gap in theatre, against attention's, above 0, and more negative in at most 12 of 32 courses.
 
-Predictions 5 and 6 are nearly checks: on the rehearsal the differences were a fifth of the bounds or less. Not predicted, but reported: each course; the nearest words of a few words; families of the word before and nearest words in the links on answers; numbers held.
+Predictions 4 and 5 are nearly checks: on the rehearsal the differences were a third of the bounds or less. Not predicted, but reported: each course; the sense by kind; families changed; the nearest words of a few words; spoken answers and gap; numbers held.
 
 ### Run it again
 
 ```sh
 hf download OpenLLM-France/Claire-Dialogue-French-0.1 --repo-type dataset --include "FR/ESLO_interview/train.txt" --include "FR/TCOF_adults/train.txt" --include "FR/CFPP/train.txt" --include "FR/TheatreClassique/train.txt" --local-dir target/data/claire   # an account that accepted its terms
 python3 examples/reading/claire.py ESLO_interview TCOF_adults CFPP TheatreClassique
-caffeinate -i cargo run --release --example senses -- official   # about 10 minutes, 8 runs at a time, 9.4 GB
-cargo run --release --example senses -- rehearsal   # the practice the predictions come from (557 s)
+caffeinate -i cargo run --release --example senses -- official   # about 10 minutes, 8 runs at a time, 9.5 GB
+cargo run --release --example senses -- rehearsal   # the practice the predictions come from (577 s)
+cargo run --release --example senses -- practice-tcof   # practice on TCOF conversations the official set does not read
 RARE=20 ONLY="families of the word before" cargo run --release --example senses -- practice   # a setting tried
 ```
 
-`FAMILY`, `LINKS`, `NEAR`, `EVERY`, `RARE`, `THREADS` and `ONLY` must not be set for the official run: its first line ends "10 nearest, families at 0.3, every 20000 words, links shared 0.5".
+`FAMILY`, `LINKS`, `NEAR`, `EVERY`, `RARE`, `THREADS` and `ONLY` must not be set for the official run: its first line ends "10 nearest, families at 0.3 for words met fewer than 0 times (0: all), every 20000 words, links shared 0.5".
